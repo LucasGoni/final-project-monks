@@ -105,10 +105,13 @@ class _DocumentView extends StatelessWidget {
               width: 180,
               child: AppSecondaryButton(
                 label: 'Enviar a revisión',
-                onPressed: () {
-                  container
+                onPressed: () async {
+                  await container
                       .read(appSessionProvider.notifier)
                       .sendDocumentToReview(document.id);
+                  if (!context.mounted) {
+                    return;
+                  }
                   showAppSnackBar(context, 'Documento enviado a revisión.');
                   context.goNamed(AppRouteNames.reviewRequests);
                 },

@@ -1,29 +1,53 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:monk_doc/core/router/app_route_names.dart';
 import 'package:monk_doc/core/theme/app_colors.dart';
+import 'package:monk_doc/core/widgets/app_feedback.dart';
 import 'package:monk_doc/features/auth/presentation/widgets/auth_shell.dart';
+import 'package:monk_doc/shared/providers/app_providers.dart';
 
 /// Muestra la carga inicial del producto antes de ingresar al dashboard.
-class SplashScreen extends StatefulWidget {
+class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
+  ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
+class _SplashScreenState extends ConsumerState<SplashScreen> {
   @override
   void initState() {
     super.initState();
     _scheduleRedirect();
   }
 
-  /// Simula la resolución inicial de sesión antes de redirigir.
+  /// Inicializa Firebase session y resuelve la redirección inicial.
   Future<void> _scheduleRedirect() async {
-    await Future<void>.delayed(const Duration(milliseconds: 1200));
-    if (mounted) {
-      context.goNamed(AppRouteNames.dashboard);
+    try {
+      await ref
+          .read(appSessionProvider.notifier)
+          .bootstrapSession()
+          .timeout(const Duration(seconds: 10));
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      if (!mounted) {
+        return;
+      }
+      final isAuthenticated = ref.read(
+        appSessionProvider.select((state) => state.isAuthenticated),
+      );
+      context.goNamed(
+        isAuthenticated ? AppRouteNames.dashboard : AppRouteNames.login,
+      );
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      showAppSnackBar(
+        context,
+        'No pudimos inicializar la sesión. Continuá desde login.',
+      );
+      context.goNamed(AppRouteNames.login);
     }
   }
 

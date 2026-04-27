@@ -141,13 +141,16 @@ class DocumentsExplorerScreen extends ConsumerWidget {
                 const SizedBox(height: 24),
                 AppPrimaryButton(
                   label: 'Crear y abrir',
-                  onPressed: () {
+                  onPressed: () async {
                     final name = controller.text.trim().isEmpty
                         ? 'Nuevo documento'
                         : controller.text.trim();
-                    final detail = ref
+                    final detail = await ref
                         .read(appSessionProvider.notifier)
                         .createDocument(name);
+                    if (!context.mounted) {
+                      return;
+                    }
                     Navigator.of(dialogContext).pop();
                     context.goNamed(
                       AppRouteNames.documentEditor,
@@ -202,11 +205,16 @@ class DocumentsExplorerScreen extends ConsumerWidget {
                 const SizedBox(height: 24),
                 AppPrimaryButton(
                   label: 'Crear carpeta',
-                  onPressed: () {
+                  onPressed: () async {
                     final name = controller.text.trim().isEmpty
                         ? 'Nueva carpeta'
                         : controller.text.trim();
-                    ref.read(appSessionProvider.notifier).createFolder(name);
+                    await ref
+                        .read(appSessionProvider.notifier)
+                        .createFolder(name);
+                    if (!context.mounted) {
+                      return;
+                    }
                     Navigator.of(dialogContext).pop();
                     showAppSnackBar(context, 'Carpeta creada.');
                   },

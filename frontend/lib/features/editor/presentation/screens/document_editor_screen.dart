@@ -90,13 +90,16 @@ class _EditorTabsState extends State<_EditorTabs> {
                 width: 140,
                 child: AppPrimaryButton(
                   label: 'Guardar',
-                  onPressed: () {
-                    ProviderScope.containerOf(context, listen: false)
+                  onPressed: () async {
+                    await ProviderScope.containerOf(context, listen: false)
                         .read(appSessionProvider.notifier)
                         .saveDocument(
                           documentId: widget.document.id,
                           markdown: _controller.text,
                         );
+                    if (!context.mounted) {
+                      return;
+                    }
                     showAppSnackBar(context, 'Cambios guardados.');
                   },
                 ),

@@ -1,8 +1,3 @@
-<<<<<<< HEAD
-![Monks logo](monks_logo.png)
-
-Monks' Knowledge Base Platform
-=======
 # MonkDoc
 
 Repositorio del MVP de MonkDoc dividido por capas:
@@ -24,4 +19,3 @@ flutter run -d chrome
 - Router centralizado con rutas nombradas.
 - Arquitectura por features con capas `presentation / domain / data`.
 - Repositorios y datasources mock preparados para reemplazo futuro por Firebase.
->>>>>>> 3150238 (Initial commit MonkDoc UI)

@@ -46,11 +46,14 @@ Future<void> showLogoutDialog(BuildContext context) {
               const SizedBox(height: 24),
               AppPrimaryButton(
                 label: 'Cerrar sesión',
-                onPressed: () {
-                  ProviderScope.containerOf(
+                onPressed: () async {
+                  await ProviderScope.containerOf(
                     context,
                     listen: false,
                   ).read(appSessionProvider.notifier).logout();
+                  if (!context.mounted) {
+                    return;
+                  }
                   Navigator.of(dialogContext).pop();
                   context.goNamed(AppRouteNames.login);
                 },

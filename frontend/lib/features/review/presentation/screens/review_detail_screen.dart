@@ -139,10 +139,13 @@ class _ReviewDetailView extends StatelessWidget {
                   message:
                       'El documento será marcado como aprobado y publicado al autor.',
                   buttonLabel: 'Aprobar',
-                  onPressed: () {
-                    container
+                  onPressed: () async {
+                    await container
                         .read(appSessionProvider.notifier)
                         .approveReview(review.id);
+                    if (!context.mounted) {
+                      return;
+                    }
                     Navigator.of(dialogContext).pop();
                     showAppSnackBar(context, 'Documento aprobado.');
                   },
@@ -155,10 +158,13 @@ class _ReviewDetailView extends StatelessWidget {
                   message:
                       'El documento será devuelto al autor para que realice los cambios.',
                   buttonLabel: 'Rechazar',
-                  onPressed: () {
-                    container
+                  onPressed: () async {
+                    await container
                         .read(appSessionProvider.notifier)
                         .rejectReview(review.id);
+                    if (!context.mounted) {
+                      return;
+                    }
                     Navigator.of(dialogContext).pop();
                     showAppSnackBar(context, 'Documento rechazado.');
                   },

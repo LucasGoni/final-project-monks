@@ -1,0 +1,33 @@
+import { onCall } from 'firebase-functions/v2/https';
+import { getAdminFirestore } from '../../core/firebase/admin-app.js';
+import { assertAdmin } from '../../shared/auth/assert-admin.js';
+import { AppError, toHttpsError } from '../../shared/errors/app-error.js';
+import type { UserRole } from '../../users/domain/user-profile.js';
+import { FirestoreUserProfileRepository } from '../../users/data/firestore-user-profile.repository.js';
+import { updateUserRole } from '../../users/services/provision-user-profile.service.js';
+
+const repository = new FirestoreUserProfileRepository(getAdminFirestore());
+const ALLOWED_ROLES: ReadonlySet<UserRole> = new Set([
+  'admin',
+  'editor',
+  'reviewer',
+  'reader',
+]);
+
+/// Permite a un admin actualizar el rol interno de otro usuario.
+export const setUserRoleFunction = onCall(async (request) => {
+  try {
+    assertAdmin(request);
+    const uid = String(request.data?.uid ?? '');
+    const role = String(request.data?.role ?? '') as UserRole;
+
+    if (!uid || !ALLOWED_ROLES.has(role)) {
+      throw new AppError('invalid-argument', 'Valid uid and role are required.');
+    }
+
+    await updateUserRole(repository, uid, role);
+    return { success: true };
+  } catch (error) {
+    throw toHttpsError(error);
+  }
+});

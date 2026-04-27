@@ -5,9 +5,18 @@ import 'package:monk_doc/core/theme/app_colors.dart';
 import 'package:monk_doc/core/widgets/app_buttons.dart';
 import 'package:monk_doc/features/auth/presentation/widgets/auth_shell.dart';
 
-/// Confirma el envío de un correo para verificación o recuperación.
+/// Confirma un resultado positivo de auth como registro o recuperación.
 class EmailVerificationScreen extends StatelessWidget {
-  const EmailVerificationScreen({super.key});
+  const EmailVerificationScreen({
+    required this.title,
+    required this.message,
+    this.buttonLabel = 'Ir al inicio de sesión',
+    super.key,
+  });
+
+  final String title;
+  final String message;
+  final String buttonLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -28,20 +37,26 @@ class EmailVerificationScreen extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           Text(
-            'Revisá tu correo',
+            title,
             style: Theme.of(context).textTheme.headlineMedium,
+            textAlign: TextAlign.center,
           ),
           const SizedBox(height: 16),
-          const Text(
-            'Te enviamos un enlace para verificar tu cuenta.\nRevisá tu bandeja de entrada.',
+          Text(
+            message,
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 32),
           AppPrimaryButton(
-            label: 'Ir al inicio de sesión',
+            label: buttonLabel,
             onPressed: () => context.goNamed(AppRouteNames.login),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
+          TextButton(
+            onPressed: () => context.goNamed(AppRouteNames.login),
+            child: const Text('Cliqueá aquí para hacer log in'),
+          ),
+          const SizedBox(height: 8),
         ],
       ),
     );

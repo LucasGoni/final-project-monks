@@ -79,7 +79,23 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutePaths.emailVerification,
         name: AppRouteNames.emailVerification,
-        builder: (context, state) => const EmailVerificationScreen(),
+        builder: (context, state) {
+          final mode = state.uri.queryParameters['mode'];
+          if (mode == 'registered') {
+            return const EmailVerificationScreen(
+              title: 'Felicitaciones, te registraste con éxito',
+              message:
+                  'Tu cuenta de MonkDoc ya fue creada.\nAhora podés iniciar sesión con tu email y contraseña.',
+              buttonLabel: 'Ir a login',
+            );
+          }
+
+          return const EmailVerificationScreen(
+            title: 'Revisá tu correo',
+            message:
+                'Te enviamos un enlace para restablecer tu contraseña.\nRevisá tu bandeja de entrada.',
+          );
+        },
       ),
       ShellRoute(
         builder: (context, state, child) => AppShell(child: child),

@@ -1,14 +1,37 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:monk_doc/core/router/app_route_names.dart';
 import 'package:monk_doc/core/theme/app_colors.dart';
 import 'package:monk_doc/core/widgets/app_buttons.dart';
+import 'package:monk_doc/core/widgets/app_feedback.dart';
 import 'package:monk_doc/core/widgets/app_text_field.dart';
 import 'package:monk_doc/features/auth/presentation/widgets/auth_shell.dart';
+import 'package:monk_doc/shared/providers/app_providers.dart';
 
 /// Presenta el flujo de recuperación de contraseña.
-class ForgotPasswordScreen extends StatelessWidget {
+class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
+
+  @override
+  ConsumerState<ForgotPasswordScreen> createState() =>
+      _ForgotPasswordScreenState();
+}
+
+class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
+  late final TextEditingController _emailController;
+
+  @override
+  void initState() {
+    super.initState();
+    _emailController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,11 +56,28 @@ class ForgotPasswordScreen extends StatelessWidget {
           const SizedBox(height: 16),
           const Text('Te enviaremos un email para restablecer tu contraseña.'),
           const SizedBox(height: 24),
-          const AppTextField(hintText: 'Correo electrónico'),
+          AppTextField(
+            hintText: 'Correo electrónico',
+            controller: _emailController,
+            keyboardType: TextInputType.emailAddress,
+          ),
           const SizedBox(height: 24),
           AppPrimaryButton(
             label: 'Enviar instrucciones',
-            onPressed: () => context.goNamed(AppRouteNames.emailVerification),
+            onPressed: () async {
+              final error = await ref
+                  .read(appSessionProvider.notifier)
+                  .sendPasswordReset(_emailController.text.trim());
+              if (!context.mounted) return;
+              if (error != null) {
+                showAppSnackBar(context, error);
+                return;
+              }
+              context.goNamed(
+                AppRouteNames.emailVerification,
+                queryParameters: const <String, String>{'mode': 'reset'},
+              );
+            },
           ),
           const SizedBox(height: 16),
           Center(

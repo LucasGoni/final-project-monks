@@ -120,13 +120,16 @@ class _ProfileView extends ConsumerWidget {
                 const SizedBox(height: 24),
                 AppPrimaryButton(
                   label: 'Guardar cambios',
-                  onPressed: () {
-                    ref
+                  onPressed: () async {
+                    await ref
                         .read(appSessionProvider.notifier)
                         .updateProfile(
                           fullName: nameController.text,
                           email: emailController.text,
                         );
+                    if (!context.mounted) {
+                      return;
+                    }
                     Navigator.of(dialogContext).pop();
                     showAppSnackBar(context, 'Perfil actualizado.');
                   },
