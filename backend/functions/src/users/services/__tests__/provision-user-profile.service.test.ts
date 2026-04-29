@@ -1,0 +1,203 @@
+import type { UserRecord } from 'firebase-admin/auth';
+import { FieldValue } from 'firebase-admin/firestore';
+import { getAdminAuth } from '../../../core/firebase/admin-app';
+import type { UserProfileRepository } from '../../data/user-profile.repository';
+import {
+  archiveUserProfile,
+  bootstrapUserSession,
+  buildInitialProfile,
+  provisionUserProfile,
+  updateUserRole,
+  updateUserStatus,
+} from '../provision-user-profile.service';
+
+jest.mock('../../../core/firebase/admin-app.js');
+
+describe('provision-user-profile.service', () => {
+  let mockRepository: jest.Mocked<UserProfileRepository>;
+  let mockAuth: jest.Mocked<any>;
+
+  beforeEach(() => {
+    mockRepository = {
+      findById: jest.fn(),
+      set: jest.fn(),
+      update: jest.fn(),
+    };
+    mockAuth = {
+      setCustomUserClaims: jest.fn(),
+    };
+    (getAdminAuth as jest.Mock).mockReturnValue(mockAuth);
+  });
+
+  describe('buildInitialProfile', () => {
+    it('should build profile from UserRecord', () => {
+      const user: UserRecord = {
+        uid: 'test-uid',
+        email: 'test@example.com',
+        displayName: 'Test User',
+        photoURL: 'http://example.com/photo.jpg',
+        providerData: [{ providerId: 'google.com' }],
+        emailVerified: true,
+      } as UserRecord;
+
+      const result = buildInitialProfile(user);
+      expect(result.uid).toBe('test-uid');
+      expect(result.email).toBe('test@example.com');
+      expect(result.fullName).toBe('Test User');
+      expect(result.photoUrl).toBe('http://example.com/photo.jpg');
+      expect(result.provider).toBe('google.com');
+      expect(result.role).toBe('reader');
+      expect(result.status).toBe('active');
+      expect(result.workspaceId).toBe('default');
+      expect(result.emailVerified).toBe(true);
+    });
+
+    it('should handle missing displayName', () => {
+      const user: UserRecord = {
+        uid: 'test-uid',
+        email: 'test@example.com',
+        providerData: [{ providerId: 'password' }],
+        emailVerified: false,
+      } as UserRecord;
+
+      const result = buildInitialProfile(user);
+      expect(result.fullName).toBe('test');
+    });
+  });
+
+  describe('provisionUserProfile', () => {
+    it('should provision new profile', async () => {
+      const user: UserRecord = {
+        uid: 'test-uid',
+        email: 'test@example.com',
+        providerData: [{ providerId: 'password' }],
+      } as UserRecord;
+
+      mockRepository.findById.mockResolvedValue(null);
+
+      await provisionUserProfile(mockRepository, user);
+
+      expect(mockRepository.set).toHaveBeenCalled();
+      expect(mockAuth.setCustomUserClaims).toHaveBeenCalledWith('test-uid', {
+        role: 'reader',
+        status: 'active',
+        workspaceId: 'default',
+      });
+    });
+
+    it('should not provision if profile exists', async () => {
+      const user: UserRecord = {
+        uid: 'test-uid',
+        email: 'test@example.com',
+      } as UserRecord;
+
+      mockRepository.findById.mockResolvedValue({} as any);
+
+      await provisionUserProfile(mockRepository, user);
+
+      expect(mockRepository.set).not.toHaveBeenCalled();
+      expect(mockAuth.setCustomUserClaims).toHaveBeenCalled();
+    });
+  });
+
+  describe('archiveUserProfile', () => {
+    it('should update status to disabled', async () => {
+      await archiveUserProfile(mockRepository, 'test-uid');
+
+      expect(mockRepository.update).toHaveBeenCalledWith('test-uid', {
+        status: 'disabled',
+      });
+    });
+  });
+
+  describe('bootstrapUserSession', () => {
+    it('should return session if active', async () => {
+      const profile: any = {
+        uid: 'test-uid',
+        email: 'test@example.com',
+        fullName: 'Test User',
+        role: 'reader',
+        status: 'active',
+        workspaceId: 'default',
+        emailVerified: true,
+      };
+      mockRepository.findById.mockResolvedValue(profile);
+
+      const result = await bootstrapUserSession(mockRepository, 'test-uid');
+
+      expect(result.uid).toBe('test-uid');
+      expect(result.email).toBe('test@example.com');
+      expect(result.role).toBe('reader');
+      expect(mockRepository.update).toHaveBeenCalledWith('test-uid', {
+        lastLoginAt: FieldValue.serverTimestamp(),
+      });
+    });
+
+    it('should throw if profile not found', async () => {
+      mockRepository.findById.mockResolvedValue(null);
+
+      await expect(bootstrapUserSession(mockRepository, 'test-uid')).rejects.toThrow(
+        'Internal user profile was not found.',
+      );
+    });
+
+    it('should throw if status not active', async () => {
+      const profile: any = { status: 'disabled' };
+      mockRepository.findById.mockResolvedValue(profile);
+
+      await expect(bootstrapUserSession(mockRepository, 'test-uid')).rejects.toThrow(
+        'User access is not active.',
+      );
+    });
+  });
+
+  describe('updateUserRole', () => {
+    it('should update role and claims', async () => {
+      const profile: any = {
+        uid: 'test-uid',
+        role: 'reader',
+        status: 'active',
+        workspaceId: 'default',
+      };
+      mockRepository.findById.mockResolvedValue(profile);
+
+      await updateUserRole(mockRepository, 'test-uid', 'editor');
+
+      expect(mockRepository.update).toHaveBeenCalledWith('test-uid', { role: 'editor' });
+      expect(mockAuth.setCustomUserClaims).toHaveBeenCalledWith('test-uid', {
+        role: 'editor',
+        status: 'active',
+        workspaceId: 'default',
+      });
+    });
+
+    it('should throw if profile not found', async () => {
+      mockRepository.findById.mockResolvedValue(null);
+
+      await expect(updateUserRole(mockRepository, 'test-uid', 'editor')).rejects.toThrow(
+        'Internal user profile was not found.',
+      );
+    });
+  });
+
+  describe('updateUserStatus', () => {
+    it('should update status and claims', async () => {
+      const profile: any = {
+        uid: 'test-uid',
+        role: 'reader',
+        status: 'active',
+        workspaceId: 'default',
+      };
+      mockRepository.findById.mockResolvedValue(profile);
+
+      await updateUserStatus(mockRepository, 'test-uid', 'disabled');
+
+      expect(mockRepository.update).toHaveBeenCalledWith('test-uid', { status: 'disabled' });
+      expect(mockAuth.setCustomUserClaims).toHaveBeenCalledWith('test-uid', {
+        role: 'reader',
+        status: 'disabled',
+        workspaceId: 'default',
+      });
+    });
+  });
+});

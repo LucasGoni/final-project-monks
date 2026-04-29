@@ -8,10 +8,14 @@ import { bootstrapUserSession } from '../../users/services/provision-user-profil
 const repository = new FirestoreUserProfileRepository(getAdminFirestore());
 
 /// Devuelve la sesión de negocio que el frontend necesita al entrar.
+export async function bootstrapUserSessionLogic(request: CallableRequest) {
+  const auth = assertAuthenticated(request);
+  return await bootstrapUserSession(repository, auth.uid);
+}
+
 export const bootstrapUserSessionFunction = onCall(async (request) => {
   try {
-    const auth = assertAuthenticated(request);
-    return await bootstrapUserSession(repository, auth.uid);
+    return await bootstrapUserSessionLogic(request);
   } catch (error) {
     throw toHttpsError(error);
   }
