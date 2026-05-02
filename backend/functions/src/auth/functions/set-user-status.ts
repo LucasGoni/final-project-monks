@@ -14,21 +14,25 @@ const ALLOWED_STATUSES: ReadonlySet<UserStatus> = new Set([
 ]);
 
 /// Permite a un admin actualizar el estado de acceso de un usuario.
+export async function setUserStatusLogic(request: CallableRequest) {
+  assertAdmin(request);
+  const uid = String(request.data?.uid ?? '');
+  const status = String(request.data?.status ?? '') as UserStatus;
+
+  if (!uid || !ALLOWED_STATUSES.has(status)) {
+    throw new AppError(
+      'invalid-argument',
+      'Valid uid and status are required.',
+    );
+  }
+
+  await updateUserStatus(repository, uid, status);
+  return { success: true };
+}
+
 export const setUserStatusFunction = onCall(async (request) => {
   try {
-    assertAdmin(request);
-    const uid = String(request.data?.uid ?? '');
-    const status = String(request.data?.status ?? '') as UserStatus;
-
-    if (!uid || !ALLOWED_STATUSES.has(status)) {
-      throw new AppError(
-        'invalid-argument',
-        'Valid uid and status are required.',
-      );
-    }
-
-    await updateUserStatus(repository, uid, status);
-    return { success: true };
+    return await setUserStatusLogic(request);
   } catch (error) {
     throw toHttpsError(error);
   }
