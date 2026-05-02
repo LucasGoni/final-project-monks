@@ -11,7 +11,10 @@ import 'package:monk_doc/shared/models/dashboard_item.dart';
 import 'package:monk_doc/shared/models/document_node.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 
-/// Muestra la home principal del producto con accesos rápidos.
+/// Home principal del producto.
+/// - Acciones rápidas
+/// - Bienvenida con nombre real
+/// - Documentos recientes desde Firestore
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({required this.variant, super.key});
 
@@ -19,37 +22,68 @@ class DashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Acciones rápidas (mock por ahora, no afecta)
     final actions = ref.watch(dashboardActionsProvider(variant));
-    final recentDocs = ref.watch(recentDocumentsProvider(variant));
+
+    // ✅ DOCUMENTOS RECIENTES REALES DESDE FIRESTORE
+    final recentDocs = ref.watch(recentDocumentsFirestoreProvider);
+
+    // ✅ Perfil real (fullName desde colección `users`)
+    final profile = ref.watch(profileProvider(variant));
 
     return PageContainer(
       child: ListView(
         children: <Widget>[
           const SizedBox(height: 8),
-          const Text(
-            '¡Bienvenido, Juan!',
-            style: TextStyle(fontSize: 48, fontWeight: FontWeight.w700),
+
+          /// Bienvenida dinámica
+          profile.when(
+            data: (user) => Text(
+              '¡Bienvenido, ${user.fullName}!',
+              style: const TextStyle(
+                fontSize: 48,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            loading: () => const SizedBox(
+              height: 56,
+              child: LinearProgressIndicator(),
+            ),
+            error: (_, __) => const Text(
+              '¡Bienvenido!',
+              style: TextStyle(
+                fontSize: 48,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
+
           const SizedBox(height: 12),
           const Text('¿Qué querés hacer hoy?'),
           const SizedBox(height: 24),
+
           _buildActions(context, actions),
+
           const SizedBox(height: 32),
+
           PageHeader(
             title: 'Documentos recientes',
             action: TextButton(
-              onPressed: () => context.goNamed(AppRouteNames.documentsExplorer),
+              onPressed: () =>
+                  context.goNamed(AppRouteNames.documentsExplorer),
               child: const Text('Ver todos ›'),
             ),
           ),
+
           const SizedBox(height: 16),
+
           _buildRecentDocuments(context, recentDocs),
         ],
       ),
     );
   }
 
-  /// Resuelve la sección de acciones rápidas del dashboard.
+  /// Acciones rápidas del dashboard
   Widget _buildActions(
     BuildContext context,
     AsyncValue<List<DashboardItem>> actions,
@@ -75,13 +109,6 @@ class DashboardScreen extends ConsumerWidget {
                         context.goNamed(AppRouteNames.documentsExplorer);
                       } else if (item.id == 'search') {
                         context.goNamed(AppRouteNames.search);
-                      } else {
-                        context.goNamed(
-                          AppRouteNames.documentEditor,
-                          pathParameters: <String, String>{
-                            'documentId': 'doc-ga4',
-                          },
-                        );
                       }
                     },
                   ),
@@ -90,13 +117,13 @@ class DashboardScreen extends ConsumerWidget {
               .toList(),
         );
       },
-      error: (error, stackTrace) =>
+      error: (_, __) =>
           const ErrorStateView(message: 'No pudimos cargar el dashboard.'),
       loading: () => const LoadingStateView(),
     );
   }
 
-  /// Resuelve la lista de documentos recientes.
+  /// Listado de documentos recientes (Firestore real)
   Widget _buildRecentDocuments(
     BuildContext context,
     AsyncValue<List<DocumentNode>> recentDocs,
@@ -119,12 +146,15 @@ class DashboardScreen extends ConsumerWidget {
                     item: DashboardItem(
                       id: doc.id,
                       title: doc.name,
+                      // Ej: "Hace 2 horas · Actualizado por Sergio"
                       description: doc.updatedLabel,
                       iconKey: 'document',
                     ),
                     onTap: () => context.goNamed(
                       AppRouteNames.documentDetail,
-                      pathParameters: <String, String>{'documentId': doc.id},
+                      pathParameters: <String, String>{
+                        'documentId': doc.id,
+                      },
                     ),
                   ),
                 ),
@@ -132,7 +162,7 @@ class DashboardScreen extends ConsumerWidget {
               .toList(),
         );
       },
-      error: (error, stackTrace) =>
+      error: (_, __) =>
           const ErrorStateView(message: 'No pudimos cargar los recientes.'),
       loading: () => const LoadingStateView(),
     );

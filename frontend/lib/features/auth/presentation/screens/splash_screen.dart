@@ -19,34 +19,41 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    _scheduleRedirect();
+
+    // ✅ Ejecutamos el bootstrap cuando el widget ya está montado
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduleRedirect();
+    });
   }
 
-  /// Inicializa Firebase session y resuelve la redirección inicial.
+  /// Inicializa la sesión y resuelve la redirección inicial.
   Future<void> _scheduleRedirect() async {
     try {
       await ref
           .read(appSessionProvider.notifier)
           .bootstrapSession()
           .timeout(const Duration(seconds: 10));
+
+      // Pequeño delay para UX
       await Future<void>.delayed(const Duration(milliseconds: 600));
-      if (!mounted) {
-        return;
-      }
+
+      if (!mounted) return;
+
       final isAuthenticated = ref.read(
         appSessionProvider.select((state) => state.isAuthenticated),
       );
+
       context.goNamed(
         isAuthenticated ? AppRouteNames.dashboard : AppRouteNames.login,
       );
     } catch (_) {
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
+
       showAppSnackBar(
         context,
         'No pudimos inicializar la sesión. Continuá desde login.',
       );
+
       context.goNamed(AppRouteNames.login);
     }
   }
