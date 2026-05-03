@@ -16,7 +16,7 @@ import type {
 import type { UserProfileRepository } from '../data/user-profile.repository.js';
 
 /// Construye el perfil interno inicial para un usuario recién creado.
-function buildInitialProfile(user: UserRecord): UserProfile {
+export function buildInitialProfile(user: UserRecord): UserProfile {
   return {
     uid: user.uid,
     email: user.email ?? '',

@@ -15,18 +15,22 @@ const ALLOWED_ROLES: ReadonlySet<UserRole> = new Set([
 ]);
 
 /// Permite a un admin actualizar el rol interno de otro usuario.
+export async function setUserRoleLogic(request: CallableRequest) {
+  assertAdmin(request);
+  const uid = String(request.data?.uid ?? '');
+  const role = String(request.data?.role ?? '') as UserRole;
+
+  if (!uid || !ALLOWED_ROLES.has(role)) {
+    throw new AppError('invalid-argument', 'Valid uid and role are required.');
+  }
+
+  await updateUserRole(repository, uid, role);
+  return { success: true };
+}
+
 export const setUserRoleFunction = onCall(async (request) => {
   try {
-    assertAdmin(request);
-    const uid = String(request.data?.uid ?? '');
-    const role = String(request.data?.role ?? '') as UserRole;
-
-    if (!uid || !ALLOWED_ROLES.has(role)) {
-      throw new AppError('invalid-argument', 'Valid uid and role are required.');
-    }
-
-    await updateUserRole(repository, uid, role);
-    return { success: true };
+    return await setUserRoleLogic(request);
   } catch (error) {
     throw toHttpsError(error);
   }
