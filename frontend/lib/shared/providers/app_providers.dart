@@ -419,9 +419,8 @@ class AppSessionController extends Notifier<AppSessionState> {
         updatedLabel: 'Actualizado recién',
       ),
     );
-    debugPrint('Saving document to Firestore...');
-await _persistWorkspace();
-debugPrint('Document saved to Firestore');
+
+    await _persistWorkspace();
   }
 
   /// Envía un documento a revisión y crea la solicitud persistida.
@@ -594,11 +593,9 @@ debugPrint('Document saved to Firestore');
 
   Future<void> _persistWorkspace() async {
     final user = _auth.currentUser;
-    debugPrint('Persist workspace user: ${user?.uid}');
     if (user == null) {
-  debugPrint('No Firebase user. Workspace was not persisted.');
-  return;
-}
+      return;
+    }
 
     await _firestore
         .collection('workspaces')
