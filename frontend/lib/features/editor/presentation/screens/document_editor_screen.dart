@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:monk_doc/core/widgets/app_buttons.dart';
 import 'package:monk_doc/core/widgets/app_feedback.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/breadcrumbs.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
+import 'package:monk_doc/features/documents/presentation/widgets/document_markdown_card.dart';
+import 'package:monk_doc/features/documents/presentation/widgets/document_metadata_card.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/document_detail.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
@@ -70,8 +71,10 @@ class _EditorTabsState extends State<_EditorTabs> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Breadcrumbs(
-            text: '${widget.document.breadcrumb} › ${widget.document.title}',
+            text: '${widget.document.breadcrumb} > ${widget.document.title}',
           ),
+          const SizedBox(height: 18),
+          DocumentMetadataCard(document: widget.document),
           const SizedBox(height: 18),
           Row(
             children: <Widget>[
@@ -123,12 +126,11 @@ class _EditorTabsState extends State<_EditorTabs> {
                     onChanged: (_) => setState(() {}),
                   ),
                 ),
-                Container(
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Theme.of(context).dividerColor),
-                  ),
-                  padding: const EdgeInsets.all(20),
-                  child: Markdown(data: _controller.text),
+                DocumentMarkdownCard(
+                  markdown: _controller.text,
+                  scrollable: true,
+                  emptyMessage:
+                      'La vista previa aparecera cuando escribas contenido Markdown.',
                 ),
               ],
             ),

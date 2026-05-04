@@ -67,9 +67,14 @@ class AppSessionState {
       documentListing: MockData.documentListing,
       recentDocuments: MockData.recentDocuments,
       documents: <String, DocumentDetail>{
-        MockData.documentDetail.id: MockData.documentDetail,
+        MockData.documentDetail.id: MockData.documentDetail.copyWith(
+          status: 'Publicado',
+          categoryLabel: 'Guias',
+          ownerId: MockData.currentUser.id,
+          ownerName: MockData.currentUser.fullName,
+        ),
         for (final item in MockData.documentListing.where(
-          (item) => !item.isFolder,
+          (item) => !item.isFolder && item.id != MockData.documentDetail.id,
         ))
           item.id: DocumentDetail(
             id: item.id,
@@ -77,6 +82,10 @@ class AppSessionState {
             breadcrumb: item.path.replaceAll(' / ', ' › '),
             versionLabel: 'Versión 1 (actual)',
             updatedByLabel: item.updatedLabel,
+            status: 'Publicado',
+            categoryLabel: AppSessionController._categoryFromPath(item.path),
+            ownerId: MockData.currentUser.id,
+            ownerName: MockData.currentUser.fullName,
             markdownContent:
                 '# ${item.name}\n\nDocumento generado en modo mock para el MVP.',
           ),
@@ -334,6 +343,10 @@ class AppSessionController extends Notifier<AppSessionState> {
         : '${name.trim()}.md';
     final id = 'doc-${DateTime.now().millisecondsSinceEpoch}';
     final detail = DocumentDetail(
+      status: 'Borrador',
+      categoryLabel: 'Guias',
+      ownerId: state.currentUser.id,
+      ownerName: state.currentUser.fullName,
       id: id,
       title: normalizedName,
       breadcrumb: 'Documentación › Guías',
@@ -731,6 +744,10 @@ class AppSessionController extends Notifier<AppSessionState> {
       'breadcrumb': detail.breadcrumb,
       'versionLabel': detail.versionLabel,
       'updatedByLabel': detail.updatedByLabel,
+      'status': detail.status,
+      'categoryLabel': detail.categoryLabel,
+      'ownerId': detail.ownerId,
+      'ownerName': detail.ownerName,
       'markdownContent': detail.markdownContent,
     };
   }
@@ -742,6 +759,12 @@ class AppSessionController extends Notifier<AppSessionState> {
       breadcrumb: map['breadcrumb'] as String? ?? '',
       versionLabel: map['versionLabel'] as String? ?? '',
       updatedByLabel: map['updatedByLabel'] as String? ?? '',
+      status: map['status'] as String? ?? 'Borrador',
+      categoryLabel:
+          map['categoryLabel'] as String? ??
+          _categoryFromBreadcrumb(map['breadcrumb'] as String? ?? ''),
+      ownerId: map['ownerId'] as String? ?? '',
+      ownerName: map['ownerName'] as String? ?? 'Sin owner',
       markdownContent: map['markdownContent'] as String? ?? '',
     );
   }
@@ -873,6 +896,30 @@ class AppSessionController extends Notifier<AppSessionState> {
         .where((part) => part.isNotEmpty)
         .take(2);
     return parts.map((part) => part[0].toUpperCase()).join();
+  }
+
+  static String _categoryFromPath(String path) {
+    final segments = path
+        .split('/')
+        .map((segment) => segment.trim())
+        .where((segment) => segment.isNotEmpty)
+        .toList();
+    if (segments.length >= 2) {
+      return segments[1];
+    }
+    return segments.isNotEmpty ? segments.last : 'General';
+  }
+
+  static String _categoryFromBreadcrumb(String breadcrumb) {
+    final segments = breadcrumb
+        .split('â€º')
+        .map((segment) => segment.trim())
+        .where((segment) => segment.isNotEmpty)
+        .toList();
+    if (segments.length >= 2) {
+      return segments[1];
+    }
+    return segments.isNotEmpty ? segments.last : 'General';
   }
 
   String _mapAuthError(FirebaseAuthException error) {

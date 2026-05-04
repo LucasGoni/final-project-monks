@@ -1,0 +1,61 @@
+import 'package:flutter/material.dart';
+import 'package:monk_doc/core/widgets/app_card.dart';
+import 'package:monk_doc/core/widgets/status_chip.dart';
+import 'package:monk_doc/shared/models/document_detail.dart';
+
+/// Muestra metadata simple del documento para la vista de detalle/editor.
+class DocumentMetadataCard extends StatelessWidget {
+  const DocumentMetadataCard({required this.document, super.key});
+
+  final DocumentDetail document;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      child: Wrap(
+        spacing: 24,
+        runSpacing: 16,
+        children: <Widget>[
+          _MetadataItem(
+            label: 'Estado',
+            valueWidget: StatusChip(document.status),
+          ),
+          _MetadataItem(label: 'Categoria', value: document.categoryLabel),
+          _MetadataItem(label: 'Owner', value: document.ownerName),
+          _MetadataItem(label: 'Version', value: document.versionLabel),
+          _MetadataItem(
+            label: 'Ultima actualizacion',
+            value: document.updatedByLabel,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MetadataItem extends StatelessWidget {
+  const _MetadataItem({
+    required this.label,
+    this.value,
+    this.valueWidget,
+  });
+
+  final String label;
+  final String? value;
+  final Widget? valueWidget;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 220,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(label, style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 8),
+          valueWidget ?? Text(value ?? '-'),
+        ],
+      ),
+    );
+  }
+}

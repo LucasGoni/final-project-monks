@@ -14,6 +14,9 @@ class StatusChip extends StatelessWidget {
       'pendiente' => AppColors.warning,
       'aprobada' => AppColors.success,
       'enviada' => AppColors.primary,
+      'borrador' => AppColors.body,
+      'en revision' => AppColors.warning,
+      'publicado' => AppColors.success,
       _ => AppColors.body,
     };
 
