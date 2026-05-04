@@ -49,6 +49,7 @@ class _EditorTabs extends StatefulWidget {
 
 class _EditorTabsState extends State<_EditorTabs> {
   late final TextEditingController _controller;
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -61,6 +62,59 @@ class _EditorTabsState extends State<_EditorTabs> {
     _controller.dispose();
     super.dispose();
   }
+
+  bool get _hasChanges {
+    return _controller.text != widget.document.markdownContent;
+  }
+
+  bool get _hasValidContent {
+    return _controller.text.trim().isNotEmpty;
+  }
+
+  Future<void> _saveChanges() async {
+  debugPrint('CLICK SAVE');
+
+  if (!_hasValidContent) {
+    showAppSnackBar(context, 'El contenido no puede estar vacío.');
+    return;
+  }
+
+  if (!_hasChanges) {
+    showAppSnackBar(context, 'No hay cambios para guardar.');
+    return;
+  }
+
+  setState(() {
+    _isSaving = true;
+  });
+
+  try {
+    
+
+    await ProviderScope.containerOf(context, listen: false)
+        .read(appSessionProvider.notifier)
+        .saveDocument(
+          documentId: widget.document.id,
+          markdown: _controller.text,
+        );
+
+    if (!mounted) return;
+
+    
+    showAppSnackBar(context, 'Cambios guardados.');
+  } catch (error) {
+    if (!mounted) return;
+
+    
+    showAppSnackBar(context, 'No pudimos guardar los cambios.');
+  } finally {
+    if (mounted) {
+      setState(() {
+        _isSaving = false;
+      });
+    }
+  }
+}
 
   @override
   Widget build(BuildContext context) {
@@ -89,19 +143,10 @@ class _EditorTabsState extends State<_EditorTabs> {
               SizedBox(
                 width: 140,
                 child: AppPrimaryButton(
-                  label: 'Guardar',
-                  onPressed: () async {
-                    await ProviderScope.containerOf(context, listen: false)
-                        .read(appSessionProvider.notifier)
-                        .saveDocument(
-                          documentId: widget.document.id,
-                          markdown: _controller.text,
-                        );
-                    if (!context.mounted) {
-                      return;
-                    }
-                    showAppSnackBar(context, 'Cambios guardados.');
-                  },
+                  label: _isSaving ? 'Guardando...' : 'Guardar',
+                  onPressed: (!_hasChanges || !_hasValidContent || _isSaving)
+                      ? null
+                      : _saveChanges,
                 ),
               ),
             ],

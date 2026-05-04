@@ -16,6 +16,7 @@ import 'package:monk_doc/shared/models/review_request.dart';
 import 'package:monk_doc/shared/models/role_permission.dart';
 import 'package:monk_doc/shared/models/search_result_item.dart';
 import 'package:monk_doc/shared/models/settings_item.dart';
+import 'package:flutter/foundation.dart';
 
 final firebaseAuthProvider = Provider<FirebaseAuth>((ref) {
   return FirebaseAuth.instance;
@@ -418,7 +419,9 @@ class AppSessionController extends Notifier<AppSessionState> {
         updatedLabel: 'Actualizado recién',
       ),
     );
-    await _persistWorkspace();
+    debugPrint('Saving document to Firestore...');
+await _persistWorkspace();
+debugPrint('Document saved to Firestore');
   }
 
   /// Envía un documento a revisión y crea la solicitud persistida.
@@ -591,7 +594,11 @@ class AppSessionController extends Notifier<AppSessionState> {
 
   Future<void> _persistWorkspace() async {
     final user = _auth.currentUser;
-    if (user == null) return;
+    debugPrint('Persist workspace user: ${user?.uid}');
+    if (user == null) {
+  debugPrint('No Firebase user. Workspace was not persisted.');
+  return;
+}
 
     await _firestore
         .collection('workspaces')
