@@ -1,36 +1,34 @@
-/// Representa al usuario autenticado dentro del frontend.
 class AppUser {
+  final String id;
+  final String email;
+  final String fullName;
+  final String initials; // ✅
+  final String role;
+  final String memberSince;
+
   const AppUser({
     required this.id,
-    required this.fullName,
     required this.email,
-    required this.role,
+    required this.fullName,
     required this.initials,
+    required this.role,
     required this.memberSince,
   });
 
-  final String id;
-  final String fullName;
-  final String email;
-  final String role;
-  final String initials;
-  final String memberSince;
-
-  /// Crea una copia parcial del usuario con los campos indicados.
   AppUser copyWith({
     String? id,
-    String? fullName,
     String? email,
-    String? role,
+    String? fullName,
     String? initials,
+    String? role,
     String? memberSince,
   }) {
     return AppUser(
       id: id ?? this.id,
-      fullName: fullName ?? this.fullName,
       email: email ?? this.email,
-      role: role ?? this.role,
+      fullName: fullName ?? this.fullName,
       initials: initials ?? this.initials,
+      role: role ?? this.role,
       memberSince: memberSince ?? this.memberSince,
     );
   }

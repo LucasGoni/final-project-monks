@@ -32,7 +32,7 @@ class DocumentDetailScreen extends ConsumerWidget {
     return PageContainer(
       child: document.when(
         data: (item) => _DocumentView(document: item),
-        error: (error, stackTrace) =>
+        error: (_, __) =>
             const ErrorStateView(message: 'No pudimos cargar el documento.'),
         loading: () => const LoadingStateView(),
       ),
@@ -51,15 +51,21 @@ class _DocumentView extends StatelessWidget {
 
     return ListView(
       children: <Widget>[
-        Breadcrumbs(text: document.breadcrumb),
+        Breadcrumbs(
+          text: '${document.category} / ${document.title}',
+        ),
         const SizedBox(height: 16),
+
         Text(
           document.title,
-          style: Theme.of(
-            context,
-          ).textTheme.displaySmall?.copyWith(fontSize: 28),
+          style: Theme.of(context)
+              .textTheme
+              .displaySmall
+              ?.copyWith(fontSize: 28),
         ),
+
         const SizedBox(height: 18),
+
         Row(
           children: <Widget>[
             SizedBox(
@@ -68,15 +74,27 @@ class _DocumentView extends StatelessWidget {
                 label: document.versionLabel,
                 onPressed: () => context.goNamed(
                   AppRouteNames.versionsHistory,
-                  pathParameters: <String, String>{'documentId': document.id},
+                  pathParameters: <String, String>{
+                    'documentId': document.id,
+                  },
                 ),
               ),
             ),
             const SizedBox(width: 16),
-            Text(document.updatedByLabel),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Creado por ${document.createdBy}'),
+                Text(
+                  'Actualizado por ${document.updatedBy} · ${document.updatedAt}',
+                ),
+              ],
+            ),
           ],
         ),
+
         const SizedBox(height: 20),
+
         Wrap(
           spacing: 12,
           runSpacing: 12,
@@ -87,7 +105,9 @@ class _DocumentView extends StatelessWidget {
                 label: 'Editar',
                 onPressed: () => context.goNamed(
                   AppRouteNames.documentEditor,
-                  pathParameters: <String, String>{'documentId': document.id},
+                  pathParameters: <String, String>{
+                    'documentId': document.id,
+                  },
                 ),
               ),
             ),
@@ -97,32 +117,40 @@ class _DocumentView extends StatelessWidget {
                 label: 'Historial',
                 onPressed: () => context.goNamed(
                   AppRouteNames.versionsHistory,
-                  pathParameters: <String, String>{'documentId': document.id},
+                  pathParameters: <String, String>{
+                    'documentId': document.id,
+                  },
                 ),
               ),
             ),
             SizedBox(
-              width: 180,
+              width: 200,
               child: AppSecondaryButton(
                 label: 'Enviar a revisión',
                 onPressed: () async {
                   await container
                       .read(appSessionProvider.notifier)
                       .sendDocumentToReview(document.id);
-                  if (!context.mounted) {
-                    return;
-                  }
-                  showAppSnackBar(context, 'Documento enviado a revisión.');
+
+                  if (!context.mounted) return;
+
+                  showAppSnackBar(
+                    context,
+                    'Documento enviado a revisión.',
+                  );
+
                   context.goNamed(AppRouteNames.reviewRequests);
                 },
               ),
             ),
           ],
         ),
+
         const SizedBox(height: 28),
         const Text('Contenido'),
         const SizedBox(height: 8),
         const Divider(thickness: 2),
+
         MarkdownBody(data: document.markdownContent),
       ],
     );

@@ -64,7 +64,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutePaths.login,
         name: AppRouteNames.login,
-        builder: (context, state) => const LoginScreen(),
+        builder: (context, state) => LoginScreen(
+          variant: parseUiStateVariant(state.uri.queryParameters['state']),
+        ),
       ),
       GoRoute(
         path: AppRoutePaths.register,
@@ -175,16 +177,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: AppRoutePaths.search,
             name: AppRouteNames.search,
             builder: (context, state) => SearchScreen(
-              variant: parseUiStateVariant(state.uri.queryParameters['state']),
+            variant: parseUiStateVariant(state.uri.queryParameters['state']),
             ),
           ),
-          GoRoute(
-            path: AppRoutePaths.profile,
-            name: AppRouteNames.profile,
-            builder: (context, state) => ProfileScreen(
-              variant: parseUiStateVariant(state.uri.queryParameters['state']),
-            ),
-          ),
+          
+GoRoute(
+  path: AppRoutePaths.profile,
+  name: AppRouteNames.profile,
+  builder: (context, state) => const ProfileScreen(),
+),
+
           GoRoute(
             path: AppRoutePaths.rolesPermissions,
             name: AppRouteNames.rolesPermissions,

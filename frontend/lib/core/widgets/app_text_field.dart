@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 class AppTextField extends StatelessWidget {
   const AppTextField({
     required this.hintText,
+    required this.onChanged,
     super.key,
     this.controller,
     this.obscureText = false,
@@ -17,6 +18,9 @@ class AppTextField extends StatelessWidget {
   final int maxLines;
   final TextInputType? keyboardType;
 
+  // ✅ Tipo correcto
+  final ValueChanged<String> onChanged;
+
   @override
   Widget build(BuildContext context) {
     return TextField(
@@ -24,7 +28,10 @@ class AppTextField extends StatelessWidget {
       obscureText: obscureText,
       maxLines: maxLines,
       keyboardType: keyboardType,
-      decoration: InputDecoration(hintText: hintText),
+      onChanged: onChanged, // ✅ AHORA SÍ SE USA
+      decoration: InputDecoration(
+        hintText: hintText,
+      ),
     );
   }
 }

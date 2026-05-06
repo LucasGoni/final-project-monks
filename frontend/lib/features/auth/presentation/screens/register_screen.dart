@@ -61,48 +61,74 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           const SizedBox(height: 8),
           const Text('Completá tus datos para comenzar.'),
           const SizedBox(height: 24),
+
           AppTextField(
             hintText: 'Nombre completo',
             controller: _nameController,
+            onChanged: (_) {},
           ),
           const SizedBox(height: 12),
+
           AppTextField(
             hintText: 'Correo electrónico',
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
+            onChanged: (_) {},
           ),
           const SizedBox(height: 12),
+
           AppTextField(
             hintText: 'Contraseña',
             controller: _passwordController,
             obscureText: true,
+            onChanged: (_) {},
           ),
           const SizedBox(height: 28),
+
           AppPrimaryButton(
             label: 'Registrarse',
             onPressed: () async {
-              final error = await ref
-                  .read(appSessionProvider.notifier)
-                  .registerWithEmail(
-                    fullName: _nameController.text.trim(),
-                    email: _emailController.text.trim(),
-                    password: _passwordController.text,
-                  );
-              if (!context.mounted) return;
-              if (error != null) {
-                showAppSnackBar(context, error);
-                return;
+              try {
+                final auth = ref.read(firebaseAuthProvider);
+
+                final credential =
+                    await auth.createUserWithEmailAndPassword(
+                  email: _emailController.text.trim(),
+                  password: _passwordController.text,
+                );
+
+                // Guardamos el nombre del usuario
+                await credential.user?.updateDisplayName(
+                  _nameController.text.trim(),
+                );
+
+                // Enviar email de verificación (opcional pero recomendado)
+                await credential.user?.sendEmailVerification();
+
+                if (!context.mounted) return;
+
+                context.goNamed(
+                  AppRouteNames.emailVerification,
+                  queryParameters: const <String, String>{
+                    'mode': 'registered',
+                  },
+                );
+              } catch (_) {
+                if (!context.mounted) return;
+                showAppSnackBar(
+                  context,
+                  'No pudimos crear la cuenta. Revisá los datos.',
+                );
               }
-              context.goNamed(
-                AppRouteNames.emailVerification,
-                queryParameters: const <String, String>{'mode': 'registered'},
-              );
             },
           ),
+
           const SizedBox(height: 16),
+
           Center(
             child: TextButton(
-              onPressed: () => context.goNamed(AppRouteNames.login),
+              onPressed: () =>
+                  context.goNamed(AppRouteNames.login),
               child: const Text('¿Ya tenés cuenta? Iniciar sesión'),
             ),
           ),

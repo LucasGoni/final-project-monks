@@ -6,10 +6,20 @@ import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/breadcrumbs.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
+import 'package:monk_doc/shared/models/document_detail.dart';
 import 'package:monk_doc/shared/models/document_version.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 
-/// Muestra el historial de versiones de un documento.
+/// ---------------------------------------------------------------------------
+/// Pantalla que muestra el historial de versiones de un documento.
+///
+/// Importante:
+/// - No guarda textos de UI en el modelo
+/// - Deriva breadcrumb y labels desde DocumentDetail
+/// - Consume dos providers:
+///   1. DocumentDetail   → metadata del documento
+///   2. VersionsProvider → historial de versiones
+/// ---------------------------------------------------------------------------
 class VersionHistoryScreen extends ConsumerWidget {
   const VersionHistoryScreen({
     required this.documentId,
@@ -17,30 +27,69 @@ class VersionHistoryScreen extends ConsumerWidget {
     super.key,
   });
 
+  /// ID del documento a visualizar
   final String documentId;
+
+  /// Variante de UI (mock, loading, error, success)
   final UiStateVariant variant;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    /// Historial de versiones del documento
     final versions = ref.watch(
       versionsProvider((id: documentId, variant: variant)),
     );
 
+    /// Detalle del documento (fuente de verdad para breadcrumb y metadata)
+    final document = ref.watch(
+      documentDetailProvider((id: documentId, variant: variant)),
+    );
+
     return PageContainer(
-      child: versions.when(
-        data: (items) => _HistoryView(documentId: documentId, versions: items),
-        error: (error, stackTrace) =>
-            const ErrorStateView(message: 'No pudimos cargar las versiones.'),
+      /// Primero resolvemos el documento
+      /// (sin documento no podemos armar el breadcrumb)
+      child: document.when(
+        data: (doc) => versions.when(
+          data: (items) => _HistoryView(
+            document: doc,
+            documentId: documentId,
+            versions: items,
+          ),
+          error: (_, __) => const ErrorStateView(
+            message: 'No pudimos cargar las versiones.',
+          ),
+          loading: () => const LoadingStateView(),
+        ),
+        error: (_, __) => const ErrorStateView(
+          message: 'No pudimos cargar el documento.',
+        ),
         loading: () => const LoadingStateView(),
       ),
     );
   }
 }
 
+/// ---------------------------------------------------------------------------
+/// Vista interna del historial de versiones.
+///
+/// Recibe:
+/// - DocumentDetail → para breadcrumb y contexto
+/// - List<DocumentVersion> → para renderizar el listado
+/// ---------------------------------------------------------------------------
 class _HistoryView extends StatelessWidget {
-  const _HistoryView({required this.documentId, required this.versions});
+  const _HistoryView({
+    required this.document,
+    required this.documentId,
+    required this.versions,
+  });
 
+  /// Documento actual (metadata pura)
+  final DocumentDetail document;
+
+  /// ID del documento (para navegación)
   final String documentId;
+
+  /// Historial de versiones
   final List<DocumentVersion> versions;
 
   @override
@@ -54,22 +103,43 @@ class _HistoryView extends StatelessWidget {
 
     return ListView(
       children: <Widget>[
-        const Breadcrumbs(
-          text: 'Documentación › Guías › Guía de Implementación GA4.md',
+        /// -------------------------------------------------------------------
+        /// Breadcrumb DERIVADO
+        ///
+        /// Regla:
+        /// - ❌ No se guarda breadcrumb en el modelo
+        /// - ✅ Se arma en UI desde datos puros
+        ///
+        /// Fuente de verdad:
+        /// - category
+        /// - title
+        /// -------------------------------------------------------------------
+        Breadcrumbs(
+          text:
+              'Documentación › ${document.category} › ${document.title}',
         ),
+
         const SizedBox(height: 16),
+
         Text(
           'Historial de versiones',
           style: Theme.of(context).textTheme.headlineMedium,
         ),
+
         const SizedBox(height: 20),
+
+        /// -------------------------------------------------------------------
+        /// Listado de versiones
+        /// -------------------------------------------------------------------
         ...versions.map(
           (version) => Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: InkWell(
               onTap: () => context.goNamed(
                 AppRouteNames.versionsCompare,
-                pathParameters: <String, String>{'documentId': documentId},
+                pathParameters: <String, String>{
+                  'documentId': documentId,
+                },
                 queryParameters: <String, String>{
                   'left': 'v4',
                   'right': version.id,
@@ -77,17 +147,26 @@ class _HistoryView extends StatelessWidget {
               ),
               child: Container(
                 decoration: BoxDecoration(
-                  border: Border.all(color: Theme.of(context).dividerColor),
+                  border: Border.all(
+                    color: Theme.of(context).dividerColor,
+                  ),
                 ),
                 padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
+                    /// Etiqueta de versión
                     Text(
-                      '${version.versionLabel}${version.isCurrent ? ' (actual)' : ''}',
+                      '${version.versionLabel}'
+                      '${version.isCurrent ? ' (actual)' : ''}',
                     ),
+
                     const SizedBox(height: 8),
-                    Text('${version.author} • ${version.createdAtLabel}'),
+
+                    /// Autor y fecha (metadata histórica)
+                    Text(
+                      '${version.author} • ${version.createdAtLabel}',
+                    ),
                   ],
                 ),
               ),

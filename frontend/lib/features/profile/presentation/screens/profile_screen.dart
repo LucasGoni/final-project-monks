@@ -4,27 +4,32 @@ import 'package:monk_doc/core/widgets/app_buttons.dart';
 import 'package:monk_doc/core/widgets/app_feedback.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
-import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/app_user.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 
 /// Muestra la información principal del usuario actual.
+/// ✅ Datos reales desde Firestore (/users)
 class ProfileScreen extends ConsumerWidget {
-  const ProfileScreen({required this.variant, super.key});
-
-  final UiStateVariant variant;
+  const ProfileScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final profile = ref.watch(profileProvider(variant));
+    final session = ref.watch(appSessionProvider);
+    final user = session.currentUser;
+
+    /// ✅ Condición CORRECTA de loading
+    /// - No autenticado
+    /// - Usuario todavía es el mock
+    if (!session.isAuthenticated ||
+        user.id.isEmpty ||
+        user.id == 'mock') {
+      return const PageContainer(
+        child: LoadingStateView(),
+      );
+    }
 
     return PageContainer(
-      child: profile.when(
-        data: (user) => _ProfileView(user: user),
-        error: (error, stackTrace) =>
-            const ErrorStateView(message: 'No pudimos cargar el perfil.'),
-        loading: () => const LoadingStateView(),
-      ),
+      child: _ProfileView(user: user),
     );
   }
 }
@@ -41,18 +46,28 @@ class _ProfileView extends ConsumerWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            CircleAvatar(radius: 28, child: Text(user.initials)),
+            /// ✅ Avatar con iniciales reales
+            CircleAvatar(
+              radius: 28,
+              child: Text(
+                user.initials.isNotEmpty
+                    ? user.initials
+                    : _fallbackInitial(user.fullName),
+              ),
+            ),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    user.fullName,
+                    user.fullName.isNotEmpty ? user.fullName : '—',
                     style: Theme.of(context).textTheme.headlineMedium,
                   ),
                   const SizedBox(height: 8),
-                  Text(user.email),
+                  Text(
+                    user.email.isNotEmpty ? user.email : '—',
+                  ),
                 ],
               ),
             ),
@@ -60,28 +75,52 @@ class _ProfileView extends ConsumerWidget {
               width: 170,
               child: AppSecondaryButton(
                 label: 'Editar perfil',
-                onPressed: () => _showEditProfileDialog(context, ref, user),
+                onPressed: () =>
+                    _showEditProfileDialog(context, ref, user),
               ),
             ),
           ],
         ),
+
         const SizedBox(height: 28),
-        _ProfileRow(label: 'Nombre completo', value: user.fullName),
-        _ProfileRow(label: 'Correo electrónico', value: user.email),
-        _ProfileRow(label: 'Rol', value: user.role),
-        _ProfileRow(label: 'Miembro desde', value: user.memberSince),
+
+        _ProfileRow(
+          label: 'Nombre completo',
+          value: user.fullName.isNotEmpty ? user.fullName : '—',
+        ),
+        _ProfileRow(
+          label: 'Correo electrónico',
+          value: user.email.isNotEmpty ? user.email : '—',
+        ),
+        _ProfileRow(
+          label: 'Rol',
+          value: user.role.isNotEmpty ? user.role : '—',
+        ),
+        _ProfileRow(
+          label: 'Miembro desde',
+          value: user.memberSince.isNotEmpty
+              ? user.memberSince
+              : '—',
+        ),
       ],
     );
   }
 
-  /// Permite editar nombre y correo persistiendo el estado global de la app.
+  String _fallbackInitial(String name) {
+    if (name.trim().isEmpty) return '';
+    return name.trim()[0].toUpperCase();
+  }
+
+  /// Editar perfil (estado local)
   Future<void> _showEditProfileDialog(
     BuildContext context,
     WidgetRef ref,
     AppUser user,
   ) {
-    final nameController = TextEditingController(text: user.fullName);
-    final emailController = TextEditingController(text: user.email);
+    final nameController =
+        TextEditingController(text: user.fullName);
+    final emailController =
+        TextEditingController(text: user.email);
 
     return showDialog<void>(
       context: context,
@@ -93,7 +132,9 @@ class _ProfileView extends ConsumerWidget {
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surface,
-              border: Border.all(color: Theme.of(context).dividerColor),
+              border: Border.all(
+                color: Theme.of(context).dividerColor,
+              ),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -101,7 +142,9 @@ class _ProfileView extends ConsumerWidget {
               children: <Widget>[
                 Text(
                   'Editar perfil',
-                  style: Theme.of(context).textTheme.headlineMedium,
+                  style: Theme.of(context)
+                      .textTheme
+                      .headlineMedium,
                 ),
                 const SizedBox(height: 18),
                 TextField(
@@ -127,17 +170,18 @@ class _ProfileView extends ConsumerWidget {
                           fullName: nameController.text,
                           email: emailController.text,
                         );
-                    if (!context.mounted) {
-                      return;
-                    }
+
+                    if (!context.mounted) return;
                     Navigator.of(dialogContext).pop();
-                    showAppSnackBar(context, 'Perfil actualizado.');
+                    showAppSnackBar(
+                        context, 'Perfil actualizado.');
                   },
                 ),
                 const SizedBox(height: 12),
                 AppSecondaryButton(
                   label: 'Cancelar',
-                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  onPressed: () =>
+                      Navigator.of(dialogContext).pop(),
                 ),
               ],
             ),
@@ -162,7 +206,10 @@ class _ProfileRow extends StatelessWidget {
         children: <Widget>[
           SizedBox(width: 220, child: Text(label)),
           Expanded(
-            child: Text(value, style: Theme.of(context).textTheme.titleLarge),
+            child: Text(
+              value,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
           ),
         ],
       ),

@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,7 +11,14 @@ import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/document_detail.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 
-/// Presenta el editor markdown con preview integrada.
+/// ---------------------------------------------------------------------------
+/// Presenta el editor Markdown con preview integrada.
+///
+/// Importante:
+/// - El breadcrumb NO viene del modelo
+/// - Se deriva desde category + title
+/// - editableDocumentProvider es la fuente de verdad
+/// ---------------------------------------------------------------------------
 class DocumentEditorScreen extends ConsumerWidget {
   const DocumentEditorScreen({
     required this.documentId,
@@ -30,8 +38,9 @@ class DocumentEditorScreen extends ConsumerWidget {
     return PageContainer(
       child: document.when(
         data: (item) => _EditorTabs(document: item),
-        error: (error, stackTrace) =>
-            const ErrorStateView(message: 'No pudimos abrir el editor.'),
+        error: (_, __) => const ErrorStateView(
+          message: 'No pudimos abrir el editor.',
+        ),
         loading: () => const LoadingStateView(),
       ),
     );
@@ -53,7 +62,9 @@ class _EditorTabsState extends State<_EditorTabs> {
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(text: widget.document.markdownContent);
+    _controller = TextEditingController(
+      text: widget.document.markdownContent,
+    );
   }
 
   @override
@@ -69,10 +80,16 @@ class _EditorTabsState extends State<_EditorTabs> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
+          /// ---------------------------------------------------------------
+          /// Breadcrumb DERIVADO (no almacenado en el modelo)
+          /// ---------------------------------------------------------------
           Breadcrumbs(
-            text: '${widget.document.breadcrumb} › ${widget.document.title}',
+            text:
+                'Documentación › ${widget.document.category} › ${widget.document.title}',
           ),
+
           const SizedBox(height: 18),
+
           Row(
             children: <Widget>[
               const Expanded(
@@ -91,41 +108,58 @@ class _EditorTabsState extends State<_EditorTabs> {
                 child: AppPrimaryButton(
                   label: 'Guardar',
                   onPressed: () async {
-                    await ProviderScope.containerOf(context, listen: false)
+                    await ProviderScope.containerOf(
+                      context,
+                      listen: false,
+                    )
                         .read(appSessionProvider.notifier)
                         .saveDocument(
                           documentId: widget.document.id,
                           markdown: _controller.text,
                         );
-                    if (!context.mounted) {
-                      return;
-                    }
+
+                    if (!context.mounted) return;
+
                     showAppSnackBar(context, 'Cambios guardados.');
                   },
                 ),
               ),
             ],
           ),
+
           const SizedBox(height: 20),
+
           Expanded(
             child: TabBarView(
               children: <Widget>[
+                /// ---------------------------
+                /// Editor
+                /// ---------------------------
                 Container(
                   decoration: BoxDecoration(
-                    border: Border.all(color: Theme.of(context).dividerColor),
+                    border: Border.all(
+                      color: Theme.of(context).dividerColor,
+                    ),
                   ),
                   padding: const EdgeInsets.all(20),
                   child: TextField(
                     maxLines: null,
                     expands: true,
-                    decoration: const InputDecoration.collapsed(hintText: ''),
+                    decoration:
+                        const InputDecoration.collapsed(hintText: ''),
                     controller: _controller,
                     onChanged: (_) => setState(() {}),
                   ),
                 ),
+
+                /// ---------------------------
+                /// Vista previa Markdown
+                /// ---------------------------
                 Container(
                   decoration: BoxDecoration(
-                    border: Border.all(color: Theme.of(context).dividerColor),
+                    border: Border.all(
+                      color: Theme.of(context).dividerColor,
+                    ),
                   ),
                   padding: const EdgeInsets.all(20),
                   child: Markdown(data: _controller.text),

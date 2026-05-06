@@ -1,17 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
+
 import 'package:monk_doc/core/router/app_route_names.dart';
 import 'package:monk_doc/core/theme/app_colors.dart';
 import 'package:monk_doc/core/widgets/app_buttons.dart';
 import 'package:monk_doc/core/widgets/app_feedback.dart';
 import 'package:monk_doc/core/widgets/app_text_field.dart';
 import 'package:monk_doc/features/auth/presentation/widgets/auth_shell.dart';
+import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 
-/// Presenta el formulario de inicio de sesión.
+/// Pantalla de inicio de sesión.
+/// ✅ Google Sign-In (Firebase Auth real)
+/// ✅ Email SIN validar contraseña (solo Firestore allow-list)
+/// ⚠️ El campo contraseña es SOLO visual (future use)
+/// ❗ NO navega manualmente
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({
+    required this.variant,
+    super.key,
+  });
+
+  final UiStateVariant variant;
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -21,11 +34,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   late final TextEditingController _emailController;
   late final TextEditingController _passwordController;
 
+  bool _loading = false;
+
   @override
   void initState() {
     super.initState();
     _emailController = TextEditingController();
-    _passwordController = TextEditingController();
+    _passwordController = TextEditingController(); // UI only
   }
 
   @override
@@ -33,6 +48,38 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Google Sign-In (NO se toca)
+  // ---------------------------------------------------------------------------
+  Future<void> _signInWithGoogle() async {
+    if (!kIsWeb) return;
+
+    final auth = ref.read(firebaseAuthProvider);
+    final provider = GoogleAuthProvider();
+
+    provider.setCustomParameters({
+      'prompt': 'select_account',
+    });
+
+    await auth.signInWithPopup(provider);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Email login SIN contraseña
+  // ---------------------------------------------------------------------------
+  Future<void> _signInWithEmail() async {
+    final email = _emailController.text.trim();
+
+    if (email.isEmpty) {
+      throw Exception('Email requerido');
+    }
+
+    // ✅ No se usa _passwordController
+    await ref
+        .read(appSessionProvider.notifier)
+        .loginWithAllowedEmail(email);
   }
 
   @override
@@ -51,74 +98,95 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           ),
           const SizedBox(height: 28),
+
           Text(
-            'Bienvenido de nuevo',
+            'Bienvenido',
             style: Theme.of(context).textTheme.headlineMedium,
           ),
           const SizedBox(height: 8),
-          const Text('Iniciá sesión para continuar'),
+          const Text('Ingresá con tu email o Google'),
+
           const SizedBox(height: 24),
-          AppSecondaryButton(
-            label: 'Continuar con Google',
-            onPressed: () async {
-              final error = await ref
-                  .read(appSessionProvider.notifier)
-                  .loginWithGoogle();
-              if (!context.mounted) return;
-              if (error != null) {
-                showAppSnackBar(context, error);
-                return;
-              }
-              context.goNamed(AppRouteNames.dashboard);
-            },
-          ),
-          const SizedBox(height: 12),
-          AppSecondaryButton(
-            label: 'Continuar con Email',
-            onPressed: () => showAppSnackBar(
-              context,
-              'Completá email y contraseña para iniciar sesión.',
+
+          // ------------------------------------------------------------------
+          // Google Sign-In (web)
+          // ------------------------------------------------------------------
+          if (kIsWeb) ...[
+            AppSecondaryButton(
+              label:
+                  _loading ? 'Iniciando sesión...' : 'Continuar con Google',
+              onPressed: _loading
+                  ? null
+                  : () async {
+                      try {
+                        setState(() => _loading = true);
+                        await _signInWithGoogle();
+                      } catch (_) {
+                        if (!mounted) return;
+                        showAppSnackBar(
+                          context,
+                          'No pudimos iniciar sesión con Google.',
+                        );
+                      } finally {
+                        if (mounted) {
+                          setState(() => _loading = false);
+                        }
+                      }
+                    },
             ),
-          ),
-          const SizedBox(height: 20),
+            const SizedBox(height: 20),
+          ],
+
+          // ------------------------------------------------------------------
+          // Email
+          // ------------------------------------------------------------------
           AppTextField(
             hintText: 'Correo electrónico',
             controller: _emailController,
-            keyboardType: TextInputType.emailAddress,
+            onChanged: (_) {},
           ),
           const SizedBox(height: 12),
+
+          // ------------------------------------------------------------------
+          // Contraseña (solo UI, NO se valida)
+          // ------------------------------------------------------------------
           AppTextField(
             hintText: 'Contraseña',
             controller: _passwordController,
             obscureText: true,
+            onChanged: (_) {}, // no hace nada
           ),
-          const SizedBox(height: 12),
-          TextButton(
-            onPressed: () => context.goNamed(AppRouteNames.forgotPassword),
-            child: const Text('¿Olvidaste tu contraseña?'),
-          ),
-          const SizedBox(height: 8),
+
+          const SizedBox(height: 20),
+
           AppPrimaryButton(
-            label: 'Iniciar sesión',
-            onPressed: () async {
-              final error = await ref
-                  .read(appSessionProvider.notifier)
-                  .loginWithEmail(
-                    email: _emailController.text.trim(),
-                    password: _passwordController.text,
-                  );
-              if (!context.mounted) return;
-              if (error != null) {
-                showAppSnackBar(context, error);
-                return;
-              }
-              context.goNamed(AppRouteNames.dashboard);
-            },
+            label: _loading ? 'Ingresando...' : 'Iniciar sesión',
+            onPressed: _loading
+                ? null
+                : () async {
+                    try {
+                      setState(() => _loading = true);
+                      await _signInWithEmail();
+                    } catch (_) {
+                      if (!mounted) return;
+                      showAppSnackBar(
+                        context,
+                        'Email no autorizado.',
+                      );
+                    } finally {
+                      if (mounted) {
+                        setState(() => _loading = false);
+                      }
+                    }
+                  },
           ),
+
           const SizedBox(height: 14),
+
           Center(
             child: TextButton(
-              onPressed: () => context.goNamed(AppRouteNames.register),
+              onPressed: () =>
+                  context.goNamed(AppRouteNames.register),
               child: const Text('¿No tenés cuenta? Registrate'),
             ),
           ),

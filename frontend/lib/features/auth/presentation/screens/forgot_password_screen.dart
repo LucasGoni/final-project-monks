@@ -18,7 +18,8 @@ class ForgotPasswordScreen extends ConsumerStatefulWidget {
       _ForgotPasswordScreenState();
 }
 
-class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
+class _ForgotPasswordScreenState
+    extends ConsumerState<ForgotPasswordScreen> {
   late final TextEditingController _emailController;
 
   @override
@@ -54,35 +55,49 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             style: Theme.of(context).textTheme.headlineMedium,
           ),
           const SizedBox(height: 16),
-          const Text('Te enviaremos un email para restablecer tu contraseña.'),
+          const Text(
+            'Te enviaremos un email para restablecer tu contraseña.',
+          ),
           const SizedBox(height: 24),
           AppTextField(
             hintText: 'Correo electrónico',
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
+            onChanged: (String value) {},
           ),
           const SizedBox(height: 24),
           AppPrimaryButton(
             label: 'Enviar instrucciones',
             onPressed: () async {
-              final error = await ref
-                  .read(appSessionProvider.notifier)
-                  .sendPasswordReset(_emailController.text.trim());
-              if (!context.mounted) return;
-              if (error != null) {
-                showAppSnackBar(context, error);
-                return;
+              try {
+                final email = _emailController.text.trim();
+
+                await ref
+                    .read(firebaseAuthProvider)
+                    .sendPasswordResetEmail(email: email);
+
+                if (!context.mounted) return;
+
+                context.goNamed(
+                  AppRouteNames.emailVerification,
+                  queryParameters: const <String, String>{
+                    'mode': 'reset',
+                  },
+                );
+              } catch (_) {
+                if (!context.mounted) return;
+                showAppSnackBar(
+                  context,
+                  'No pudimos enviar el email de recuperación.',
+                );
               }
-              context.goNamed(
-                AppRouteNames.emailVerification,
-                queryParameters: const <String, String>{'mode': 'reset'},
-              );
             },
           ),
           const SizedBox(height: 16),
           Center(
             child: TextButton(
-              onPressed: () => context.goNamed(AppRouteNames.login),
+              onPressed: () =>
+                  context.goNamed(AppRouteNames.login),
               child: const Text('Volver al inicio de sesión'),
             ),
           ),
