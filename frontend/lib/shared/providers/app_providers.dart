@@ -151,10 +151,20 @@ void _onAuthChanged(User? user) {
     return;
   }
 
-  // ✅ Autenticación técnica OK
-  state = state.copyWith(isAuthenticated: true);
+  // Poblar inmediatamente con datos de Firebase Auth (Google provee displayName)
+  state = state.copyWith(
+    isAuthenticated: true,
+    currentUser: AppUser(
+      id: user.uid,
+      email: user.email ?? '',
+      fullName: user.displayName ?? '',
+      initials: _computeInitials(user.displayName ?? ''),
+      role: '',
+      memberSince: '',
+    ),
+  );
 
-  // ✅ Cargar perfil REAL desde Firestore
+  // Enriquecer con datos de Firestore si el doc /users/{uid} existe
   _loadUserFromFirestoreByUid(user.uid);
 }
 
@@ -250,16 +260,31 @@ Future<void> loginWithAllowedEmail(String email) async {
   }
 
   final data = snap.docs.first.data();
+  final fullName = data['fullName'] as String? ?? email;
 
   // 2️⃣ Login anónimo en Firebase Auth
-  await auth.signInAnonymously();
+  final credential = await auth.signInAnonymously();
+  final anonUid = credential.user!.uid;
 
-  // 3️⃣ Reflejar identidad en AppSessionState
+  // 3️⃣ Persistir perfil en /users/{anonUid} para que _loadUserFromFirestoreByUid
+  //    funcione en recargas de página (el UID anónimo no tiene doc previo)
+  await firestore.collection('users').doc(anonUid).set(
+    {
+      'email': email,
+      'fullName': fullName,
+      'initials': _computeInitials(fullName),
+      'role': data['role'] ?? '',
+      'memberSince': data['memberSince'] ?? '',
+    },
+    SetOptions(merge: true),
+  );
+
+  // 4️⃣ Reflejar identidad en AppSessionState (UX inmediata)
   state = state.copyWith(
     isAuthenticated: true,
     currentUser: state.currentUser.copyWith(
       email: email,
-      fullName: data['fullName'] ?? email,
+      fullName: fullName,
     ),
   );
 }
@@ -335,6 +360,22 @@ Future<void> loginWithAllowedEmail(String email) async {
       },
       SetOptions(merge: true),
     );
+
+    // Registrar versión histórica en subcolección
+    final versionRef = FirebaseFirestore.instance
+        .collection('documents')
+        .doc(documentId)
+        .collection('versions')
+        .doc();
+
+    await versionRef.set({
+      'id': versionRef.id,
+      'versionLabel': 'v${now.millisecondsSinceEpoch}',
+      'markdownContent': markdown,
+      'author': state.currentUser.fullName,
+      'createdAt': now,
+      'isCurrent': true,
+    });
 
     // Cache local mínima
     final current = state.documents[documentId];
@@ -778,6 +819,7 @@ final firestoreDocumentListingProvider =
             parentId: data['parentId'],
             path: data['category'] ?? 'Documentación',
             updatedAt: _formatTimestamp(data['updatedAt']),
+            createdBy: data['createdBy'] as String?,
           );
         }).toList();
       });

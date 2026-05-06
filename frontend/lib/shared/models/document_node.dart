@@ -7,6 +7,7 @@ class DocumentNode {
     this.parentId,
     this.children = const [],
     this.updatedAt,
+    this.createdBy,
   });
 
   final String id;
@@ -16,6 +17,7 @@ class DocumentNode {
   final String? parentId;
   final List<DocumentNode> children;
   final String? updatedAt;
+  final String? createdBy;
 
   /// Label derivado para UI (NO estado)
   String get updatedLabel {

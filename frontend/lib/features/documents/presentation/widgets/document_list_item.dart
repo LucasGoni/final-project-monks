@@ -29,6 +29,12 @@ class DocumentListItem extends StatelessWidget {
             Text('${document.isFolder ? '📁' : '▣'} ${document.name}'),
             const SizedBox(height: 8),
             Text(document.updatedLabel),
+            if (!document.isFolder &&
+                document.createdBy != null &&
+                document.createdBy!.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text('Creado por ${document.createdBy}'),
+            ],
           ],
         ),
       ),

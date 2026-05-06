@@ -81,8 +81,14 @@ class _DocumentView extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 16),
-            Text(
-              'Actualizado por ${document.updatedBy} · ${document.updatedAt}',
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Creado por ${document.createdBy}'),
+                Text(
+                  'Actualizado por ${document.updatedBy} · ${document.updatedAt}',
+                ),
+              ],
             ),
           ],
         ),
