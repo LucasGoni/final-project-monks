@@ -14,33 +14,24 @@ class DocumentDetail {
     required this.createdBy,
     required this.updatedAt,
     required this.updatedBy,
+    this.status = 'Borrador',
+    this.ownerId = '',
+    this.ownerName = '',
   });
 
-  /// ID del documento (Firestore documentId)
   final String id;
-
-  /// Título visible del documento
   final String title;
-
-  /// Categoría lógica del documento
   final String category;
-
-  /// ID del padre (carpeta o documento contenedor)
   final String parentId;
-
-  /// Contenido Markdown
   final String markdownContent;
-
-  /// Label visible de versión
   final String versionLabel;
-
-  /// Metadata creación (Firestore Timestamp)
   final Timestamp createdAt;
   final String createdBy;
-
-  /// Metadata actualización (Firestore Timestamp)
   final Timestamp updatedAt;
   final String updatedBy;
+  final String status;
+  final String ownerId;
+  final String ownerName;
 
   // ---------------------------------------------------------------------------
   // 🔄 Firestore mapping
@@ -63,6 +54,9 @@ class DocumentDetail {
       createdBy: data['createdBy'] as String? ?? '',
       updatedAt: data['updatedAt'] as Timestamp? ?? Timestamp.now(),
       updatedBy: data['updatedBy'] as String? ?? '',
+      status: data['status'] as String? ?? 'Borrador',
+      ownerId: data['ownerId'] as String? ?? '',
+      ownerName: data['ownerName'] as String? ?? '',
     );
   }
 
@@ -78,6 +72,9 @@ class DocumentDetail {
       'createdBy': createdBy,
       'updatedAt': updatedAt,
       'updatedBy': updatedBy,
+      'status': status,
+      'ownerId': ownerId,
+      'ownerName': ownerName,
     };
   }
 
@@ -96,6 +93,9 @@ class DocumentDetail {
     String? createdBy,
     Timestamp? updatedAt,
     String? updatedBy,
+    String? status,
+    String? ownerId,
+    String? ownerName,
   }) {
     return DocumentDetail(
       id: id ?? this.id,
@@ -108,6 +108,9 @@ class DocumentDetail {
       createdBy: createdBy ?? this.createdBy,
       updatedAt: updatedAt ?? this.updatedAt,
       updatedBy: updatedBy ?? this.updatedBy,
+      status: status ?? this.status,
+      ownerId: ownerId ?? this.ownerId,
+      ownerName: ownerName ?? this.ownerName,
     );
   }
 }
