@@ -315,6 +315,9 @@ Future<void> loginWithAllowedEmail(String email) async {
       createdBy: state.currentUser.fullName,
       updatedAt: now,
       updatedBy: state.currentUser.fullName,
+      status: 'Borrador',
+      ownerId: user.uid,
+      ownerName: state.currentUser.fullName,
     );
 
     await docRef.set({
