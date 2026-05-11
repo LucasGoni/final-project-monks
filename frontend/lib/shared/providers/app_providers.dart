@@ -72,12 +72,8 @@ class AppSessionState {
       documentTree: MockData.documentTree,
       documentListing: MockData.documentListing,
       recentDocuments: MockData.recentDocuments,
-      documents: {
-        MockData.documentDetail.id: MockData.documentDetail,
-      },
-      documentVersions: {
-        MockData.documentDetail.id: MockData.versions,
-      },
+      documents: {MockData.documentDetail.id: MockData.documentDetail},
+      documentVersions: {MockData.documentDetail.id: MockData.versions},
       pendingReviews: MockData.pendingReviewRequests,
       submittedReviews: MockData.submittedReviewRequests,
       completedReviews: MockData.completedReviewRequests,
@@ -118,6 +114,7 @@ class AppSessionState {
     );
   }
 }
+
 /// ======================================================================
 /// AppSessionController
 /// ======================================================================
@@ -142,79 +139,73 @@ class AppSessionController extends Notifier<AppSessionState> {
   }
 
   /// ------------------------------------------------------------------
- /// ------------------------------------------------------------------
-/// Sincroniza FirebaseAuth -> AppSessionState
-/// ------------------------------------------------------------------
-void _onAuthChanged(User? user) {
-  if (user == null) {
-    state = AppSessionState.initial(isAuthenticated: false);
-    return;
+  /// ------------------------------------------------------------------
+  /// Sincroniza FirebaseAuth -> AppSessionState
+  /// ------------------------------------------------------------------
+  void _onAuthChanged(User? user) {
+    if (user == null) {
+      state = AppSessionState.initial(isAuthenticated: false);
+      return;
+    }
+
+    // Poblar inmediatamente con datos de Firebase Auth (Google provee displayName)
+    state = state.copyWith(
+      isAuthenticated: true,
+      currentUser: AppUser(
+        id: user.uid,
+        email: user.email ?? '',
+        fullName: user.displayName ?? '',
+        initials: _computeInitials(user.displayName ?? ''),
+        role: '',
+        memberSince: '',
+      ),
+    );
+
+    // Enriquecer con datos de Firestore si el doc /users/{uid} existe
+    _loadUserFromFirestoreByUid(user.uid);
   }
 
-  // Poblar inmediatamente con datos de Firebase Auth (Google provee displayName)
-  state = state.copyWith(
-    isAuthenticated: true,
-    currentUser: AppUser(
-      id: user.uid,
-      email: user.email ?? '',
-      fullName: user.displayName ?? '',
-      initials: _computeInitials(user.displayName ?? ''),
-      role: '',
-      memberSince: '',
-    ),
-  );
+  /// ------------------------------------------------------------------
+  /// Cargar usuario real desde Firestore usando UID
+  /// ------------------------------------------------------------------
+  Future<void> _loadUserFromFirestoreByUid(String uid) async {
+    final firestore = ref.read(firebaseFirestoreProvider);
 
-  // Enriquecer con datos de Firestore si el doc /users/{uid} existe
-  _loadUserFromFirestoreByUid(user.uid);
-}
+    final doc = await firestore.collection('users').doc(uid).get();
 
-/// ------------------------------------------------------------------
-/// Cargar usuario real desde Firestore usando UID
-/// ------------------------------------------------------------------
-Future<void> _loadUserFromFirestoreByUid(String uid) async {
-  final firestore = ref.read(firebaseFirestoreProvider);
+    if (!doc.exists) {
+      // Usuario autenticado pero no registrado en /users
+      return;
+    }
 
-  final doc = await firestore
-      .collection('users')
-      .doc(uid)
-      .get();
+    final data = doc.data()!;
 
-  if (!doc.exists) {
-    // Usuario autenticado pero no registrado en /users
-    return;
+    final fullName = data['fullName'] ?? '';
+    final initials = data['initials'] ?? _computeInitials(fullName);
+
+    state = state.copyWith(
+      currentUser: AppUser(
+        id: doc.id,
+        email: data['email'] ?? '',
+        fullName: fullName,
+        initials: initials,
+        role: data['role'] ?? '',
+        memberSince: data['memberSince'] ?? '',
+      ),
+    );
   }
 
-  final data = doc.data()!;
-
-  final fullName = data['fullName'] ?? '';
-  final initials =
-      data['initials'] ?? _computeInitials(fullName);
-
-  state = state.copyWith(
-    currentUser: AppUser(
-      id: doc.id,
-      email: data['email'] ?? '',
-      fullName: fullName,
-      initials: initials,
-      role: data['role'] ?? '',
-      memberSince: data['memberSince'] ?? '',
-    ),
-  );
-}
-
-/// ------------------------------------------------------------------
-/// Helper para iniciales
-/// ------------------------------------------------------------------
-String _computeInitials(String fullName) {
-  final parts = fullName.trim().split(' ');
-  if (parts.isEmpty || parts.first.isEmpty) return '';
-  if (parts.length == 1) {
-    return parts.first[0].toUpperCase();
+  /// ------------------------------------------------------------------
+  /// Helper para iniciales
+  /// ------------------------------------------------------------------
+  String _computeInitials(String fullName) {
+    final parts = fullName.trim().split(' ');
+    if (parts.isEmpty || parts.first.isEmpty) return '';
+    if (parts.length == 1) {
+      return parts.first[0].toUpperCase();
+    }
+    return (parts[0][0] + parts[1][0]).toUpperCase();
   }
-  return (parts[0][0] + parts[1][0]).toUpperCase();
-}
-
-
 
   /// ------------------------------------------------------------------
   /// Actualiza el perfil del usuario (mock)
@@ -224,10 +215,7 @@ String _computeInitials(String fullName) {
     required String email,
   }) async {
     state = state.copyWith(
-      currentUser: state.currentUser.copyWith(
-        fullName: fullName,
-        email: email,
-      ),
+      currentUser: state.currentUser.copyWith(fullName: fullName, email: email),
     );
   }
 
@@ -239,59 +227,49 @@ String _computeInitials(String fullName) {
     state = AppSessionState.initial(isAuthenticated: user != null);
   }
 
+  // ------------------------------------------------------------------
+  /// Login por email validado en Firestore (sin contraseña)
+  /// ------------------------------------------------------------------
+  Future<void> loginWithAllowedEmail(String email) async {
+    final firestore = ref.read(firebaseFirestoreProvider);
+    final auth = ref.read(firebaseAuthProvider);
 
+    // 1️⃣ Verificar allow‑list (colección users)
+    final snap = await firestore
+        .collection('users')
+        .where('email', isEqualTo: email)
+        .limit(1)
+        .get();
 
-// ------------------------------------------------------------------
-/// Login por email validado en Firestore (sin contraseña)
-/// ------------------------------------------------------------------
-Future<void> loginWithAllowedEmail(String email) async {
-  final firestore = ref.read(firebaseFirestoreProvider);
-  final auth = ref.read(firebaseAuthProvider);
+    if (snap.docs.isEmpty) {
+      throw Exception('Email no autorizado');
+    }
 
-  // 1️⃣ Verificar allow‑list (colección users)
-  final snap = await firestore
-      .collection('users')
-      .where('email', isEqualTo: email)
-      .limit(1)
-      .get();
+    final data = snap.docs.first.data();
+    final fullName = data['fullName'] as String? ?? email;
 
-  if (snap.docs.isEmpty) {
-    throw Exception('Email no autorizado');
-  }
+    // 2️⃣ Login anónimo en Firebase Auth
+    final credential = await auth.signInAnonymously();
+    final anonUid = credential.user!.uid;
 
-  final data = snap.docs.first.data();
-  final fullName = data['fullName'] as String? ?? email;
-
-  // 2️⃣ Login anónimo en Firebase Auth
-  final credential = await auth.signInAnonymously();
-  final anonUid = credential.user!.uid;
-
-  // 3️⃣ Persistir perfil en /users/{anonUid} para que _loadUserFromFirestoreByUid
-  //    funcione en recargas de página (el UID anónimo no tiene doc previo)
-  await firestore.collection('users').doc(anonUid).set(
-    {
+    // 3️⃣ Persistir perfil en /users/{anonUid} para que _loadUserFromFirestoreByUid
+    //    funcione en recargas de página (el UID anónimo no tiene doc previo)
+    await firestore.collection('users').doc(anonUid).set({
       'email': email,
       'fullName': fullName,
       'initials': _computeInitials(fullName),
       'role': data['role'] ?? '',
       'memberSince': data['memberSince'] ?? '',
-    },
-    SetOptions(merge: true),
-  );
+    }, SetOptions(merge: true));
 
-  // 4️⃣ Reflejar identidad en AppSessionState (UX inmediata)
-  state = state.copyWith(
-    isAuthenticated: true,
-    currentUser: state.currentUser.copyWith(
-      email: email,
-      fullName: fullName,
-    ),
-  );
-}
+    // 4️⃣ Reflejar identidad en AppSessionState (UX inmediata)
+    state = state.copyWith(
+      isAuthenticated: true,
+      currentUser: state.currentUser.copyWith(email: email, fullName: fullName),
+    );
+  }
 
-
-
-/// ------------------------------------------------------------------
+  /// ------------------------------------------------------------------
   /// Crear documento (Firestore real)
   /// ------------------------------------------------------------------
   Future<DocumentDetail> createDocument(String name) async {
@@ -301,8 +279,7 @@ Future<void> loginWithAllowedEmail(String email) async {
     }
 
     final now = Timestamp.now();
-    final docRef =
-        FirebaseFirestore.instance.collection('documents').doc();
+    final docRef = FirebaseFirestore.instance.collection('documents').doc();
 
     final detail = DocumentDetail(
       id: docRef.id,
@@ -328,16 +305,50 @@ Future<void> loginWithAllowedEmail(String email) async {
     });
 
     // Cache local mínima (UX inmediata)
-    state = state.copyWith(
-      documents: {
-        ...state.documents,
-        detail.id: detail,
-      },
-    );
+    state = state.copyWith(documents: {...state.documents, detail.id: detail});
 
     return detail;
   }
 
+  Future<DocumentDetail> createDocumentFromMarkdownFile({
+    required String name,
+    required String markdownContent,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw Exception('Usuario no autenticado');
+    }
+
+    final now = Timestamp.now();
+    final docRef = FirebaseFirestore.instance.collection('documents').doc();
+
+    final detail = DocumentDetail(
+      id: docRef.id,
+      title: name,
+      category: 'Guías',
+      parentId: '',
+      markdownContent: markdownContent,
+      versionLabel: 'v1.0',
+      createdAt: now,
+      createdBy: state.currentUser.fullName,
+      updatedAt: now,
+      updatedBy: state.currentUser.fullName,
+      status: 'Borrador',
+      ownerId: user.uid,
+      ownerName: state.currentUser.fullName,
+    );
+
+    await docRef.set({
+      ...detail.toFirestore(),
+      'createdByUid': user.uid,
+      'updatedByUid': user.uid,
+      'isDeleted': false,
+    });
+
+    state = state.copyWith(documents: {...state.documents, detail.id: detail});
+
+    return detail;
+  }
 
   /// ------------------------------------------------------------------
   /// Guardar documento (Firestore real)
@@ -354,15 +365,12 @@ Future<void> loginWithAllowedEmail(String email) async {
     await FirebaseFirestore.instance
         .collection('documents')
         .doc(documentId)
-        .set(
-      {
-        'markdownContent': markdown,
-        'updatedAt': now,
-        'updatedBy': state.currentUser.fullName,
-        'updatedByUid': user.uid,
-      },
-      SetOptions(merge: true),
-    );
+        .set({
+          'markdownContent': markdown,
+          'updatedAt': now,
+          'updatedBy': state.currentUser.fullName,
+          'updatedByUid': user.uid,
+        }, SetOptions(merge: true));
 
     // Registrar versión histórica en subcolección
     final versionRef = FirebaseFirestore.instance
@@ -395,6 +403,7 @@ Future<void> loginWithAllowedEmail(String email) async {
       );
     }
   }
+
   /// ------------------------------------------------------------------
   /// Crear carpeta (mock)
   /// ------------------------------------------------------------------
@@ -416,43 +425,37 @@ Future<void> loginWithAllowedEmail(String email) async {
     );
   }
 
-
   /// ------------------------------------------------------------------
   ///Delete document (Eliminacion logica)
   /// ------------------------------------------------------------------
-  /// 
-Future<void> deleteDocument(String documentId) async {
-  final user = _auth.currentUser;
-  if (user == null) return;
+  ///
+  Future<void> deleteDocument(String documentId) async {
+    final user = _auth.currentUser;
+    if (user == null) return;
 
-  await FirebaseFirestore.instance
-      .collection('documents')
-      .doc(documentId)
-      .set(
-    {
-      // eliminación lógica
-      'isDeleted': true,
+    await FirebaseFirestore.instance
+        .collection('documents')
+        .doc(documentId)
+        .set({
+          // eliminación lógica
+          'isDeleted': true,
 
-      // auditoría
-      'deletedBy': user.uid,
-      'deletedAt': FieldValue.serverTimestamp(),
+          // auditoría
+          'deletedBy': user.uid,
+          'deletedAt': FieldValue.serverTimestamp(),
 
-      // actualización general
-      'updatedAt': FieldValue.serverTimestamp(),
-    },
-    SetOptions(merge: true),
-  );
+          // actualización general
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
 
-  // limpieza local mínima (mock-safe)
-  if (state.documents.containsKey(documentId)) {
-    final updated = Map<String, DocumentDetail>.from(state.documents);
-    updated.remove(documentId);
+    // limpieza local mínima (mock-safe)
+    if (state.documents.containsKey(documentId)) {
+      final updated = Map<String, DocumentDetail>.from(state.documents);
+      updated.remove(documentId);
 
-    state = state.copyWith(
-      documents: updated,
-    );
+      state = state.copyWith(documents: updated);
+    }
   }
-}
 
   /// ------------------------------------------------------------------
   /// Aprobar revisión (mock)
@@ -473,8 +476,9 @@ Future<void> deleteDocument(String documentId) async {
     if (review.id == 'empty') return;
 
     state = state.copyWith(
-      pendingReviews:
-          state.pendingReviews.where((r) => r.id != reviewId).toList(),
+      pendingReviews: state.pendingReviews
+          .where((r) => r.id != reviewId)
+          .toList(),
       completedReviews: [
         review.copyWith(status: 'Aprobada', timeLabel: 'Hace instantes'),
         ...state.completedReviews,
@@ -505,18 +509,15 @@ Future<void> deleteDocument(String documentId) async {
     if (review.id == 'empty') return;
 
     state = state.copyWith(
-      pendingReviews:
-          state.pendingReviews.where((r) => r.id != reviewId).toList(),
+      pendingReviews: state.pendingReviews
+          .where((r) => r.id != reviewId)
+          .toList(),
       completedReviews: [
-        review.copyWith(
-          status: 'Rechazada',
-          timeLabel: 'Hace instantes',
-        ),
+        review.copyWith(status: 'Rechazada', timeLabel: 'Hace instantes'),
         ...state.completedReviews,
       ],
     );
   }
-
 
   /// ------------------------------------------------------------------
   /// Logout (Firebase + reset)
@@ -542,33 +543,9 @@ Future<void> deleteDocument(String documentId) async {
       comments: const <ReviewComment>[],
     );
 
-    state = state.copyWith(
-      pendingReviews: [
-        review,
-        ...state.pendingReviews,
-      ],
-    );
+    state = state.copyWith(pendingReviews: [review, ...state.pendingReviews]);
   }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 /// ====================================================================== ======================================================================
 /// PROVIDERS PÚBLICOS
@@ -576,207 +553,199 @@ Future<void> deleteDocument(String documentId) async {
 
 final appSessionProvider =
     NotifierProvider<AppSessionController, AppSessionState>(
-  AppSessionController.new,
-);
+      AppSessionController.new,
+    );
 
 final documentDetailProvider =
-    FutureProvider.family<DocumentDetail, ({String id, UiStateVariant variant})>(
-  (ref, args) {
-    final session = ref.watch(appSessionProvider);
-    return resolveMockState(
-      variant: args.variant,
-      success: () => session.documents[args.id] ?? MockData.documentDetail,
-      empty: () => session.documents[args.id] ?? MockData.documentDetail,
-    );
-  },
-);
+    FutureProvider.family<
+      DocumentDetail,
+      ({String id, UiStateVariant variant})
+    >((ref, args) {
+      final session = ref.watch(appSessionProvider);
+      return resolveMockState(
+        variant: args.variant,
+        success: () => session.documents[args.id] ?? MockData.documentDetail,
+        empty: () => session.documents[args.id] ?? MockData.documentDetail,
+      );
+    });
 
 final editableDocumentProvider =
-    FutureProvider.family<DocumentDetail, ({String id, UiStateVariant variant})>(
-  (ref, args) {
-    final session = ref.watch(appSessionProvider);
-    return resolveMockState(
-      variant: args.variant,
-      success: () => session.documents[args.id] ?? MockData.documentDetail,
-      empty: () => session.documents[args.id] ?? MockData.documentDetail,
-    );
-  },
-);
+    FutureProvider.family<
+      DocumentDetail,
+      ({String id, UiStateVariant variant})
+    >((ref, args) {
+      final session = ref.watch(appSessionProvider);
+      return resolveMockState(
+        variant: args.variant,
+        success: () => session.documents[args.id] ?? MockData.documentDetail,
+        empty: () => session.documents[args.id] ?? MockData.documentDetail,
+      );
+    });
 
 final versionsProvider =
-    FutureProvider.family<List<DocumentVersion>,
-        ({String id, UiStateVariant variant})>((ref, args) {
-  final session = ref.watch(appSessionProvider);
-  return resolveMockState(
-    variant: args.variant,
-    success: () => session.documentVersions[args.id] ?? const [],
-    empty: () => const [],
-  );
-});
+    FutureProvider.family<
+      List<DocumentVersion>,
+      ({String id, UiStateVariant variant})
+    >((ref, args) {
+      final session = ref.watch(appSessionProvider);
+      return resolveMockState(
+        variant: args.variant,
+        success: () => session.documentVersions[args.id] ?? const [],
+        empty: () => const [],
+      );
+    });
 
 final reviewDetailProvider =
-    FutureProvider.family<ReviewRequest,
-        ({String id, UiStateVariant variant})>((ref, args) {
-  final session = ref.watch(appSessionProvider);
-  return resolveMockState(
-    variant: args.variant,
-    success: () {
-      final all = [
-        ...session.pendingReviews,
-        ...session.submittedReviews,
-        ...session.completedReviews,
-      ];
-      return all.firstWhere(
-        (r) => r.id == args.id,
-        orElse: () => const ReviewRequest(
-          id: 'empty',
-          documentName: 'Documento no disponible',
-          requestedBy: '-',
-          timeLabel: '',
-          status: '',
-          comments: <ReviewComment>[],
-        ),
-      );
-    },
-    empty: () => const ReviewRequest(
-      id: 'empty',
-      documentName: 'Documento no disponible',
-      requestedBy: '-',
-      timeLabel: '',
-      status: '',
-      comments: <ReviewComment>[],
-    ),
-  );
-});
+    FutureProvider.family<ReviewRequest, ({String id, UiStateVariant variant})>(
+      (ref, args) {
+        final session = ref.watch(appSessionProvider);
+        return resolveMockState(
+          variant: args.variant,
+          success: () {
+            final all = [
+              ...session.pendingReviews,
+              ...session.submittedReviews,
+              ...session.completedReviews,
+            ];
+            return all.firstWhere(
+              (r) => r.id == args.id,
+              orElse: () => const ReviewRequest(
+                id: 'empty',
+                documentName: 'Documento no disponible',
+                requestedBy: '-',
+                timeLabel: '',
+                status: '',
+                comments: <ReviewComment>[],
+              ),
+            );
+          },
+          empty: () => const ReviewRequest(
+            id: 'empty',
+            documentName: 'Documento no disponible',
+            requestedBy: '-',
+            timeLabel: '',
+            status: '',
+            comments: <ReviewComment>[],
+          ),
+        );
+      },
+    );
 
 final settingsItemsProvider =
-    FutureProvider.family<List<SettingsItem>, UiStateVariant>(
-  (ref, variant) {
-    final session = ref.watch(appSessionProvider);
-    return resolveMockState(
-      variant: variant,
-      success: () => session.settings,
-      empty: () => const [],
-    );
-  },
-);
+    FutureProvider.family<List<SettingsItem>, UiStateVariant>((ref, variant) {
+      final session = ref.watch(appSessionProvider);
+      return resolveMockState(
+        variant: variant,
+        success: () => session.settings,
+        empty: () => const [],
+      );
+    });
 
 final searchResultsProvider =
-    FutureProvider.family<List<SearchResultItem>, UiStateVariant>(
-  (ref, variant) {
-    final session = ref.watch(appSessionProvider);
-    return resolveMockState(
-      variant: variant,
-      success: () => session.documentListing
-          .where((item) => !item.isFolder)
-          .map(
-            (item) => SearchResultItem(
-              id: item.id,
-              title: item.name,
-              location: 'En ${item.path}',
-            ),
-          )
-          .toList(),
-      empty: () => const [],
-    );
-  },
-);
+    FutureProvider.family<List<SearchResultItem>, UiStateVariant>((
+      ref,
+      variant,
+    ) {
+      final session = ref.watch(appSessionProvider);
+      return resolveMockState(
+        variant: variant,
+        success: () => session.documentListing
+            .where((item) => !item.isFolder)
+            .map(
+              (item) => SearchResultItem(
+                id: item.id,
+                title: item.name,
+                location: 'En ${item.path}',
+              ),
+            )
+            .toList(),
+        empty: () => const [],
+      );
+    });
 
 final pendingReviewProvider =
-    FutureProvider.family<List<ReviewRequest>, UiStateVariant>(
-  (ref, variant) {
-    final session = ref.watch(appSessionProvider);
-    return resolveMockState(
-      variant: variant,
-      success: () => session.pendingReviews,
-      empty: () => const [],
-    );
-  },
-);
+    FutureProvider.family<List<ReviewRequest>, UiStateVariant>((ref, variant) {
+      final session = ref.watch(appSessionProvider);
+      return resolveMockState(
+        variant: variant,
+        success: () => session.pendingReviews,
+        empty: () => const [],
+      );
+    });
 
 final submittedReviewProvider =
-    FutureProvider.family<List<ReviewRequest>, UiStateVariant>(
-  (ref, variant) {
-    final session = ref.watch(appSessionProvider);
-    return resolveMockState(
-      variant: variant,
-      success: () => session.submittedReviews,
-      empty: () => const [],
-    );
-  },
-);
+    FutureProvider.family<List<ReviewRequest>, UiStateVariant>((ref, variant) {
+      final session = ref.watch(appSessionProvider);
+      return resolveMockState(
+        variant: variant,
+        success: () => session.submittedReviews,
+        empty: () => const [],
+      );
+    });
 
 final completedReviewProvider =
-    FutureProvider.family<List<ReviewRequest>, UiStateVariant>(
-  (ref, variant) {
-    final session = ref.watch(appSessionProvider);
-    return resolveMockState(
-      variant: variant,
-      success: () => session.completedReviews,
-      empty: () => const [],
-    );
-  },
-);
+    FutureProvider.family<List<ReviewRequest>, UiStateVariant>((ref, variant) {
+      final session = ref.watch(appSessionProvider);
+      return resolveMockState(
+        variant: variant,
+        success: () => session.completedReviews,
+        empty: () => const [],
+      );
+    });
 
 final rolesProvider =
-    FutureProvider.family<List<RolePermission>, UiStateVariant>(
-  (ref, variant) {
-    final session = ref.watch(appSessionProvider);
-    return resolveMockState(
-      variant: variant,
-      success: () => session.roles,
-      empty: () => const [],
-    );
-  },
-);
+    FutureProvider.family<List<RolePermission>, UiStateVariant>((ref, variant) {
+      final session = ref.watch(appSessionProvider);
+      return resolveMockState(
+        variant: variant,
+        success: () => session.roles,
+        empty: () => const [],
+      );
+    });
 
 /// ---------------------------------------------------------------------------
 /// Perfil del usuario actual
 /// ---------------------------------------------------------------------------
-final profileProvider =
-    FutureProvider.family<AppUser, UiStateVariant>(
-  (ref, variant) {
-    final session = ref.watch(appSessionProvider);
+final profileProvider = FutureProvider.family<AppUser, UiStateVariant>((
+  ref,
+  variant,
+) {
+  final session = ref.watch(appSessionProvider);
 
-    return resolveMockState<AppUser>(
-      variant: variant,
-      success: () => session.currentUser,
-      empty: () => session.currentUser,
-    );
-  },
-);
+  return resolveMockState<AppUser>(
+    variant: variant,
+    success: () => session.currentUser,
+    empty: () => session.currentUser,
+  );
+});
 
 /// ---------------------------------------------------------------------------
 /// Acciones rápidas del dashboard
 /// ---------------------------------------------------------------------------
 final dashboardActionsProvider =
-    FutureProvider.family<List<DashboardItem>, UiStateVariant>(
-  (ref, variant) {
-    final session = ref.watch(appSessionProvider);
+    FutureProvider.family<List<DashboardItem>, UiStateVariant>((ref, variant) {
+      final session = ref.watch(appSessionProvider);
 
-    return resolveMockState<List<DashboardItem>>(
-      variant: variant,
-      success: () => session.dashboardActions,
-      empty: () => const <DashboardItem>[],
-    );
-  },
-);
+      return resolveMockState<List<DashboardItem>>(
+        variant: variant,
+        success: () => session.dashboardActions,
+        empty: () => const <DashboardItem>[],
+      );
+    });
 
 /// ---------------------------------------------------------------------------
 /// Documentos recientes
 /// ---------------------------------------------------------------------------
 final recentDocumentsProvider =
-    FutureProvider.family<List<DocumentNode>, UiStateVariant>(
-  (ref, variant) {
-    final session = ref.watch(appSessionProvider);
+    FutureProvider.family<List<DocumentNode>, UiStateVariant>((ref, variant) {
+      final session = ref.watch(appSessionProvider);
 
-    return resolveMockState<List<DocumentNode>>(
-      variant: variant,
-      success: () => session.recentDocuments,
-      empty: () => const <DocumentNode>[],
-    );
-  },
-);
+      return resolveMockState<List<DocumentNode>>(
+        variant: variant,
+        success: () => session.recentDocuments,
+        empty: () => const <DocumentNode>[],
+      );
+    });
 
 /// ---------------------------------------------------------------------------
 /// Árbol de carpetas de documentos
@@ -786,30 +755,29 @@ final recentDocumentsProvider =
 /// Listado principal de documentos
 /// ---------------------------------------------------------------------------
 final documentListingProvider =
-    FutureProvider.family<List<DocumentNode>, UiStateVariant>(
-  (ref, variant) {
-    final session = ref.watch(appSessionProvider);
+    FutureProvider.family<List<DocumentNode>, UiStateVariant>((ref, variant) {
+      final session = ref.watch(appSessionProvider);
 
-    return resolveMockState<List<DocumentNode>>(
-      variant: variant,
-      success: () => session.documentListing,
-      empty: () => const <DocumentNode>[],
-    );
-  },
-);
+      return resolveMockState<List<DocumentNode>>(
+        variant: variant,
+        success: () => session.documentListing,
+        empty: () => const <DocumentNode>[],
+      );
+    });
 
 /// ======================================================================
 /// 📄 Listado de documentos desde Firestore (raíz)
 /// ======================================================================
-final firestoreDocumentListingProvider =
-    StreamProvider<List<DocumentNode>>((ref) {
+final firestoreDocumentListingProvider = StreamProvider<List<DocumentNode>>((
+  ref,
+) {
   final firestore = ref.read(firebaseFirestoreProvider);
 
   return firestore
       .collection('documents')
       .where('isDeleted', isEqualTo: false)
       .where('parentId', isEqualTo: '')
-     // .orderBy('updatedAt', descending: true)  -------------------------------------------------->VER
+      // .orderBy('updatedAt', descending: true)  -------------------------------------------------->VER
       .snapshots()
       .map((snapshot) {
         return snapshot.docs.map((doc) {
@@ -838,13 +806,12 @@ String _formatTimestamp(dynamic value) {
   return '';
 }
 
-
-
 /// ======================================================================
 /// 🕒 Documentos recientes (últimos modificados) desde Firestore
 /// ======================================================================
-final recentDocumentsFirestoreProvider =
-    StreamProvider<List<DocumentNode>>((ref) {
+final recentDocumentsFirestoreProvider = StreamProvider<List<DocumentNode>>((
+  ref,
+) {
   final firestore = ref.read(firebaseFirestoreProvider);
 
   return firestore
@@ -868,8 +835,7 @@ final recentDocumentsFirestoreProvider =
                 .get();
 
             if (userSnap.exists) {
-              updatedByName =
-                  userSnap.data()?['fullName'] as String? ?? '';
+              updatedByName = userSnap.data()?['fullName'] as String? ?? '';
             }
           }
 
@@ -891,66 +857,67 @@ final recentDocumentsFirestoreProvider =
       });
 });
 
-
 /// ======================================================================
 /// 🔍 Búsqueda de documentos en Firestore
 /// ======================================================================
 final firestoreSearchProvider =
     FutureProvider.family<List<SearchResultItem>, String>((ref, query) async {
-  final firestore = ref.read(firebaseFirestoreProvider);
+      final firestore = ref.read(firebaseFirestoreProvider);
 
-  if (query.trim().isEmpty) {
-    return [];
-  }
+      if (query.trim().isEmpty) {
+        return [];
+      }
 
-  final snap = await firestore
-      .collection('documents')
-      .where('isDeleted', isEqualTo: false)
-      .get();
+      final snap = await firestore
+          .collection('documents')
+          .where('isDeleted', isEqualTo: false)
+          .get();
 
-  // 🔎 Filtro simple en cliente (Firestore no soporta contains)
-  return snap.docs
-      .where((doc) {
-        final title = (doc['title'] ?? '').toString().toLowerCase();
-        return title.contains(query.toLowerCase());
-      })
-      .map(
-        (doc) => SearchResultItem(
-          id: doc.id,
-          title: doc['title'] ?? 'Sin título',
-          location: doc['category'] != null
-              ? 'En ${doc['category']}'
-              : 'Documentación',
-        ),
-      )
-      .toList();
-});
-
+      // 🔎 Filtro simple en cliente (Firestore no soporta contains)
+      return snap.docs
+          .where((doc) {
+            final title = (doc['title'] ?? '').toString().toLowerCase();
+            return title.contains(query.toLowerCase());
+          })
+          .map(
+            (doc) => SearchResultItem(
+              id: doc.id,
+              title: doc['title'] ?? 'Sin título',
+              location: doc['category'] != null
+                  ? 'En ${doc['category']}'
+                  : 'Documentación',
+            ),
+          )
+          .toList();
+    });
 
 /// ======================================================================
 /// 📄 Detalle REAL de documento desde Firestore
 /// ======================================================================
 final firestoreDocumentDetailProvider =
     FutureProvider.family<DocumentDetail, String>((ref, documentId) async {
-  final firestore = ref.read(firebaseFirestoreProvider);
+      final firestore = ref.read(firebaseFirestoreProvider);
 
-  final docSnap =
-      await firestore.collection('documents').doc(documentId).get();
+      final docSnap = await firestore
+          .collection('documents')
+          .doc(documentId)
+          .get();
 
-  if (!docSnap.exists) {
-    throw Exception('Documento no encontrado');
-  }
+      if (!docSnap.exists) {
+        throw Exception('Documento no encontrado');
+      }
 
-  // ✅ MAPEO DIRECTO Y CORRECTO
-  return DocumentDetail.fromFirestore(docSnap);
-});
+      // ✅ MAPEO DIRECTO Y CORRECTO
+      return DocumentDetail.fromFirestore(docSnap);
+    });
 
 //======================================================================
 /// 🔍 Búsqueda de documentos en Firestore (stream para resultados dinámicos)
 /// 🔍 Base para búsqueda: últimos 10 documentos reales
 /// //======================================================================
-final firestoreSearchBaseProvider =
-    FutureProvider<List<SearchResultItem>>((ref) async {
+final firestoreSearchBaseProvider = FutureProvider<List<SearchResultItem>>((
+  ref,
+) async {
   final firestore = ref.read(firebaseFirestoreProvider);
 
   final snap = await firestore

@@ -11,6 +11,8 @@ import 'package:monk_doc/features/documents/presentation/widgets/document_list_i
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/document_node.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
+import 'dart:convert';
+import 'package:file_picker/file_picker.dart';
 
 /// Pantalla principal del explorador documental.
 ///
@@ -18,10 +20,7 @@ import 'package:monk_doc/shared/providers/app_providers.dart';
 /// ✅ Lista documentos reales
 /// ✅ Permite crear documentos y navegar al editor
 class DocumentsExplorerScreen extends ConsumerWidget {
-  const DocumentsExplorerScreen({
-    required this.variant,
-    super.key,
-  });
+  const DocumentsExplorerScreen({required this.variant, super.key});
 
   final UiStateVariant variant;
 
@@ -37,11 +36,23 @@ class DocumentsExplorerScreen extends ConsumerWidget {
           PageHeader(
             title: 'Documentación',
             action: SizedBox(
-              width: 120,
-              child: AppPrimaryButton(
-                label: '+ Nuevo',
-                onPressed: () =>
-                    _showCreateDocumentDialog(context, ref),
+              width: 260,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: AppPrimaryButton(
+                      label: '+ Nuevo',
+                      onPressed: () => _showCreateDocumentDialog(context, ref),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: AppSecondaryButton(
+                      label: 'Subir .md',
+                      onPressed: () => _uploadMarkdownFile(context, ref),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -53,9 +64,7 @@ class DocumentsExplorerScreen extends ConsumerWidget {
   }
 
   /// Listado principal de documentos (Firestore real)
-  Widget _buildListing(
-    AsyncValue<List<DocumentNode>> listing,
-  ) {
+  Widget _buildListing(AsyncValue<List<DocumentNode>> listing) {
     return listing.when(
       data: (items) => items.isEmpty
           ? const EmptyStateView(
@@ -64,8 +73,7 @@ class DocumentsExplorerScreen extends ConsumerWidget {
             )
           : ListView.separated(
               itemCount: items.length,
-              separatorBuilder: (_, __) =>
-                  const SizedBox(height: 12),
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
               itemBuilder: (_, index) =>
                   DocumentListItem(document: items[index]),
             ),
@@ -76,10 +84,7 @@ class DocumentsExplorerScreen extends ConsumerWidget {
   }
 
   /// Crear documento (Firestore)
-  Future<void> _showCreateDocumentDialog(
-    BuildContext context,
-    WidgetRef ref,
-  ) {
+  Future<void> _showCreateDocumentDialog(BuildContext context, WidgetRef ref) {
     final controller = TextEditingController();
 
     return showDialog<void>(
@@ -120,14 +125,11 @@ class DocumentsExplorerScreen extends ConsumerWidget {
 
                       Navigator.of(dialogContext).pop();
 
-                      WidgetsBinding.instance
-                          .addPostFrameCallback((_) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
                         if (!context.mounted) return;
                         context.goNamed(
                           AppRouteNames.documentEditor,
-                          pathParameters: {
-                            'documentId': detail.id,
-                          },
+                          pathParameters: {'documentId': detail.id},
                         );
                       });
                     } catch (_) {
@@ -142,8 +144,7 @@ class DocumentsExplorerScreen extends ConsumerWidget {
                 const SizedBox(height: 12),
                 AppSecondaryButton(
                   label: 'Cancelar',
-                  onPressed: () =>
-                      Navigator.of(dialogContext).pop(),
+                  onPressed: () => Navigator.of(dialogContext).pop(),
                 ),
               ],
             ),
@@ -151,5 +152,50 @@ class DocumentsExplorerScreen extends ConsumerWidget {
         );
       },
     );
+  }
+
+  Future<void> _uploadMarkdownFile(BuildContext context, WidgetRef ref) async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['md'],
+        withData: true,
+      );
+
+      if (result == null || result.files.isEmpty) {
+        return;
+      }
+
+      final file = result.files.first;
+
+      if (file.bytes == null) {
+        showAppSnackBar(context, 'No pudimos leer el archivo.');
+        return;
+      }
+
+      final markdown = utf8.decode(file.bytes!);
+
+      final fileName = file.name.endsWith('.md')
+          ? file.name.substring(0, file.name.length - 3)
+          : file.name;
+
+      final detail = await ref
+          .read(appSessionProvider.notifier)
+          .createDocumentFromMarkdownFile(
+            name: fileName,
+            markdownContent: markdown,
+          );
+
+      if (!context.mounted) return;
+
+      context.goNamed(
+        AppRouteNames.documentEditor,
+        pathParameters: {'documentId': detail.id},
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+
+      showAppSnackBar(context, 'Error al subir archivo Markdown.');
+    }
   }
 }
