@@ -1,5 +1,4 @@
 import 'dart:async';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +15,7 @@ import 'package:monk_doc/shared/models/review_request.dart';
 import 'package:monk_doc/shared/models/role_permission.dart';
 import 'package:monk_doc/shared/models/search_result_item.dart';
 import 'package:monk_doc/shared/models/settings_item.dart';
+
 
 /// ======================================================================
 /// Firebase providers
@@ -118,9 +118,9 @@ class AppSessionState {
     );
   }
 }
-/// ======================================================================
+/// ========================================================================================================
 /// AppSessionController
-/// ======================================================================
+/// ========================================================================================================
 
 class AppSessionController extends Notifier<AppSessionState> {
   FirebaseAuth get _auth => ref.read(firebaseAuthProvider);
@@ -141,7 +141,299 @@ class AppSessionController extends Notifier<AppSessionState> {
     return AppSessionState.initial(isAuthenticated: false);
   }
 
+  String _buildVersionLabel(int versionNumber) {
+    return 'v$versionNumber.0';
+  }
+
+  int _resolveCurrentVersionNumber(Map<String, dynamic> data) {
+    final rawVersionNumber = data['versionNumber'];
+    if (rawVersionNumber is int && rawVersionNumber > 0) {
+      return rawVersionNumber;
+    }
+
+    final rawLabel = (data['versionLabel'] as String? ?? '').trim();
+    final match = RegExp(r'^v(\d+)').firstMatch(rawLabel);
+    return int.tryParse(match?.group(1) ?? '') ?? 1;
+  }
+
+  Future<void> _saveDocumentRevision({
+    required String documentId,
+    required String markdown,
+    required bool releaseLock,
+    bool failIfLockedByOther = false,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw Exception('Usuario no autenticado');
+    }
+
+    final firestore = ref.read(firebaseFirestoreProvider);
+    final now = Timestamp.now();
+    final docRef = firestore.collection('documents').doc(documentId);
+    final versionRef = docRef.collection('versions').doc();
+
+    await firestore.runTransaction((tx) async {
+      final snap = await tx.get(docRef);
+      final data = snap.data();
+
+      if (data == null) {
+        throw Exception('Documento no encontrado');
+      }
+
+      if ((releaseLock || failIfLockedByOther) &&
+          data['isLocked'] == true &&
+          data['lockedByUserId'] != user.uid) {
+        throw Exception('Documento en edición');
+      }
+
+      final nextVersionNumber =
+          _resolveCurrentVersionNumber(data) + 1;
+      final nextVersionLabel = _buildVersionLabel(nextVersionNumber);
+
+      tx.set(versionRef, {
+        'id': versionRef.id,
+        'versionNumber': nextVersionNumber,
+        'versionLabel': nextVersionLabel,
+        'markdownContent': markdown,
+        'author': state.currentUser.fullName,
+        'authorUid': user.uid,
+        'createdAt': now,
+      });
+
+      tx.update(docRef, {
+        'markdownContent': markdown,
+        'updatedAt': now,
+        'updatedBy': state.currentUser.fullName,
+        'updatedByUid': user.uid,
+        'versionNumber': nextVersionNumber,
+        'versionLabel': nextVersionLabel,
+        'currentVersionId': versionRef.id,
+        if (releaseLock) ...{
+          'isLocked': false,
+          'lockedByUserId': null,
+          'lockedByFullName': null,
+          'lockedAt': null,
+        },
+      });
+    });
+
+    final current = state.documents[documentId];
+    if (current != null) {
+      final currentVersionNumber =
+          int.tryParse(
+            current.versionLabel
+                .replaceFirst('v', '')
+                .split('.')
+                .first,
+          ) ??
+          1;
+      final nextVersionNumber = currentVersionNumber + 1;
+      final versionLabel = _buildVersionLabel(nextVersionNumber);
+
+      state = state.copyWith(
+        documents: {
+          ...state.documents,
+          documentId: current.copyWith(
+            markdownContent: markdown,
+            updatedAt: now,
+            updatedBy: state.currentUser.fullName,
+            versionLabel: versionLabel,
+            isLocked: releaseLock ? false : current.isLocked,
+            lockedByUserId:
+                releaseLock ? null : current.lockedByUserId,
+            lockedByFullName:
+                releaseLock ? null : current.lockedByFullName,
+            lockedAt: releaseLock ? null : current.lockedAt,
+          ),
+        },
+      );
+    }
+  }
+
   /// ------------------------------------------------------------------
+  /// /// ------------------------------------------------------------
+/// 📦 Mover documento a carpeta
+/// ------------------------------------------------------------
+Future<void> moveDocumentToFolder({
+  required String documentId,
+  required String folderId,
+}) async {
+  final firestore = ref.read(firebaseFirestoreProvider);
+  final now = Timestamp.now();
+
+  await firestore
+      .collection('documents')
+      .doc(documentId)
+      .set(
+    {
+      'parentId': folderId,
+      'updatedAt': now,
+    },
+    SetOptions(merge: true),
+  );
+}
+  /// ------------------------------------------------------------------
+/// 📁 Crear carpeta (Firestore real)
+/// ------------------------------------------------------------------
+Future<void> createFolder({
+  required String name,
+  required String parentId,
+}) async {
+  final user = _auth.currentUser;
+  if (user == null) {
+    throw Exception('Usuario no autenticado');
+  }
+
+  final firestore = ref.read(firebaseFirestoreProvider);
+  final now = Timestamp.now();
+
+  await firestore.collection('documents').add({
+    'title': name,
+    'isFolder': true,
+    'parentId': parentId,
+    'createdAt': now,
+    'updatedAt': now,
+    'isDeleted': false,
+    'createdByUid': user.uid,
+  });
+}
+
+////////////////////////////////////////////////////////////////////////
+////helper de bloqueo de edición (si el documento está bloqueado por otro usuario y el bloqueo no expiró, no se puede editar)
+bool _hasLockExpired(DateTime? lockedAt) {
+  if (lockedAt == null) return false;
+  return DateTime.now().difference(lockedAt) >
+      const Duration(hours: 1);
+}
+
+///////////////////////////////////////////////////////////////////////////
+///
+/// 🔓 Desbloquear documento respetando reglas de negocio
+Future<void> unlockDocument({
+  required String documentId,
+}) async {
+  final firestore = ref.read(firebaseFirestoreProvider);
+  final user = _auth.currentUser;
+
+  if (user == null) {
+    throw Exception('Usuario no autenticado');
+  }
+
+  final docRef = firestore.collection('documents').doc(documentId);
+
+  await firestore.runTransaction((tx) async {
+    final snap = await tx.get(docRef);
+    final data = snap.data();
+
+    if (data == null) {
+      throw Exception('Documento no encontrado');
+    }
+
+    final isLocked = data['isLocked'] == true;
+    if (!isLocked) return;
+
+    final lockedBy = data['lockedByUserId'] as String?;
+    final lockedAt =
+        (data['lockedAt'] as Timestamp?)?.toDate();
+
+    final isOwner = lockedBy == user.uid;
+
+    // ⚠️ El rol del usuario viene del AppSessionState
+    final role = state.currentUser.role;
+    final isAdmin = role == 'admin';
+
+    final expired = _hasLockExpired(lockedAt);
+
+    // 🚫 Validación FINAL de permisos
+    if (!isOwner && !(isAdmin && expired)) {
+      throw Exception('No autorizado para desbloquear');
+    }
+
+    tx.update(docRef, {
+      'isLocked': false,
+      'lockedByUserId': null,
+      'lockedByFullName': null,
+      'lockedAt': null,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  });
+}
+
+
+
+Future<void> saveDocumentAndUnlock({
+  required String documentId,
+  required String markdown,
+}) async {
+  await _saveDocumentRevision(
+    documentId: documentId,
+    markdown: markdown,
+    releaseLock: true,
+  );
+}
+
+///////////////////////////////////////////////////////////////////////////
+Future<int> countFolderChildren(String folderId) async {
+  final firestore = ref.read(firebaseFirestoreProvider);
+
+  final snapshot = await firestore
+      .collection('documents')
+      .where('isDeleted', isEqualTo: false)
+      .where('parentId', isEqualTo: folderId)
+      .count()
+      .get();
+
+  return snapshot.count ?? 0;
+}
+
+Future<void> deleteFolderAndMoveChildrenToRoot(String folderId) async {
+  final firestore = ref.read(firebaseFirestoreProvider);
+  final now = Timestamp.now();
+
+  final childrenSnapshot = await firestore
+      .collection('documents')
+      .where('isDeleted', isEqualTo: false)
+      .where('parentId', isEqualTo: folderId)
+      .get();
+
+  final batch = firestore.batch();
+
+  // Mover documentos hijos a raíz
+  for (final doc in childrenSnapshot.docs) {
+    batch.update(doc.reference, {
+      'parentId': '',
+      'updatedAt': now,
+    });
+  }
+
+  // Soft delete de la carpeta
+  final folderRef = firestore.collection('documents').doc(folderId);
+  batch.update(folderRef, {
+    'isDeleted': true,
+    'updatedAt': now,
+  });
+
+  await batch.commit();
+}
+
+
+///////////////////////////////////////////////
+/// ------------------------------------------------------------------
+/// Renombrar carpeta (Firestore real)
+Future<void> renameFolder({
+  required String folderId,
+  required String newName,
+}) async {
+  final firestore = ref.read(firebaseFirestoreProvider);
+  await firestore.collection('documents').doc(folderId).set(
+    {
+      'title': newName,
+      'updatedAt': Timestamp.now(),
+    },
+    SetOptions(merge: true),
+  );
+}
+
  /// ------------------------------------------------------------------
 /// Sincroniza FirebaseAuth -> AppSessionState
 /// ------------------------------------------------------------------
@@ -216,7 +508,7 @@ String _computeInitials(String fullName) {
 
 
 
-  /// ------------------------------------------------------------------
+  /// --------------------------------------------------------------------------------------------------------------------------------------------------<<<<<<<<<<<<<<<
   /// Actualiza el perfil del usuario (mock)
   /// ------------------------------------------------------------------
   Future<void> updateProfile({
@@ -294,50 +586,70 @@ Future<void> loginWithAllowedEmail(String email) async {
 /// ------------------------------------------------------------------
   /// Crear documento (Firestore real)
   /// ------------------------------------------------------------------
-  Future<DocumentDetail> createDocument(String name) async {
-    final user = _auth.currentUser;
-    if (user == null) {
-      throw Exception('Usuario no autenticado');
-    }
-
-    final now = Timestamp.now();
-    final docRef =
-        FirebaseFirestore.instance.collection('documents').doc();
-
-    final detail = DocumentDetail(
-      id: docRef.id,
-      title: name,
-      category: 'Guías',
-      parentId: '', // raíz
-      markdownContent: '# $name\n\nEmpezá a escribir acá.',
-      versionLabel: 'v1.0',
-      createdAt: now,
-      createdBy: state.currentUser.fullName,
-      updatedAt: now,
-      updatedBy: state.currentUser.fullName,
-      status: 'Borrador',
-      ownerId: user.uid,
-      ownerName: state.currentUser.fullName,
-    );
-
-    await docRef.set({
-      ...detail.toFirestore(),
-      'createdByUid': user.uid,
-      'updatedByUid': user.uid,
-      'isDeleted': false,
-    });
-
-    // Cache local mínima (UX inmediata)
-    state = state.copyWith(
-      documents: {
-        ...state.documents,
-        detail.id: detail,
-      },
-    );
-
-    return detail;
+Future<DocumentDetail> createDocument(
+  String name, {
+  String parentId = '', // ✅ default = raíz
+}) async {
+  final user = _auth.currentUser;
+  if (user == null) {
+    throw Exception('Usuario no autenticado');
   }
 
+  final now = Timestamp.now();
+  final docRef =
+      FirebaseFirestore.instance.collection('documents').doc();
+
+  final detail = DocumentDetail(
+    id: docRef.id,
+    title: name,
+    category: 'Guías',
+    parentId: parentId, // ✅ CAMBIO CLAVE
+    markdownContent: '# $name\n\nEmpezá a escribir acá.',
+    versionLabel: 'v1.0',
+    createdAt: now,
+    createdBy: state.currentUser.fullName,
+    updatedAt: now,
+    updatedBy: state.currentUser.fullName,
+    status: 'Borrador',
+    ownerId: user.uid,
+    ownerName: state.currentUser.fullName,
+  );
+
+  final initialVersionRef = docRef.collection('versions').doc();
+  final initialVersionLabel = _buildVersionLabel(1);
+  final batch = FirebaseFirestore.instance.batch();
+
+  batch.set(docRef, {
+    ...detail.copyWith(versionLabel: initialVersionLabel).toFirestore(),
+    'createdByUid': user.uid,
+    'updatedByUid': user.uid,
+    'isDeleted': false,
+    'versionNumber': 1,
+    'currentVersionId': initialVersionRef.id,
+  });
+
+  batch.set(initialVersionRef, {
+    'id': initialVersionRef.id,
+    'versionNumber': 1,
+    'versionLabel': initialVersionLabel,
+    'markdownContent': detail.markdownContent,
+    'author': state.currentUser.fullName,
+    'authorUid': user.uid,
+    'createdAt': now,
+  });
+
+  await batch.commit();
+
+  // ✅ NO TOQUES ESTE CACHE
+  state = state.copyWith(
+    documents: {
+      ...state.documents,
+      detail.id: detail.copyWith(versionLabel: initialVersionLabel),
+    },
+  );
+
+  return detail;
+}
 
   /// ------------------------------------------------------------------
   /// Guardar documento (Firestore real)
@@ -346,59 +658,79 @@ Future<void> loginWithAllowedEmail(String email) async {
     required String documentId,
     required String markdown,
   }) async {
-    final user = _auth.currentUser;
-    if (user == null) return;
-
-    final now = Timestamp.now();
-
-    await FirebaseFirestore.instance
-        .collection('documents')
-        .doc(documentId)
-        .set(
-      {
-        'markdownContent': markdown,
-        'updatedAt': now,
-        'updatedBy': state.currentUser.fullName,
-        'updatedByUid': user.uid,
-      },
-      SetOptions(merge: true),
+    await _saveDocumentRevision(
+      documentId: documentId,
+      markdown: markdown,
+      releaseLock: false,
     );
+  }
 
-    // Registrar versión histórica en subcolección
-    final versionRef = FirebaseFirestore.instance
+  Future<void> restoreDocumentVersion({
+    required String documentId,
+    required String versionId,
+  }) async {
+    final firestore = ref.read(firebaseFirestoreProvider);
+    final versionSnap = await firestore
         .collection('documents')
         .doc(documentId)
         .collection('versions')
-        .doc();
+        .doc(versionId)
+        .get();
 
-    await versionRef.set({
-      'id': versionRef.id,
-      'versionLabel': 'v${now.millisecondsSinceEpoch}',
-      'markdownContent': markdown,
-      'author': state.currentUser.fullName,
-      'createdAt': now,
-      'isCurrent': true,
-    });
-
-    // Cache local mínima
-    final current = state.documents[documentId];
-    if (current != null) {
-      state = state.copyWith(
-        documents: {
-          ...state.documents,
-          documentId: current.copyWith(
-            markdownContent: markdown,
-            updatedAt: now,
-            updatedBy: state.currentUser.fullName,
-          ),
-        },
-      );
+    if (!versionSnap.exists) {
+      throw Exception('Versión no encontrada');
     }
+
+    final markdown =
+        versionSnap.data()?['markdownContent'] as String? ?? '';
+    if (markdown.trim().isEmpty) {
+      throw Exception('La versión no tiene contenido para restaurar');
+    }
+
+    await _saveDocumentRevision(
+      documentId: documentId,
+      markdown: markdown,
+      releaseLock: false,
+      failIfLockedByOther: true,
+    );
   }
+
+  /// ------------------------------------------------------------------
+/// 🔒 Bloquear documento para edición colaborativa
+/// ------------------------------------------------------------------
+Future<void> lockDocument({
+  required String documentId,
+  required String userId,
+  required String fullName,
+}) async {
+  final firestore = ref.read(firebaseFirestoreProvider);
+  final docRef = firestore.collection('documents').doc(documentId);
+
+  await firestore.runTransaction((tx) async {
+    final snap = await tx.get(docRef);
+    final data = snap.data();
+
+    if (data == null) {
+      throw Exception('Documento no encontrado');
+    }
+
+    if (data['isLocked'] == true &&
+        data['lockedByUserId'] != userId) {
+      throw Exception('Documento en edición');
+    }
+
+    tx.update(docRef, {
+      'isLocked': true,
+      'lockedByUserId': userId,
+      'lockedByFullName': fullName,
+      'lockedAt': FieldValue.serverTimestamp(),
+    });
+  });
+}
   /// ------------------------------------------------------------------
   /// Crear carpeta (mock)
   /// ------------------------------------------------------------------
-  Future<void> createFolder(String name) async {
+ /* Future<void> createFolder(String name) async {
     final id = 'folder-${DateTime.now().millisecondsSinceEpoch}';
 
     final folder = DocumentNode(
@@ -415,7 +747,7 @@ Future<void> loginWithAllowedEmail(String email) async {
       documentListing: [...state.documentListing, folder],
     );
   }
-
+*/
 
   /// ------------------------------------------------------------------
   ///Delete document (Eliminacion logica)
@@ -570,7 +902,7 @@ Future<void> deleteDocument(String documentId) async {
 
 
 
-/// ====================================================================== ======================================================================
+/// ====================================================================== ======================================================================*************************
 /// PROVIDERS PÚBLICOS
 /// ======================================================================
 
@@ -661,26 +993,7 @@ final settingsItemsProvider =
   },
 );
 
-final searchResultsProvider =
-    FutureProvider.family<List<SearchResultItem>, UiStateVariant>(
-  (ref, variant) {
-    final session = ref.watch(appSessionProvider);
-    return resolveMockState(
-      variant: variant,
-      success: () => session.documentListing
-          .where((item) => !item.isFolder)
-          .map(
-            (item) => SearchResultItem(
-              id: item.id,
-              title: item.name,
-              location: 'En ${item.path}',
-            ),
-          )
-          .toList(),
-      empty: () => const [],
-    );
-  },
-);
+
 
 final pendingReviewProvider =
     FutureProvider.family<List<ReviewRequest>, UiStateVariant>(
@@ -762,6 +1075,8 @@ final dashboardActionsProvider =
   },
 );
 
+///////////////
+///
 /// ---------------------------------------------------------------------------
 /// Documentos recientes
 /// ---------------------------------------------------------------------------
@@ -828,6 +1143,21 @@ final firestoreDocumentListingProvider =
       });
 });
 
+final firestoreDocumentDetailStreamProvider =
+    StreamProvider.family<DocumentDetail, String>((ref, documentId) {
+  final firestore = ref.read(firebaseFirestoreProvider);
+
+  return firestore
+      .collection('documents')
+      .doc(documentId)
+      .snapshots()
+      .map((docSnap) {
+        if (!docSnap.exists) {
+          throw Exception('Documento no encontrado');
+        }
+        return DocumentDetail.fromFirestore(docSnap);
+      });
+});
 /// Helper simple para fechas (podés mejorarlo después)
 String _formatTimestamp(dynamic value) {
   if (value == null) return '';
@@ -838,11 +1168,9 @@ String _formatTimestamp(dynamic value) {
   return '';
 }
 
-
-
-/// ======================================================================
-/// 🕒 Documentos recientes (últimos modificados) desde Firestore
-/// ======================================================================
+// ======================================================================
+// 🕒 Documentos recientes (últimos modificados) desde Firestore
+// ======================================================================
 final recentDocumentsFirestoreProvider =
     StreamProvider<List<DocumentNode>>((ref) {
   final firestore = ref.read(firebaseFirestoreProvider);
@@ -860,7 +1188,6 @@ final recentDocumentsFirestoreProvider =
           final String? updatedByUid = data['updatedByUid'];
           String updatedByName = '';
 
-          // ✅ Resolver nombre desde /users/{uid}
           if (updatedByUid != null && updatedByUid.isNotEmpty) {
             final userSnap = await firestore
                 .collection('users')
@@ -891,15 +1218,15 @@ final recentDocumentsFirestoreProvider =
       });
 });
 
-
-/// ======================================================================
-/// 🔍 Búsqueda de documentos en Firestore
-/// ======================================================================
+// ======================================================================
+// 🔍 Búsqueda textual de documentos en Firestore (REAL)
+// ======================================================================
 final firestoreSearchProvider =
     FutureProvider.family<List<SearchResultItem>, String>((ref, query) async {
   final firestore = ref.read(firebaseFirestoreProvider);
 
-  if (query.trim().isEmpty) {
+  final normalizedQuery = query.trim().toLowerCase();
+  if (normalizedQuery.isEmpty) {
     return [];
   }
 
@@ -908,24 +1235,25 @@ final firestoreSearchProvider =
       .where('isDeleted', isEqualTo: false)
       .get();
 
-  // 🔎 Filtro simple en cliente (Firestore no soporta contains)
   return snap.docs
       .where((doc) {
-        final title = (doc['title'] ?? '').toString().toLowerCase();
-        return title.contains(query.toLowerCase());
+        final title =
+            (doc.data()['title'] ?? '').toString().toLowerCase();
+        return title.contains(normalizedQuery);
       })
-      .map(
-        (doc) => SearchResultItem(
+      .map((doc) {
+        final data = doc.data();
+        return SearchResultItem(
           id: doc.id,
-          title: doc['title'] ?? 'Sin título',
-          location: doc['category'] != null
-              ? 'En ${doc['category']}'
+          title: data['title'] ?? 'Sin título',
+          location: data['category'] != null
+              ? 'En ${data['category']}'
               : 'Documentación',
-        ),
-      )
+          snapshot: doc, // ✅ snapshot real
+        );
+      })
       .toList();
 });
-
 
 /// ======================================================================
 /// 📄 Detalle REAL de documento desde Firestore
@@ -941,33 +1269,90 @@ final firestoreDocumentDetailProvider =
     throw Exception('Documento no encontrado');
   }
 
-  // ✅ MAPEO DIRECTO Y CORRECTO
   return DocumentDetail.fromFirestore(docSnap);
 });
 
-//======================================================================
-/// 🔍 Búsqueda de documentos en Firestore (stream para resultados dinámicos)
-/// 🔍 Base para búsqueda: últimos 10 documentos reales
-/// //======================================================================
-final firestoreSearchBaseProvider =
-    FutureProvider<List<SearchResultItem>>((ref) async {
+final firestoreDocumentVersionsProvider =
+    StreamProvider.family<List<DocumentVersion>, String>((ref, documentId) {
   final firestore = ref.read(firebaseFirestoreProvider);
 
-  final snap = await firestore
+  return firestore
       .collection('documents')
-      .where('isDeleted', isEqualTo: false)
-      //.orderBy('updatedAt', descending: true) ------------------------------------------------>VER adelante
-      .limit(10)
+      .doc(documentId)
+      .snapshots()
+      .asyncMap((documentSnap) async {
+        if (!documentSnap.exists) {
+          throw Exception('Documento no encontrado');
+        }
+
+        final currentVersionId =
+            documentSnap.data()?['currentVersionId'] as String?;
+
+        final versionsSnapshot = await firestore
+            .collection('documents')
+            .doc(documentId)
+            .collection('versions')
+            .orderBy('versionNumber', descending: true)
+            .get();
+
+        return versionsSnapshot.docs
+            .map(
+              (versionSnap) => DocumentVersion.fromFirestore(
+                versionSnap,
+                isCurrent: versionSnap.id == currentVersionId,
+              ),
+            )
+            .toList();
+      });
+    });
+
+final firestoreDocumentVersionProvider =
+    FutureProvider.family<DocumentVersion,
+        ({String documentId, String versionId})>((ref, args) async {
+  final firestore = ref.read(firebaseFirestoreProvider);
+
+  final documentSnap =
+      await firestore.collection('documents').doc(args.documentId).get();
+  if (!documentSnap.exists) {
+    throw Exception('Documento no encontrado');
+  }
+
+  final currentVersionId =
+      documentSnap.data()?['currentVersionId'] as String?;
+
+  final versionSnap = await firestore
+      .collection('documents')
+      .doc(args.documentId)
+      .collection('versions')
+      .doc(args.versionId)
       .get();
 
-  return snap.docs.map((doc) {
-    final data = doc.data();
-    return SearchResultItem(
-      id: doc.id,
-      title: data['title'] ?? 'Sin título',
-      location: data['category'] != null
-          ? 'En ${data['category']}'
-          : 'Documentación',
-    );
-  }).toList();
+  if (!versionSnap.exists) {
+    throw Exception('Versión no encontrada');
+  }
+
+  return DocumentVersion.fromFirestore(
+    versionSnap,
+    isCurrent: versionSnap.id == currentVersionId,
+  );
 });
+/*
+// ======================================================================
+// 🔍 Búsqueda de documentos (HÍBRIDO: MockData + Firestore snapshot)
+// ======================================================================
+final searchDocumentsProvider =
+    FutureProvider.family<List<SearchResultItem>, String>(
+  (ref, query) async {
+    final firestore = ref.read(firebaseFirestoreProvider);
+
+    // 🔌 Datasource híbrido
+    final dataSource = SearchMockDataSource(firestore);
+
+    // 🧠 Repository
+    final repository = MockSearchRepository(dataSource);
+
+    // 🔍 Búsqueda con snapshot obligatorio
+    return repository.searchDocuments(query);
+  },
+);
+*/

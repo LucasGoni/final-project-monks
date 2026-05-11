@@ -37,12 +37,17 @@ class RolesPermissionsScreen extends ConsumerWidget {
                   ),
                 ),
               ),
+              titleWidget: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: const [Text('Roles y permisos')],
+              ),
             ),
             const SizedBox(height: 20),
             if (items.isEmpty)
               const EmptyStateView(
                 title: 'Sin roles',
                 message: 'Todavía no hay roles configurados.',
+                child: true,//____________________________________________________________________________
               )
             else
               ...items.map(_RoleCard.new),

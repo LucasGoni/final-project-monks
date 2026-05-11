@@ -71,6 +71,7 @@ class _ReviewList extends StatelessWidget {
           return const EmptyStateView(
             title: 'Sin revisiones',
             message: 'No hay solicitudes para este estado.',
+            child: true,//____________________________________________________________________________
           );
         }
 
