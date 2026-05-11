@@ -17,6 +17,12 @@ class DocumentDetail {
     this.status = 'Borrador',
     this.ownerId = '',
     this.ownerName = '',
+
+    // 🔒 Lock de edición
+    this.isLocked = false,
+    this.lockedByUserId,
+    this.lockedByFullName,
+    this.lockedAt,
   });
 
   final String id;
@@ -33,11 +39,16 @@ class DocumentDetail {
   final String ownerId;
   final String ownerName;
 
+  // 🔒 Estado de edición
+  final bool isLocked;
+  final String? lockedByUserId;
+  final String? lockedByFullName;
+  final Timestamp? lockedAt;
+
   // ---------------------------------------------------------------------------
   // 🔄 Firestore mapping
   // ---------------------------------------------------------------------------
 
-  /// ✅ Convierte Firestore → DocumentDetail
   factory DocumentDetail.fromFirestore(
     DocumentSnapshot<Map<String, dynamic>> snapshot,
   ) {
@@ -57,10 +68,15 @@ class DocumentDetail {
       status: data['status'] as String? ?? 'Borrador',
       ownerId: data['ownerId'] as String? ?? '',
       ownerName: data['ownerName'] as String? ?? '',
+
+      // 🔒 Lock
+      isLocked: data['isLocked'] as bool? ?? false,
+      lockedByUserId: data['lockedByUserId'] as String?,
+      lockedByFullName: data['lockedByFullName'] as String?,
+      lockedAt: data['lockedAt'] as Timestamp?,
     );
   }
 
-  /// ✅ Convierte DocumentDetail → Firestore
   Map<String, dynamic> toFirestore() {
     return <String, dynamic>{
       'title': title,
@@ -75,6 +91,12 @@ class DocumentDetail {
       'status': status,
       'ownerId': ownerId,
       'ownerName': ownerName,
+
+      // 🔒 Lock
+      'isLocked': isLocked,
+      'lockedByUserId': lockedByUserId,
+      'lockedByFullName': lockedByFullName,
+      'lockedAt': lockedAt,
     };
   }
 
@@ -96,6 +118,12 @@ class DocumentDetail {
     String? status,
     String? ownerId,
     String? ownerName,
+
+    // 🔒 Lock
+    bool? isLocked,
+    String? lockedByUserId,
+    String? lockedByFullName,
+    Timestamp? lockedAt,
   }) {
     return DocumentDetail(
       id: id ?? this.id,
@@ -111,6 +139,12 @@ class DocumentDetail {
       status: status ?? this.status,
       ownerId: ownerId ?? this.ownerId,
       ownerName: ownerName ?? this.ownerName,
+
+      // 🔒 Lock
+      isLocked: isLocked ?? this.isLocked,
+      lockedByUserId: lockedByUserId ?? this.lockedByUserId,
+      lockedByFullName: lockedByFullName ?? this.lockedByFullName,
+      lockedAt: lockedAt ?? this.lockedAt,
     );
   }
 }

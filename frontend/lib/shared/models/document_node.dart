@@ -8,6 +8,12 @@ class DocumentNode {
     this.children = const [],
     this.updatedAt,
     this.createdBy,
+
+    // 🔒 Bloqueo de edición
+    this.isLocked = false,
+    this.lockedByUserId,
+    this.lockedByFullName,
+    this.lockedAt,
   });
 
   final String id;
@@ -18,6 +24,12 @@ class DocumentNode {
   final List<DocumentNode> children;
   final String? updatedAt;
   final String? createdBy;
+
+  /// 🔒 Estado de edición del documento
+  final bool isLocked;
+  final String? lockedByUserId;
+  final String? lockedByFullName;
+  final DateTime? lockedAt;
 
   /// Label derivado para UI (NO estado)
   String get updatedLabel {

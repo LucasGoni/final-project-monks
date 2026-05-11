@@ -11,6 +11,7 @@ import 'package:monk_doc/shared/models/dashboard_item.dart';
 import 'package:monk_doc/shared/models/document_node.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 
+
 /// Home principal del producto.
 /// - Acciones rápidas
 /// - Bienvenida con nombre real
@@ -49,7 +50,7 @@ class DashboardScreen extends ConsumerWidget {
               height: 56,
               child: LinearProgressIndicator(),
             ),
-            error: (_, __) => const Text(
+            error: (_, _) => const Text(
               '¡Bienvenido!',
               style: TextStyle(
                 fontSize: 48,
@@ -94,6 +95,7 @@ class DashboardScreen extends ConsumerWidget {
           return const EmptyStateView(
             title: 'Sin accesos rápidos',
             message: 'Todavía no hay acciones disponibles.',
+            child: true,//____________________________________________________________________________
           );
         }
 
@@ -117,7 +119,7 @@ class DashboardScreen extends ConsumerWidget {
               .toList(),
         );
       },
-      error: (_, __) =>
+      error: (_, _) =>
           const ErrorStateView(message: 'No pudimos cargar el dashboard.'),
       loading: () => const LoadingStateView(),
     );
@@ -134,6 +136,7 @@ class DashboardScreen extends ConsumerWidget {
           return const EmptyStateView(
             title: 'Sin actividad reciente',
             message: 'Todavía no hay documentos actualizados.',
+            child: true,//____________________________________________________________________________
           );
         }
 
@@ -162,7 +165,7 @@ class DashboardScreen extends ConsumerWidget {
               .toList(),
         );
       },
-      error: (_, __) =>
+      error: (_, _) =>
           const ErrorStateView(message: 'No pudimos cargar los recientes.'),
       loading: () => const LoadingStateView(),
     );
