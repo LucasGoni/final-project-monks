@@ -651,6 +651,69 @@ Future<DocumentDetail> createDocument(
   return detail;
 }
 
+  Future<DocumentDetail> createDocumentFromMarkdownFile({
+    required String name,
+    required String markdownContent,
+    String parentId = '',
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) throw Exception('Usuario no autenticado');
+
+    final now = Timestamp.now();
+    final docRef =
+        FirebaseFirestore.instance.collection('documents').doc();
+
+    final detail = DocumentDetail(
+      id: docRef.id,
+      title: name,
+      category: 'Guías',
+      parentId: parentId,
+      markdownContent: markdownContent,
+      versionLabel: 'v1.0',
+      createdAt: now,
+      createdBy: state.currentUser.fullName,
+      updatedAt: now,
+      updatedBy: state.currentUser.fullName,
+      status: 'Borrador',
+      ownerId: user.uid,
+      ownerName: state.currentUser.fullName,
+    );
+
+    final initialVersionRef = docRef.collection('versions').doc();
+    final initialVersionLabel = _buildVersionLabel(1);
+    final batch = FirebaseFirestore.instance.batch();
+
+    batch.set(docRef, {
+      ...detail.copyWith(versionLabel: initialVersionLabel).toFirestore(),
+      'createdByUid': user.uid,
+      'updatedByUid': user.uid,
+      'isDeleted': false,
+      'versionNumber': 1,
+      'currentVersionId': initialVersionRef.id,
+    });
+
+    batch.set(initialVersionRef, {
+      'id': initialVersionRef.id,
+      'versionNumber': 1,
+      'versionLabel': initialVersionLabel,
+      'markdownContent': markdownContent,
+      'author': state.currentUser.fullName,
+      'authorUid': user.uid,
+      'createdAt': now,
+    });
+
+    await batch.commit();
+
+    state = state.copyWith(
+      documents: {
+        ...state.documents,
+        detail.id: detail.copyWith(versionLabel: initialVersionLabel),
+      },
+    );
+
+    return detail;
+  }
+
   /// ------------------------------------------------------------------
   /// Guardar documento (Firestore real)
   /// ------------------------------------------------------------------

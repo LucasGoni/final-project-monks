@@ -11,6 +11,8 @@ import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/document_node.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 import 'package:monk_doc/shared/providers/firestore_provider.dart';
+import 'dart:convert';
+import 'package:file_picker/file_picker.dart';
 
 /// Explorador documental con carpetas + drag & drop + rename
 class DocumentsExplorerScreen extends ConsumerStatefulWidget {
@@ -113,7 +115,7 @@ String? get currentFolderName =>
 
   /// ACCIONES (⬅️ ESTO FALTABA)
   action: SizedBox(
-    width: 420,
+    width: 540,
     child: Row(
       children: [
         // ✏️ Renombrar carpeta (solo si estamos dentro de una)
@@ -149,6 +151,16 @@ String? get currentFolderName =>
             label: '+ Documento',
             onPressed: () =>
                 _showCreateDocumentDialog(context),
+          ),
+        ),
+
+        const SizedBox(width: 12),
+
+        // ⬆️ Subir archivo markdown
+        Expanded(
+          child: AppSecondaryButton(
+            label: 'Subir .md',
+            onPressed: () => _uploadMarkdownFile(context),
           ),
         ),
       ],
@@ -710,5 +722,46 @@ Widget tile = ListTile(
         );
       },
     );
+  }
+
+  Future<void> _uploadMarkdownFile(BuildContext context) async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['md'],
+        withData: true,
+      );
+
+      if (result == null || result.files.isEmpty) return;
+
+      final file = result.files.first;
+
+      if (file.bytes == null) {
+        showAppSnackBar(context, 'No pudimos leer el archivo.');
+        return;
+      }
+
+      final markdown = utf8.decode(file.bytes!);
+      final fileName = file.name.endsWith('.md')
+          ? file.name.substring(0, file.name.length - 3)
+          : file.name;
+
+      final detail = await ref
+          .read(appSessionProvider.notifier)
+          .createDocumentFromMarkdownFile(
+            name: fileName,
+            markdownContent: markdown,
+          );
+
+      if (!context.mounted) return;
+
+      context.goNamed(
+        AppRouteNames.documentEditor,
+        pathParameters: {'documentId': detail.id},
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      showAppSnackBar(context, 'Error al subir archivo Markdown.');
+    }
   }
 }
