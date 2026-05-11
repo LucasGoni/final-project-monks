@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:monk_doc/core/router/app_route_names.dart';
+import 'package:monk_doc/core/widgets/app_feedback.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/breadcrumbs.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
@@ -9,6 +10,7 @@ import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/document_detail.dart';
 import 'package:monk_doc/shared/models/document_version.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
+
 
 /// ---------------------------------------------------------------------------
 /// Pantalla que muestra el historial de versiones de un documento.
@@ -35,14 +37,12 @@ class VersionHistoryScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    /// Historial de versiones del documento
     final versions = ref.watch(
-      versionsProvider((id: documentId, variant: variant)),
+      firestoreDocumentVersionsProvider(documentId),
     );
 
-    /// Detalle del documento (fuente de verdad para breadcrumb y metadata)
     final document = ref.watch(
-      documentDetailProvider((id: documentId, variant: variant)),
+      firestoreDocumentDetailProvider(documentId),
     );
 
     return PageContainer(
@@ -55,12 +55,12 @@ class VersionHistoryScreen extends ConsumerWidget {
             documentId: documentId,
             versions: items,
           ),
-          error: (_, __) => const ErrorStateView(
+          error: (_, _) => const ErrorStateView(
             message: 'No pudimos cargar las versiones.',
           ),
           loading: () => const LoadingStateView(),
         ),
-        error: (_, __) => const ErrorStateView(
+        error: (_, _) => const ErrorStateView(
           message: 'No pudimos cargar el documento.',
         ),
         loading: () => const LoadingStateView(),
@@ -94,10 +94,15 @@ class _HistoryView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final currentVersion = versions.where((version) => version.isCurrent).isEmpty
+        ? null
+        : versions.where((version) => version.isCurrent).first;
+
     if (versions.isEmpty) {
       return const EmptyStateView(
         title: 'Sin versiones',
         message: 'Todavía no hay historial para este documento.',
+        child: true,//____________________________________________________________________________
       );
     }
 
@@ -132,46 +137,59 @@ class _HistoryView extends StatelessWidget {
         /// Listado de versiones
         /// -------------------------------------------------------------------
         ...versions.map(
-          (version) => Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: InkWell(
-              onTap: () => context.goNamed(
-                AppRouteNames.versionsCompare,
-                pathParameters: <String, String>{
-                  'documentId': documentId,
-                },
-                queryParameters: <String, String>{
-                  'left': 'v4',
-                  'right': version.id,
-                },
-              ),
-              child: Container(
-                decoration: BoxDecoration(
-                  border: Border.all(
-                    color: Theme.of(context).dividerColor,
+          (version) {
+            final compareTarget = version.isCurrent
+                ? (versions.where((item) => !item.isCurrent).isEmpty
+                    ? null
+                    : versions.where((item) => !item.isCurrent).first)
+                : version;
+
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: InkWell(
+                onTap: compareTarget == null || currentVersion == null
+                    ? () => showAppSnackBar(
+                          context,
+                          'Necesitás al menos dos versiones para comparar.',
+                        )
+                    : () => context.goNamed(
+                          AppRouteNames.versionsCompare,
+                          pathParameters: <String, String>{
+                            'documentId': documentId,
+                          },
+                          queryParameters: <String, String>{
+                            'left': currentVersion.id,
+                            'right': compareTarget.id,
+                          },
+                        ),
+                child: Container(
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                      color: Theme.of(context).dividerColor,
+                    ),
+                  ),
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      /// Etiqueta de versión
+                      Text(
+                        '${version.versionLabel}'
+                        '${version.isCurrent ? ' (actual)' : ''}',
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      /// Autor y fecha (metadata histórica)
+                      Text(
+                        '${version.author} • ${version.createdAtLabel}',
+                      ),
+                    ],
                   ),
                 ),
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    /// Etiqueta de versión
-                    Text(
-                      '${version.versionLabel}'
-                      '${version.isCurrent ? ' (actual)' : ''}',
-                    ),
-
-                    const SizedBox(height: 8),
-
-                    /// Autor y fecha (metadata histórica)
-                    Text(
-                      '${version.author} • ${version.createdAtLabel}',
-                    ),
-                  ],
-                ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ],
     );

@@ -39,25 +39,55 @@ class AppSecondaryButton extends StatelessWidget {
     required this.onPressed,
     super.key,
     this.expand = true,
+    this.isDestructive = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool expand;
+  final bool isDestructive;
 
   @override
   Widget build(BuildContext context) {
     final child = OutlinedButton(
       onPressed: onPressed,
-      style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.heading,
-        side: const BorderSide(color: AppColors.border),
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+      style: ButtonStyle(
+        // ✅ FUERZA COLORES
+        foregroundColor: WidgetStateProperty.all(
+          isDestructive ? Colors.red : AppColors.heading,
+        ),
+
+        // ✅ FUERZA BORDE
+        side: WidgetStateProperty.all(
+          BorderSide(
+            color: isDestructive ? Colors.red : AppColors.border,
+            width: 1,
+          ),
+        ),
+
+        // ✅ FUERZA RECTÁNGULO (MATA EL STADIUM)
+        shape: WidgetStateProperty.all(
+          const RoundedRectangleBorder(
+            borderRadius: BorderRadius.zero,
+          ),
+        ),
+
+        // ✅ FUERZA TAMAÑO (CLAVE PARA QUE NO SE “PILL”)
+        padding: WidgetStateProperty.all(
+          const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+        ),
+
+        minimumSize: WidgetStateProperty.all(
+          const Size(0, 48),
+        ),
+
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
       child: Text(label),
     );
 
-    return expand ? SizedBox(width: double.infinity, child: child) : child;
+    return expand
+        ? SizedBox(width: double.infinity, child: child)
+        : child;
   }
 }
