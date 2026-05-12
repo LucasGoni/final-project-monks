@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:monk_doc/core/widgets/app_buttons.dart';
 import 'package:monk_doc/core/widgets/app_feedback.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
 import 'package:monk_doc/core/widgets/page_header.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
-import 'package:monk_doc/shared/models/role_permission.dart';
+import 'package:monk_doc/shared/models/app_user.dart';
+import 'package:monk_doc/shared/models/user_role.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 
-/// Muestra la administración de roles y permisos.
 class RolesPermissionsScreen extends ConsumerWidget {
   const RolesPermissionsScreen({required this.variant, super.key});
 
@@ -17,78 +16,187 @@ class RolesPermissionsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final roles = ref.watch(rolesProvider(variant));
+    final session = ref.watch(appSessionProvider);
 
     return PageContainer(
-      child: roles.when(
-        data: (items) => ListView(
-          children: <Widget>[
-            PageHeader(
-              title: 'Roles y permisos',
-              action: SizedBox(
-                width: 140,
-                child: AppPrimaryButton(
-                  label: '+ Nuevo rol',
-                  onPressed: () => showInfoDialog(
-                    context: context,
-                    title: 'Nuevo rol',
-                    message:
-                        'El alta de roles queda simulada en este MVP hasta integrar backend.',
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            if (items.isEmpty)
-              const EmptyStateView(
-                title: 'Sin roles',
-                message: 'Todavía no hay roles configurados.',
-              )
-            else
-              ...items.map(_RoleCard.new),
-          ],
-        ),
-        error: (error, stackTrace) =>
-            const ErrorStateView(message: 'No pudimos cargar los roles.'),
-        loading: () => const LoadingStateView(),
+      child: ListView(
+        children: <Widget>[
+          const PageHeader(title: 'Gestionar roles de usuarios'),
+          const SizedBox(height: 20),
+          if (!session.currentUser.role.isAdminRole)
+            const ErrorStateView(
+              message: 'Solo un administrador puede acceder a esta pantalla.',
+            )
+          else
+            _UsersRoleTable(variant: variant),
+        ],
       ),
     );
   }
 }
 
-class _RoleCard extends StatelessWidget {
-  const _RoleCard(this.role);
+class _UsersRoleTable extends ConsumerWidget {
+  const _UsersRoleTable({required this.variant});
 
-  final RolePermission role;
+  final UiStateVariant variant;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final usersAsync = ref.watch(usersProvider);
+
+    return usersAsync.when(
+      data: (users) {
+        if (users.isEmpty) {
+          return const EmptyStateView(
+            title: 'Sin usuarios',
+            message: 'Todavia no hay usuarios cargados en Firestore.',
+          );
+        }
+
+        return Column(
+          children: users
+              .map(
+                (user) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _UserRoleCard(user: user),
+                ),
+              )
+              .toList(),
+        );
+      },
+      error: (_, __) =>
+          const ErrorStateView(message: 'No pudimos cargar los usuarios.'),
+      loading: () => const LoadingStateView(),
+    );
+  }
+}
+
+class _UserRoleCard extends ConsumerStatefulWidget {
+  const _UserRoleCard({required this.user});
+
+  final AppUser user;
+
+  @override
+  ConsumerState<_UserRoleCard> createState() => _UserRoleCardState();
+}
+
+class _UserRoleCardState extends ConsumerState<_UserRoleCard> {
+  late UserRole _selectedRole;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedRole = widget.user.role.asUserRole ?? UserRole.reader;
+  }
+
+  @override
+  void didUpdateWidget(covariant _UserRoleCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextRole = widget.user.role.asUserRole ?? UserRole.reader;
+    if (!_isSaving && nextRole != _selectedRole) {
+      _selectedRole = nextRole;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border.all(color: Theme.of(context).dividerColor),
-        ),
-        padding: const EdgeInsets.all(22),
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    role.name,
-                    style: Theme.of(context).textTheme.titleLarge,
+    final currentRole = widget.user.role.asUserRole;
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        border: Border.all(color: Theme.of(context).dividerColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            widget.user.fullName.isNotEmpty
+                ? widget.user.fullName
+                : 'Sin nombre',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 6),
+          Text(widget.user.email.isNotEmpty ? widget.user.email : 'Sin email'),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 16,
+            runSpacing: 12,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              SizedBox(
+                width: 220,
+                child: DropdownButtonFormField<UserRole>(
+                  initialValue: _selectedRole,
+                  decoration: const InputDecoration(
+                    labelText: 'Rol',
+                    border: OutlineInputBorder(),
                   ),
-                  const SizedBox(height: 8),
-                  Text(role.description),
-                ],
+                  items: UserRole.assignableRoles
+                      .map(
+                        (role) => DropdownMenuItem<UserRole>(
+                          value: role,
+                          child: Text(role.label),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: _isSaving
+                      ? null
+                      : (value) {
+                          if (value == null) return;
+                          setState(() {
+                            _selectedRole = value;
+                          });
+                        },
+                ),
               ),
-            ),
-            Text('${role.usersCountLabel} ›'),
-          ],
-        ),
+              SizedBox(
+                width: 170,
+                child: FilledButton(
+                  onPressed: _isSaving || currentRole == _selectedRole
+                      ? null
+                      : _saveRole,
+                  child: Text(_isSaving ? 'Guardando...' : 'Guardar rol'),
+                ),
+              ),
+              Text('Actual: ${currentRole?.label ?? widget.user.role}'),
+            ],
+          ),
+        ],
       ),
     );
+  }
+
+  Future<void> _saveRole() async {
+    setState(() {
+      _isSaving = true;
+    });
+
+    try {
+      await ref
+          .read(appSessionProvider.notifier)
+          .assignUserRole(userId: widget.user.id, role: _selectedRole);
+
+      if (!mounted) return;
+      showAppSnackBar(context, 'Rol actualizado correctamente.');
+    } catch (error, stackTrace) {
+      debugPrint('Error al actualizar rol para ${widget.user.id}: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (!mounted) return;
+      setState(() {
+        _selectedRole = widget.user.role.asUserRole ?? UserRole.reader;
+      });
+      showAppSnackBar(
+        context,
+        'No pudimos actualizar el rol. Verifica permisos y Cloud Functions.',
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+        });
+      }
+    }
   }
 }

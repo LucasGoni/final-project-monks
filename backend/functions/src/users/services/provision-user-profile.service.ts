@@ -101,11 +101,6 @@ export async function updateUserRole(
   }
 
   await repository.update(uid, { role });
-  await getAdminAuth().setCustomUserClaims(uid, {
-    role,
-    status: profile.status,
-    workspaceId: profile.workspaceId,
-  });
 }
 
 /// Actualiza el estado del usuario y sincroniza claims administrativas.

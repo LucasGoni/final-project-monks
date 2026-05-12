@@ -1,5 +1,4 @@
 import type { CallableRequest } from 'firebase-functions/v2/https';
-import type { CallableRequest } from 'firebase-functions/v2/https';
 import { bootstrapUserSession } from '../../../users/services/provision-user-profile.service';
 import { bootstrapUserSessionLogic } from '../bootstrap-user-session';
 
@@ -16,7 +15,15 @@ describe('bootstrapUserSessionLogic', () => {
   it('should return session on success', async () => {
     const mockAuth = { uid: 'test-uid' };
     const mockRequest = { auth: mockAuth } as unknown as CallableRequest;
-    const mockSession = { uid: 'test-uid', email: 'test@example.com' };
+    const mockSession = {
+      uid: 'test-uid',
+      email: 'test@example.com',
+      fullName: 'Test User',
+      role: 'reader' as const,
+      status: 'active' as const,
+      workspaceId: 'default',
+      emailVerified: true,
+    };
     mockBootstrapUserSession.mockResolvedValue(mockSession);
 
     const result = await bootstrapUserSessionLogic(mockRequest);

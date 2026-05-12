@@ -1,4 +1,5 @@
 import { onCall } from 'firebase-functions/v2/https';
+import type { CallableRequest } from 'firebase-functions/v2/https';
 import { getAdminFirestore } from '../../core/firebase/admin-app.js';
 import { assertAuthenticated } from '../../shared/auth/assert-authenticated.js';
 import { toHttpsError } from '../../shared/errors/app-error.js';

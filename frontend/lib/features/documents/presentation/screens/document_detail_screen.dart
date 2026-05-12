@@ -12,6 +12,7 @@ import 'package:monk_doc/features/documents/presentation/widgets/document_metada
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/app_user.dart';
 import 'package:monk_doc/shared/models/document_detail.dart';
+import 'package:monk_doc/shared/models/user_role.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 
 /// Muestra el detalle markdown de un documento.
@@ -55,17 +56,14 @@ class _DocumentView extends StatelessWidget {
 
     return ListView(
       children: <Widget>[
-        Breadcrumbs(
-          text: '${document.category} / ${document.title}',
-        ),
+        Breadcrumbs(text: '${document.category} / ${document.title}'),
         const SizedBox(height: 16),
 
         Text(
           document.title,
-          style: Theme.of(context)
-              .textTheme
-              .displaySmall
-              ?.copyWith(fontSize: 28),
+          style: Theme.of(
+            context,
+          ).textTheme.displaySmall?.copyWith(fontSize: 28),
         ),
 
         const SizedBox(height: 20),
@@ -98,9 +96,7 @@ class _DocumentView extends StatelessWidget {
                 label: 'Historial',
                 onPressed: () => context.goNamed(
                   AppRouteNames.versionsHistory,
-                  pathParameters: <String, String>{
-                    'documentId': document.id,
-                  },
+                  pathParameters: <String, String>{'documentId': document.id},
                 ),
               ),
             ),
@@ -140,10 +136,6 @@ class _DocumentView extends StatelessWidget {
   }
 
   bool _canEditDocument(AppUser user, DocumentDetail document) {
-    final normalizedRole = user.role.toLowerCase();
-    return normalizedRole == 'administrador' ||
-        normalizedRole == 'admin' ||
-        normalizedRole == 'editor' ||
-        user.id == document.ownerId;
+    return user.role.canEditDocuments || user.id == document.ownerId;
   }
 }
