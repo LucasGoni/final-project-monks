@@ -1,21 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'package:monk_doc/core/widgets/app_text_field.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
-import 'package:monk_doc/shared/enums/ui_state_variant.dart';
-import 'package:monk_doc/shared/providers/app_providers.dart';
 
-/// Búsqueda documental con Firestore real
-/// - Muestra los últimos 10 documentos
-/// - Filtra en tiempo real al escribir
+import 'package:monk_doc/shared/models/search_result_item.dart';
+import 'package:monk_doc/shared/providers/app_providers.dart' as providers;
+
+/// 🔍 Búsqueda documental
+/// ✅ PRIORIDAD: Firestore real
+/// ❌ Sin mocks
+/// ❌ Sin variant
 class SearchScreen extends ConsumerStatefulWidget {
-  const SearchScreen({
-    required this.variant,
-    super.key,
-  });
-
-  final UiStateVariant variant;
+  const SearchScreen({super.key});
 
   @override
   ConsumerState<SearchScreen> createState() => _SearchScreenState();
@@ -26,13 +24,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // ✅ Base Firestore: últimos 10 documentos
-    final baseResults = ref.watch(firestoreSearchBaseProvider);
+    final AsyncValue<List<SearchResultItem>> results =
+        ref.watch(providers.firestoreSearchProvider(_query));
 
     return PageContainer(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
+        children: [
           AppTextField(
             hintText: 'Buscar documentación...',
             onChanged: (value) {
@@ -44,21 +42,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           const SizedBox(height: 20),
           const Text('Resultados'),
           const SizedBox(height: 16),
-          Expanded(
-            child: baseResults.when(
-              data: (items) {
-                // ✅ Filtrado incremental en memoria
-                final filtered = _query.isEmpty
-                    ? items
-                    : items
-                        .where(
-                          (item) => item.title
-                              .toLowerCase()
-                              .contains(_query),
-                        )
-                        .toList();
 
-                if (filtered.isEmpty) {
+          Expanded(
+            child: results.when(
+              loading: () => const LoadingStateView(),
+              error: (_, _) => const ErrorStateView(
+                message: 'No pudimos ejecutar la búsqueda.',
+              ),
+              data: (items) {
+                if (items.isEmpty) {
                   return const EmptyStateView(
                     title: 'Sin resultados',
                     message: 'Probá con otra palabra clave.',
@@ -66,12 +58,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 }
 
                 return ListView.separated(
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, __) =>
+                  itemCount: items.length,
+                  separatorBuilder: (_, _) =>
                       const SizedBox(height: 12),
                   itemBuilder: (context, index) {
-                    final result = filtered[index];
-
+                    final result = items[index];
                     return Container(
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
@@ -80,9 +71,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         ),
                       ),
                       child: Column(
-                        crossAxisAlignment:
-                            CrossAxisAlignment.start,
-                        children: <Widget>[
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
                             '▣ ${result.title}',
                             style: Theme.of(context)
@@ -97,10 +87,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   },
                 );
               },
-              loading: () => const LoadingStateView(),
-              error: (_, __) => const ErrorStateView(
-                message: 'No pudimos ejecutar la búsqueda.',
-              ),
             ),
           ),
         ],

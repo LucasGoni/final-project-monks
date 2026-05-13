@@ -8,7 +8,6 @@ import 'package:monk_doc/core/widgets/page_container.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/review_request.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
-import 'package:monk_doc/shared/providers/app_providers.dart' show AppSessionController;
 
 class ReviewDetailScreen extends ConsumerWidget {
   const ReviewDetailScreen({
@@ -29,7 +28,7 @@ class ReviewDetailScreen extends ConsumerWidget {
     return PageContainer(
       child: review.when(
         data: (item) => _ReviewDetailView(review: item),
-        error: (_, __) =>
+        error: (_, _) =>
             const ErrorStateView(message: 'No pudimos cargar la revisión.'),
         loading: () => const LoadingStateView(),
       ),
@@ -74,7 +73,7 @@ class _ReviewDetailView extends StatelessWidget {
       context: context,
       builder: (dialogContext) {
         return Consumer(
-          builder: (_, ref, __) {
+          builder: (_, ref, _) {
             // ✅ CAST EXPLÍCITO → NO vuelve a romper
             final controller = ref
                 .read(appSessionProvider.notifier);

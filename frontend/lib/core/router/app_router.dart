@@ -124,14 +124,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               variant: parseUiStateVariant(state.uri.queryParameters['state']),
             ),
           ),
-          GoRoute(
-            path: AppRoutePaths.documentEditor,
-            name: AppRouteNames.documentEditor,
-            builder: (context, state) => DocumentEditorScreen(
-              documentId: state.pathParameters['documentId']!,
-              variant: parseUiStateVariant(state.uri.queryParameters['state']),
-            ),
-          ),
+         GoRoute(
+  path: AppRoutePaths.documentEditor,
+  name: AppRouteNames.documentEditor,
+  builder: (context, state) => DocumentEditorScreen(
+    documentId: state.pathParameters['documentId']!,
+  ),
+),
           GoRoute(
             path: AppRoutePaths.versionsHistory,
             name: AppRouteNames.versionsHistory,
@@ -173,13 +172,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               variant: parseUiStateVariant(state.uri.queryParameters['state']),
             ),
           ),
-          GoRoute(
-            path: AppRoutePaths.search,
-            name: AppRouteNames.search,
-            builder: (context, state) => SearchScreen(
-            variant: parseUiStateVariant(state.uri.queryParameters['state']),
-            ),
-          ),
+          
+
+GoRoute(
+  path: AppRoutePaths.search,
+  name: AppRouteNames.search,
+  builder: (context, state) => const SearchScreen(),
+),
+
           
 GoRoute(
   path: AppRoutePaths.profile,
