@@ -224,7 +224,7 @@ Row(
             ? () async {
                 await ref
                     .read(appSessionProvider.notifier)
-                    .sendDocumentToReview(document.id);
+                    .sendDocumentToReview(document);
 
                 if (!context.mounted) return;
 

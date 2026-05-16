@@ -18,8 +18,8 @@ class ReviewRequestsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final pending = ref.watch(pendingReviewProvider(variant));
-    final submitted = ref.watch(submittedReviewProvider(variant));
-    final completed = ref.watch(completedReviewProvider(variant));
+    final approved = ref.watch(approvedReviewProvider(variant));
+    final rejected = ref.watch(rejectedReviewProvider(variant));
 
     return DefaultTabController(
       length: 3,
@@ -37,8 +37,8 @@ class ReviewRequestsScreen extends ConsumerWidget {
               tabAlignment: TabAlignment.start,
               tabs: <Widget>[
                 Tab(text: 'Pendientes'),
-                Tab(text: 'Enviadas'),
-                Tab(text: 'Completadas'),
+                Tab(text: 'Aprobadas'),
+                Tab(text: 'Rechazadas'),
               ],
             ),
             const SizedBox(height: 18),
@@ -46,8 +46,8 @@ class ReviewRequestsScreen extends ConsumerWidget {
               child: TabBarView(
                 children: <Widget>[
                   _ReviewList(value: pending),
-                  _ReviewList(value: submitted),
-                  _ReviewList(value: completed),
+                  _ReviewList(value: approved),
+                  _ReviewList(value: rejected),
                 ],
               ),
             ),
@@ -71,7 +71,8 @@ class _ReviewList extends StatelessWidget {
           return const EmptyStateView(
             title: 'Sin revisiones',
             message: 'No hay solicitudes para este estado.',
-            child: true,//____________________________________________________________________________
+            child:
+                true, //____________________________________________________________________________
           );
         }
 

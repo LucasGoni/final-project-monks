@@ -924,26 +924,23 @@ Future<void> deleteDocument(String documentId) async {
   /// ------------------------------------------------------------------
   /// Enviar documento a revisión (mock)
   /// ------------------------------------------------------------------
-  Future<void> sendDocumentToReview(String documentId) async {
-    final document = state.documents[documentId];
-    if (document == null) return;
+  Future<void> sendDocumentToReview(DocumentDetail document) async {
+  final review = ReviewRequest(
+    id: 'review-${DateTime.now().millisecondsSinceEpoch}',
+    documentName: document.title,
+    requestedBy: state.currentUser.fullName,
+    timeLabel: 'Recién',
+    status: 'Pendiente',
+    comments: const <ReviewComment>[],
+  );
 
-    final review = ReviewRequest(
-      id: 'review-${DateTime.now().millisecondsSinceEpoch}',
-      documentName: document.title,
-      requestedBy: state.currentUser.fullName,
-      timeLabel: 'Recién',
-      status: 'Pendiente',
-      comments: const <ReviewComment>[],
-    );
-
-    state = state.copyWith(
-      pendingReviews: [
-        review,
-        ...state.pendingReviews,
-      ],
-    );
-  }
+  state = state.copyWith(
+    pendingReviews: [
+      review,
+      ...state.pendingReviews,
+    ],
+  );
+}
 }
 
 
@@ -1062,9 +1059,40 @@ final pendingReviewProvider =
     FutureProvider.family<List<ReviewRequest>, UiStateVariant>(
   (ref, variant) {
     final session = ref.watch(appSessionProvider);
+
     return resolveMockState(
       variant: variant,
       success: () => session.pendingReviews,
+      empty: () => const [],
+    );
+  },
+);
+
+final approvedReviewProvider =
+    FutureProvider.family<List<ReviewRequest>, UiStateVariant>(
+  (ref, variant) {
+    final session = ref.watch(appSessionProvider);
+
+    return resolveMockState(
+      variant: variant,
+      success: () => session.completedReviews
+          .where((review) => review.status == 'Aprobada')
+          .toList(),
+      empty: () => const [],
+    );
+  },
+);
+
+final rejectedReviewProvider =
+    FutureProvider.family<List<ReviewRequest>, UiStateVariant>(
+  (ref, variant) {
+    final session = ref.watch(appSessionProvider);
+
+    return resolveMockState(
+      variant: variant,
+      success: () => session.completedReviews
+          .where((review) => review.status == 'Rechazada')
+          .toList(),
       empty: () => const [],
     );
   },
