@@ -30,7 +30,6 @@ class SettingsScreen extends ConsumerWidget {
               const EmptyStateView(
                 title: 'Sin ajustes',
                 message: 'No hay opciones configuradas por ahora.',
-                child: true,//____________________________________________________________________________
               )
             else
               ...items.map((item) => _SettingsTile(item)),

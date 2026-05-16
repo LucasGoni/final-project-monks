@@ -102,7 +102,6 @@ class _HistoryView extends StatelessWidget {
       return const EmptyStateView(
         title: 'Sin versiones',
         message: 'Todavía no hay historial para este documento.',
-        child: true,//____________________________________________________________________________
       );
     }
 

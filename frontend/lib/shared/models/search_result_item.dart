@@ -5,13 +5,12 @@ class SearchResultItem {
   final String title;
   final String location;
 
-  /// 🔴 Snapshot Firestore (necesario para paginar)
-  final DocumentSnapshot snapshot;
+  final DocumentSnapshot? snapshot;
 
   SearchResultItem({
     required this.id,
     required this.title,
     required this.location,
-    required this.snapshot,
+    this.snapshot,
   });
 }
