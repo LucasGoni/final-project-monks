@@ -1,6 +1,16 @@
 /// Define los roles soportados por la capa backend de auth.
 export type UserRole = 'admin' | 'editor' | 'reviewer' | 'reader';
 
+const ROLE_ALIASES: Record<string, UserRole> = {
+  admin: 'admin',
+  administrador: 'admin',
+  editor: 'editor',
+  reviewer: 'reviewer',
+  revisor: 'reviewer',
+  reader: 'reader',
+  lector: 'reader',
+};
+
 /// Define los estados de acceso soportados por el backend.
 export type UserStatus = 'active' | 'disabled' | 'pending_invite';
 
@@ -28,4 +38,14 @@ export interface SessionBootstrap {
   status: UserStatus;
   workspaceId: string;
   emailVerified: boolean;
+}
+
+/// Normaliza roles legacy o labels de UI a los valores internos del backend.
+export function normalizeUserRole(rawRole: string | null | undefined): UserRole | null {
+  const normalized = rawRole?.trim().toLowerCase();
+  if (!normalized) {
+    return null;
+  }
+
+  return ROLE_ALIASES[normalized] ?? null;
 }

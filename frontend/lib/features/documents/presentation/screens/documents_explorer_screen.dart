@@ -57,63 +57,7 @@ String? get currentFolderName =>
       PageHeader(
   title: currentFolderName ?? 'Documentación',
 
-  /// Breadcrumb
-  titleWidget: Row(
-    children: [
-      DragTarget<DocumentNode>(
-        onWillAcceptWithDetails: (details) {
-          final dragged = details.data;
-          return !dragged.isFolder &&
-              currentFolderId.isNotEmpty;
-        },
-        onAcceptWithDetails: (details) async {
-          final dragged = details.data;
-
-          await ref
-              .read(appSessionProvider.notifier)
-              .moveDocumentToFolder(
-                documentId: dragged.id,
-                folderId: '',
-              );
-
-          if (!mounted) return;
-
-          setState(() {
-            _folderStack.clear();
-          });
-        },
-        builder: (context, candidateData, _) {
-          final isHovering = candidateData.isNotEmpty;
-
-          return GestureDetector(
-            onTap: () {
-              setState(() {
-                _folderStack.clear();
-              });
-            },
-            child: Text(
-              'Documentación',
-              style: Theme.of(context)
-                  .textTheme
-                  .headlineMedium
-                  ?.copyWith(
-                    color: isHovering
-                        ? Theme.of(context)
-                            .colorScheme
-                            .primary
-                        : null,
-                    decoration: isHovering
-                        ? TextDecoration.underline
-                        : null,
-                  ),
-            ),
-          );
-        },
-      ),
-    ],
-  ),
-
-  /// ACCIONES (⬅️ ESTO FALTABA)
+  /// ACCIONES
   action: SizedBox(
     width: 540,
     child: Row(
@@ -190,8 +134,7 @@ String? get currentFolderName =>
           return const EmptyStateView(
             title: 'Sin contenido',
             message:
-                'No hay documentos ni carpetas.',
-            child: true,//____________________________________________________________________________
+                'No hay documentos ni carpetas.', child: true,
           );
         }
 

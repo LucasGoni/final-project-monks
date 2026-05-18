@@ -95,7 +95,7 @@ class DashboardScreen extends ConsumerWidget {
           return const EmptyStateView(
             title: 'Sin accesos rápidos',
             message: 'Todavía no hay acciones disponibles.',
-            child: true,//____________________________________________________________________________
+            child: true,
           );
         }
 
@@ -136,7 +136,7 @@ class DashboardScreen extends ConsumerWidget {
           return const EmptyStateView(
             title: 'Sin actividad reciente',
             message: 'Todavía no hay documentos actualizados.',
-            child: true,//____________________________________________________________________________
+            child: true,
           );
         }
 

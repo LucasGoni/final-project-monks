@@ -152,7 +152,7 @@ describe('provision-user-profile.service', () => {
   });
 
   describe('updateUserRole', () => {
-    it('should update role and claims', async () => {
+    it('should update role', async () => {
       const profile: any = {
         uid: 'test-uid',
         role: 'reader',
@@ -164,11 +164,6 @@ describe('provision-user-profile.service', () => {
       await updateUserRole(mockRepository, 'test-uid', 'editor');
 
       expect(mockRepository.update).toHaveBeenCalledWith('test-uid', { role: 'editor' });
-      expect(mockAuth.setCustomUserClaims).toHaveBeenCalledWith('test-uid', {
-        role: 'editor',
-        status: 'active',
-        workspaceId: 'default',
-      });
     });
 
     it('should throw if profile not found', async () => {

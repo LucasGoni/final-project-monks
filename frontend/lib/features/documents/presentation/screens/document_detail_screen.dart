@@ -12,6 +12,7 @@ import 'package:monk_doc/features/documents/presentation/widgets/document_metada
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/app_user.dart';
 import 'package:monk_doc/shared/models/document_detail.dart';
+import 'package:monk_doc/shared/models/user_role.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 
 class DocumentDetailScreen extends ConsumerWidget {
@@ -131,10 +132,9 @@ final canUnlock =
 
         Text(
           document.title,
-          style: Theme.of(context)
-              .textTheme
-              .displaySmall
-              ?.copyWith(fontSize: 28),
+          style: Theme.of(
+            context,
+          ).textTheme.displaySmall?.copyWith(fontSize: 28),
         ),
 
         // 🔒 Indicador de bloqueo
@@ -203,7 +203,7 @@ if (document.isLockedValid)
 
         const SizedBox(height: 20),
 
-        
+
 Row(
   crossAxisAlignment: CrossAxisAlignment.start,
   children: [
@@ -369,15 +369,8 @@ DocumentMarkdownCard(
     );
   }
 
-  bool _canEditDocument(
-    AppUser user,
-    DocumentDetail document,
-  ) {
-    final role = user.role.toLowerCase();
-    return role == 'administrador' ||
-        role == 'admin' ||
-        role == 'editor' ||
-        user.id == document.ownerId;
+  bool _canEditDocument(AppUser user, DocumentDetail document) {
+    return user.role.canEditDocuments || user.id == document.ownerId;
   }
 }
 
