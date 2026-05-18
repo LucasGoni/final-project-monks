@@ -150,8 +150,15 @@ class DashboardScreen extends ConsumerWidget {
                       id: doc.id,
                       title: doc.name,
                       // Ej: "Hace 2 horas · Actualizado por Sergio"
-                      description: doc.updatedLabel,
-                      iconKey: 'document',
+                     
+                        
+description: doc.isLockedValid && doc.lockedByFullName != null
+    ? '${doc.updatedLabel}\n🔒 En edición por ${doc.lockedByFullName}'
+    : doc.updatedLabel,
+
+iconKey: doc.isLockedValid ? 'lock' : 'document',
+
+
                     ),
                     onTap: () => context.goNamed(
                       AppRouteNames.documentDetail,

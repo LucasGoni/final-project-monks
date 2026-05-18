@@ -1,17 +1,9 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:monk_doc/shared/models/document_node.dart';
 
 class SearchResultItem {
-  final String id;
-  final String title;
-  final String location;
+  final DocumentNode doc;
 
-  /// 🔴 Snapshot Firestore (necesario para paginar)
-  final DocumentSnapshot snapshot;
-
-  SearchResultItem({
-    required this.id,
-    required this.title,
-    required this.location,
-    required this.snapshot,
+  const SearchResultItem({
+    required this.doc,
   });
 }

@@ -32,7 +32,12 @@ class DashboardActionCard extends StatelessWidget {
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(height: 8),
-                  Text(item.description),
+                  
+Text(
+  item.description,
+  style: Theme.of(context).textTheme.bodySmall?.copyWith(),
+),
+
                 ],
               ),
             ),

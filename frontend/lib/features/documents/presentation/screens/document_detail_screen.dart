@@ -32,7 +32,46 @@ class DocumentDetailScreen extends ConsumerWidget {
 
     return PageContainer(
       child: document.when(
-        data: (item) => _DocumentView(document: item),
+       
+data: (doc) {
+  final currentUser = ref.read(appSessionProvider).currentUser;
+
+  // ✅ 1. liberar lock si expiró
+  if (doc.isLockExpired) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref
+          .read(lockServiceProvider)
+          .releaseLockIfExpired(doc);
+    });
+  }
+
+  // ✅ 2. bloquear acceso si sigue vigente
+  if (doc.isLockedValid &&
+      doc.lockedByUserId != currentUser.id) {
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            doc.lockLabel ?? 'Documento en edición',
+          ),
+        ),
+      );
+
+      if (Navigator.canPop(context)) {
+        Navigator.pop(context);
+      }
+    });
+
+    return const SizedBox();
+  }
+
+  // ✅ 3. flujo normal
+  return _DocumentView(document: doc);
+},
+
         error: (_, _) =>
             const ErrorStateView(message: 'No pudimos cargar el documento.'),
         loading: () => const LoadingStateView(),
@@ -55,9 +94,11 @@ class _DocumentView extends ConsumerWidget {
       document,
     );
 
-    final canEditNow = canEdit &&
-        (!document.isLocked ||
-            document.lockedByUserId == currentUser.id);
+    
+final canEditNow = canEdit &&
+    (!document.isLockedValid ||
+        document.lockedByUserId == currentUser.id);
+
 
     // 🔓 Permisos para desbloquear
 final isOwner =
@@ -74,9 +115,11 @@ final isLockExpired =
 
 
 // ✅ ESTA es la variable que faltaba
+
 final canUnlock =
-    document.isLocked &&
-    (isOwner || (isAdmin && isLockExpired));
+    document.isLockedValid &&
+    (isOwner || isAdmin);
+
 
 
     return ListView(
@@ -95,8 +138,10 @@ final canUnlock =
         ),
 
         // 🔒 Indicador de bloqueo
-        if (document.isLocked &&
-            document.lockedByUserId != currentUser.id)
+    
+if (document.isLockedValid &&
+    document.lockedByUserId != currentUser.id)
+
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Row(
@@ -117,7 +162,7 @@ final canUnlock =
             ),
           ),
           // 🚨 Banner visible de documento bloqueado
-if (document.isLocked)
+if (document.isLockedValid)
   Padding(
     padding: const EdgeInsets.only(top: 16, bottom: 8),
     child: Container(

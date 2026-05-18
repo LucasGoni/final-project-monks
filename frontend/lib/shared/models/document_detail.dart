@@ -147,4 +147,40 @@ class DocumentDetail {
       lockedAt: lockedAt ?? this.lockedAt,
     );
   }
+  // =======================================================
+  // 🔒 LÓGICA DERIVADA DE LOCK (CLAVE)
+  // =======================================================
+
+  /// 🔒 lock válido (NO expirado)
+  bool get isLockedValid {
+    if (!isLocked || lockedAt == null) return false;
+
+    final now = DateTime.now();
+    final lockDate = lockedAt!.toDate();
+
+    return now.difference(lockDate) <= const Duration(hours: 1);
+  }
+
+  /// ⏳ lock expirado
+  bool get isLockExpired {
+    if (!isLocked || lockedAt == null) return false;
+
+    final now = DateTime.now();
+    final lockDate = lockedAt!.toDate();
+
+    return now.difference(lockDate) > const Duration(hours: 1);
+  }
+
+  /// 🔒 texto para UI
+  String? get lockLabel {
+    if (!isLockedValid) return null;
+
+    if (lockedByFullName == null || lockedByFullName!.isEmpty) {
+      return 'En edición';
+    }
+
+    return 'En edición por $lockedByFullName';
+  }
+
 }
+
