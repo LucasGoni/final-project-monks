@@ -58,14 +58,22 @@ class ReviewRequestsScreen extends ConsumerWidget {
   }
 }
 
-class _ReviewList extends StatelessWidget {
+class _ReviewList extends StatefulWidget {
   const _ReviewList({required this.value});
 
   final AsyncValue<List<ReviewRequest>> value;
 
   @override
+  State<_ReviewList> createState() => _ReviewListState();
+}
+
+class _ReviewListState extends State<_ReviewList> {
+  static const int _pageSize = 5;
+  int _visibleCount = _pageSize;
+
+  @override
   Widget build(BuildContext context) {
-    return value.when(
+    return widget.value.when(
       data: (items) {
         if (items.isEmpty) {
           return const EmptyStateView(
@@ -74,11 +82,34 @@ class _ReviewList extends StatelessWidget {
           );
         }
 
+        final visibleItems = items.take(_visibleCount).toList();
+        final hasMoreItems = _visibleCount < items.length;
+
         return ListView.separated(
-          itemCount: items.length,
+          itemCount: visibleItems.length + (hasMoreItems ? 1 : 0),
           separatorBuilder: (_, _) => const SizedBox(height: 12),
           itemBuilder: (context, index) {
-            final review = items[index];
+            if (index == visibleItems.length) {
+              return Align(
+                alignment: Alignment.center,
+                child: SizedBox(
+                  width: 180,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      setState(() {
+                        _visibleCount += _pageSize;
+                      });
+                    },
+                    child: Text(
+                      'Ver más (${items.length - visibleItems.length})',
+                    ),
+                  ),
+                ),
+              );
+            }
+
+            final review = visibleItems[index];
+
             return InkWell(
               onTap: () => context.goNamed(
                 AppRouteNames.reviewDetail,
