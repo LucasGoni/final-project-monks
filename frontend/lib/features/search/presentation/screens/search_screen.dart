@@ -54,7 +54,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   return const EmptyStateView(
                     title: 'Sin resultados',
                     message: 'Probá con otra palabra clave.',
-                    child: true,//____________________________________________________________________________
                   );
                 }
 

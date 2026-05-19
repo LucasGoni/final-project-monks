@@ -1,1 +1,40 @@
+# macOS
+.DS_Store
+
+# IDE / editor workspace files
+*.code-workspace
+.idea/
+.vscode/
+
+# Flutter / Dart
 build/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+
+# iOS / Xcode generated
+**/ios/**/xcuserdata/
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/flutter_export_environment.sh
+**/ios/Flutter/App.framework/
+**/ios/Flutter/Flutter.framework/
+**/ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/WorkspaceSettings.xcsettings*
+**/ios/Runner.xcworkspace/xcshareddata/WorkspaceSettings.xcsettings*
+
+# macOS / Xcode generated (Flutter)
+**/macos/**/xcuserdata/
+**/macos/Pods/
+**/macos/Flutter/ephemeral/
+
+# Windows generated
+**/windows/flutter/ephemeral/
+
+# Backend (Node)
+backend/functions/lib/
+backend/functions/node_modules/
+node_modules/

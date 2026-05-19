@@ -30,7 +30,7 @@ class LoadingStateView extends StatelessWidget {
 
 /// Muestra un placeholder de estado vacío reutilizable.
 class EmptyStateView extends StatelessWidget {
-  const EmptyStateView({required this.title, required this.message, super.key, required bool child});
+  const EmptyStateView({required this.title, required this.message, super.key});
 
   final String title;
   final String message;

@@ -3,14 +3,13 @@ import 'package:flutter/material.dart';
 /// Muestra encabezados de pantalla con acciones opcionales.
 class PageHeader extends StatelessWidget {
   const PageHeader({
-     this.title,
+    required this.title,
     super.key,
     this.subtitle,
-    this.action, IconButton? leading, 
-     Row? titleWidget,
+    this.action,
   });
 
-  final String? title;
+  final String title;
   final String? subtitle;
   final Widget? action;
 
@@ -23,7 +22,7 @@ class PageHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(title!, style: Theme.of(context).textTheme.headlineMedium),
+              Text(title, style: Theme.of(context).textTheme.headlineMedium),
               if (subtitle != null) ...<Widget>[
                 const SizedBox(height: 8),
                 Text(subtitle!),

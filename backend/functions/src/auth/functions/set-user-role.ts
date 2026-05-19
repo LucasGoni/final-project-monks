@@ -1,8 +1,12 @@
 import { onCall } from 'firebase-functions/v2/https';
+import type { CallableRequest } from 'firebase-functions/v2/https';
 import { getAdminFirestore } from '../../core/firebase/admin-app.js';
 import { assertAdmin } from '../../shared/auth/assert-admin.js';
 import { AppError, toHttpsError } from '../../shared/errors/app-error.js';
-import type { UserRole } from '../../users/domain/user-profile.js';
+import {
+  normalizeUserRole,
+  type UserRole,
+} from '../../users/domain/user-profile.js';
 import { FirestoreUserProfileRepository } from '../../users/data/firestore-user-profile.repository.js';
 import { updateUserRole } from '../../users/services/provision-user-profile.service.js';
 
@@ -16,11 +20,11 @@ const ALLOWED_ROLES: ReadonlySet<UserRole> = new Set([
 
 /// Permite a un admin actualizar el rol interno de otro usuario.
 export async function setUserRoleLogic(request: CallableRequest) {
-  assertAdmin(request);
+  await assertAdmin(request);
   const uid = String(request.data?.uid ?? '');
-  const role = String(request.data?.role ?? '') as UserRole;
+  const role = normalizeUserRole(String(request.data?.role ?? ''));
 
-  if (!uid || !ALLOWED_ROLES.has(role)) {
+  if (!uid || role === null || !ALLOWED_ROLES.has(role)) {
     throw new AppError('invalid-argument', 'Valid uid and role are required.');
   }
 
