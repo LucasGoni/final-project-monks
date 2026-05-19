@@ -290,37 +290,48 @@ class AppSessionController extends Notifier<AppSessionState> {
       ),
     );
 
-    _loadUserFromFirestoreByUid(user.uid);
+    _hydrateSessionFromBackend(user.uid);
   }
 
   /// ------------------------------------------------------------------
-  /// Cargar usuario real desde Firestore usando UID
+  /// Hidrata el AppSessionState con el perfil del backend (bootstrapUserSession).
+  /// Reintenta con backoff exponencial para tolerar la race con onAuthUserCreated.
   /// ------------------------------------------------------------------
-  Future<void> _loadUserFromFirestoreByUid(String uid) async {
-    final firestore = ref.read(firebaseFirestoreProvider);
+  Future<void> _hydrateSessionFromBackend(String uid) async {
+    final callable = _functions.httpsCallable('bootstrapUserSession');
 
-    final doc = await firestore.collection('users').doc(uid).get();
+    const delays = [
+      Duration(milliseconds: 200),
+      Duration(milliseconds: 400),
+      Duration(milliseconds: 800),
+      Duration(milliseconds: 1600),
+      Duration(milliseconds: 3200),
+    ];
 
-    if (!doc.exists) {
-      // Usuario autenticado pero no registrado en /users
-      return;
+    for (var attempt = 0; attempt < delays.length; attempt++) {
+      try {
+        final result = await callable.call<Map<String, dynamic>>();
+        final data = Map<String, dynamic>.from(result.data as Map);
+        final fullName = (data['fullName'] as String?) ?? '';
+        state = state.copyWith(
+          currentUser: AppUser(
+            id: uid,
+            email: (data['email'] as String?) ?? '',
+            fullName: fullName,
+            initials: _buildInitials(fullName),
+            role: _normalizeStoredRole(data['role']),
+            memberSince: '',
+          ),
+        );
+        return;
+      } on FirebaseFunctionsException catch (e) {
+        if (e.code == 'not-found' && attempt < delays.length - 1) {
+          await Future.delayed(delays[attempt]);
+          continue;
+        }
+        rethrow;
+      }
     }
-
-    final data = doc.data()!;
-
-    final fullName = data['fullName'] ?? '';
-    final initials = data['initials'] ?? _buildInitials(fullName);
-
-    state = state.copyWith(
-        currentUser: AppUser(
-        id: doc.id,
-        email: data['email'] ?? '',
-        fullName: fullName,
-        initials: initials,
-        role: _normalizeStoredRole(data['role']),
-        memberSince: data['memberSince'] ?? '',
-      ),
-    );
   }
 
   /// ------------------------------------------------------------------
@@ -415,48 +426,6 @@ class AppSessionController extends Notifier<AppSessionState> {
   Future<void> bootstrapSession() async {
     final user = _auth.currentUser;
     state = AppSessionState.initial(isAuthenticated: user != null);
-  }
-
-  // ------------------------------------------------------------------
-  /// Login por email validado en Firestore (sin contraseña)
-  /// ------------------------------------------------------------------
-  Future<void> loginWithAllowedEmail(String email) async {
-    final firestore = ref.read(firebaseFirestoreProvider);
-    final auth = ref.read(firebaseAuthProvider);
-
-    // 1️⃣ Verificar allow‑list (colección users)
-    final snap = await firestore
-        .collection('users')
-        .where('email', isEqualTo: email)
-        .limit(1)
-        .get();
-
-    if (snap.docs.isEmpty) {
-      throw Exception('Email no autorizado');
-    }
-
-    final data = snap.docs.first.data();
-    final fullName = data['fullName'] as String? ?? email;
-
-    // 2️⃣ Login anónimo en Firebase Auth
-    final credential = await auth.signInAnonymously();
-    final anonUid = credential.user!.uid;
-
-    // 3️⃣ Persistir perfil en /users/{anonUid} para que _loadUserFromFirestoreByUid
-    //    funcione en recargas de página (el UID anónimo no tiene doc previo)
-    await firestore.collection('users').doc(anonUid).set({
-      'email': email,
-      'fullName': fullName,
-      'initials': _buildInitials(fullName),
-      'role': _normalizeStoredRole(data['role']),
-      'memberSince': data['memberSince'] ?? '',
-    }, SetOptions(merge: true));
-
-    // 4️⃣ Reflejar identidad en AppSessionState (UX inmediata)
-    state = state.copyWith(
-      isAuthenticated: true,
-      currentUser: state.currentUser.copyWith(email: email, fullName: fullName),
-    );
   }
 
   /// ------------------------------------------------------------------

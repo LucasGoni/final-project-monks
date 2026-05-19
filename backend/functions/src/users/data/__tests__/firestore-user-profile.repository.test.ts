@@ -38,7 +38,7 @@ describe('FirestoreUserProfileRepository', () => {
       const mockSnapshot = { exists: true, data: () => mockProfile };
       const mockDoc = { get: jest.fn().mockResolvedValue(mockSnapshot) };
       const mockCollection = { doc: jest.fn().mockReturnValue(mockDoc) };
-      mockFirestore.collection.mockReturnValue(mockCollection);
+      mockFirestore.collection.mockReturnValue(mockCollection as any);
 
       const result = await repository.findById('test-uid');
       expect(result).toEqual(mockProfile);
@@ -48,7 +48,7 @@ describe('FirestoreUserProfileRepository', () => {
       const mockSnapshot = { exists: false };
       const mockDoc = { get: jest.fn().mockResolvedValue(mockSnapshot) };
       const mockCollection = { doc: jest.fn().mockReturnValue(mockDoc) };
-      mockFirestore.collection.mockReturnValue(mockCollection);
+      mockFirestore.collection.mockReturnValue(mockCollection as any);
 
       const result = await repository.findById('test-uid');
       expect(result).toBeNull();
@@ -59,7 +59,7 @@ describe('FirestoreUserProfileRepository', () => {
     it('should call set with merge', async () => {
       const mockDoc = { set: jest.fn() };
       const mockCollection = { doc: jest.fn().mockReturnValue(mockDoc) };
-      mockFirestore.collection.mockReturnValue(mockCollection);
+      mockFirestore.collection.mockReturnValue(mockCollection as any);
 
       const profile: UserProfile = {
         uid: 'test-uid',
@@ -84,7 +84,7 @@ describe('FirestoreUserProfileRepository', () => {
     it('should call set with merge for update', async () => {
       const mockDoc = { set: jest.fn() };
       const mockCollection = { doc: jest.fn().mockReturnValue(mockDoc) };
-      mockFirestore.collection.mockReturnValue(mockCollection);
+      mockFirestore.collection.mockReturnValue(mockCollection as any);
 
       const data = { role: 'editor' as const };
 

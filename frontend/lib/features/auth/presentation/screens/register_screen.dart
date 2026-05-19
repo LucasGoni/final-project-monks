@@ -107,12 +107,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
                 if (!context.mounted) return;
 
-                context.goNamed(
-                  AppRouteNames.emailVerification,
-                  queryParameters: const <String, String>{
-                    'mode': 'registered',
-                  },
-                );
+                context.goNamed(AppRouteNames.dashboard);
               } catch (_) {
                 if (!context.mounted) return;
                 showAppSnackBar(

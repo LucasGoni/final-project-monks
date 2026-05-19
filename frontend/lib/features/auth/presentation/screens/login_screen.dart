@@ -15,8 +15,7 @@ import 'package:monk_doc/shared/providers/app_providers.dart';
 
 /// Pantalla de inicio de sesión.
 /// ✅ Google Sign-In (Firebase Auth real)
-/// ✅ Email SIN validar contraseña (solo Firestore allow-list)
-/// ⚠️ El campo contraseña es SOLO visual (future use)
+/// ✅ Email + contraseña (Firebase Auth real — signInWithEmailAndPassword)
 /// ❗ NO navega manualmente
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({
@@ -67,19 +66,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // Email login SIN contraseña
+  // Email + password login (Firebase Auth real)
   // ---------------------------------------------------------------------------
   Future<void> _signInWithEmail() async {
     final email = _emailController.text.trim();
+    final password = _passwordController.text;
 
-    if (email.isEmpty) {
-      throw Exception('Email requerido');
+    if (email.isEmpty || password.isEmpty) {
+      throw Exception('Email y contraseña requeridos');
     }
 
-    // ✅ No se usa _passwordController
     await ref
-        .read(appSessionProvider.notifier)
-        .loginWithAllowedEmail(email);
+        .read(firebaseAuthProvider)
+        .signInWithEmailAndPassword(email: email, password: password);
   }
 
   @override
@@ -171,7 +170,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       if (!mounted) return;
                       showAppSnackBar(
                         context,
-                        'Email no autorizado.',
+                        'Email o contraseña incorrectos.',
                       );
                     } finally {
                       if (mounted) {
