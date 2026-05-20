@@ -134,7 +134,7 @@ String? get currentFolderName =>
           return const EmptyStateView(
             title: 'Sin contenido',
             message:
-                'No hay documentos ni carpetas.', child: true,
+                'No hay documentos ni carpetas.',
           );
         }
 
@@ -227,11 +227,9 @@ if (currentFolderId.isNotEmpty && index == 0) {
 
  
 final node = sortedItems[adjustedIndex];
-final currentUser = ref.read(appSessionProvider).currentUser;
 final updatedAtText =
     (node.updatedAt ?? '').trim();
 
-// ✅ 🔒 LIMPIAR LOCK EXPIRADO (ACÁ VA)
 if (node.isLockExpired) {
   WidgetsBinding.instance.addPostFrameCallback((_) {
     ref.read(lockServiceProvider).releaseLockIfExpired(node);
@@ -268,33 +266,16 @@ trailing: (!node.isFolder && node.isLockedValid)
   onTap: () {
     if (node.isFolder) {
       setState(() {
-        // ✅ apilamos la carpeta (soporta infinitos niveles)
         _folderStack.add(node);
       });
     } else {
-  
-if (node.isLockedValid &&
-    node.lockedByUserId != currentUser.id) {
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          node.lockedByFullName != null
-              ? 'En edición por ${node.lockedByFullName}'
-              : 'Documento en edición',
-        ),
-      ),
-    );
-    return;
-  }
-
-  context.goNamed(
-    AppRouteNames.documentDetail,
-    pathParameters: {
-      'documentId': node.id,
-    },
-  );
-}
+      context.goNamed(
+        AppRouteNames.documentDetail,
+        pathParameters: {
+          'documentId': node.id,
+        },
+      );
+    }
   },
 );
 

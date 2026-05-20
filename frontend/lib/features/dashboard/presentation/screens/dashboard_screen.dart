@@ -95,7 +95,6 @@ class DashboardScreen extends ConsumerWidget {
           return const EmptyStateView(
             title: 'Sin accesos rápidos',
             message: 'Todavía no hay acciones disponibles.',
-            child: true,
           );
         }
 
@@ -136,7 +135,6 @@ class DashboardScreen extends ConsumerWidget {
           return const EmptyStateView(
             title: 'Sin actividad reciente',
             message: 'Todavía no hay documentos actualizados.',
-            child: true,
           );
         }
 
@@ -148,9 +146,7 @@ class DashboardScreen extends ConsumerWidget {
                   child: DashboardActionCard(
                     item: DashboardItem(
                       id: doc.id,
-                      title: doc.name,
-                      // Ej: "Hace 2 horas · Actualizado por Sergio"
-                     
+                      title: doc.name,                     
                         
 description: doc.isLockedValid && doc.lockedByFullName != null
     ? '${doc.updatedLabel}\n🔒 En edición por ${doc.lockedByFullName}'
