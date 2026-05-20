@@ -8,8 +8,8 @@ import 'package:monk_doc/core/theme/app_theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  runApp(const ProviderScope(child: MonkDocApp()));
-}
+  runApp(const ProviderScope(child: MonkDocApp()))  ;
+} 
 
 /// Configura la aplicación principal con tema y router centralizado.
 class MonkDocApp extends ConsumerWidget {

@@ -33,7 +33,19 @@ class DocumentDetailScreen extends ConsumerWidget {
 
     return PageContainer(
       child: document.when(
-        data: (item) => _DocumentView(document: item),
+       
+data: (doc) {
+  if (doc.isLockExpired) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref
+          .read(lockServiceProvider)
+          .releaseLockIfExpired(doc);
+    });
+  }
+
+  return _DocumentView(document: doc);
+},
+
         error: (_, _) =>
             const ErrorStateView(message: 'No pudimos cargar el documento.'),
         loading: () => const LoadingStateView(),
@@ -56,9 +68,11 @@ class _DocumentView extends ConsumerWidget {
       document,
     );
 
-    final canEditNow = canEdit &&
-        (!document.isLocked ||
-            document.lockedByUserId == currentUser.id);
+    
+final canEditNow = canEdit &&
+    (!document.isLockedValid ||
+        document.lockedByUserId == currentUser.id);
+
 
     // 🔓 Permisos para desbloquear
 final isOwner =
@@ -68,16 +82,12 @@ final isAdmin =
     currentUser.role.toLowerCase() == 'admin';
 
 
-final isLockExpired =
-    document.lockedAt != null &&
-    DateTime.now().difference(document.lockedAt!.toDate()) >
-        const Duration(hours: 1);
 
 
-// ✅ ESTA es la variable que faltaba
 final canUnlock =
-    document.isLocked &&
-    (isOwner || (isAdmin && isLockExpired));
+    document.isLockedValid &&
+    (isOwner || isAdmin);
+
 
 
     return ListView(
@@ -95,8 +105,10 @@ final canUnlock =
         ),
 
         // 🔒 Indicador de bloqueo
-        if (document.isLocked &&
-            document.lockedByUserId != currentUser.id)
+    
+if (document.isLockedValid &&
+    document.lockedByUserId != currentUser.id)
+
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Row(
@@ -117,7 +129,7 @@ final canUnlock =
             ),
           ),
           // 🚨 Banner visible de documento bloqueado
-if (document.isLocked)
+if (document.isLockedValid)
   Padding(
     padding: const EdgeInsets.only(top: 16, bottom: 8),
     child: Container(

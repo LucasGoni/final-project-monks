@@ -1,17 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
+import 'package:go_router/go_router.dart';
+import 'package:monk_doc/core/router/app_route_names.dart';
 import 'package:monk_doc/core/widgets/app_text_field.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
-
 import 'package:monk_doc/shared/models/search_result_item.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart' as providers;
 
-/// 🔍 Búsqueda documental
-/// ✅ PRIORIDAD: Firestore real
-/// ❌ Sin mocks
-/// ❌ Sin variant
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
 
@@ -39,6 +35,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               });
             },
           ),
+
           const SizedBox(height: 20),
           const Text('Resultados'),
           const SizedBox(height: 16),
@@ -59,29 +56,88 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
                 return ListView.separated(
                   itemCount: items.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: 12),
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
                   itemBuilder: (context, index) {
                     final result = items[index];
-                    return Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color: Theme.of(context).dividerColor,
-                        ),
+                    final doc = result.doc;
+
+                    return InkWell(
+                      onTap: () => context.goNamed(
+                        AppRouteNames.documentDetail,
+                        pathParameters: <String, String>{
+                          'documentId': doc.id,
+                        },
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '▣ ${result.title}',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge,
+
+                      child: Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          border: Border.all(
+                            color: Theme.of(context).dividerColor,
                           ),
-                          const SizedBox(height: 12),
-                          Text(result.location),
-                        ],
+                        ),
+
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // 🔒 TITLE + ICON
+                            Row(
+                              children: [
+                                Icon(
+                                  doc.isLockedValid
+                                      ? Icons.lock
+                                      : Icons.description,
+                                  size: 18,
+                                  color: doc.isLockedValid
+                                      ? Colors.red
+                                      : null,
+                                ),
+                                const SizedBox(width: 8),
+
+                                Expanded(
+                                  child: Text(
+                                    doc.name,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleLarge,
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                            const SizedBox(height: 8),
+
+                            // 📅 UPDATED LABEL
+                            Text(
+                              doc.updatedLabel,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey,
+                              ),
+                            ),
+
+                            const SizedBox(height: 6),
+
+                            // 📂 LOCATION
+                            Text(
+                              doc.path,
+                              style: const TextStyle(fontSize: 12),
+                            ),
+
+                            // 🔒 LOCK DETAIL
+                            if (doc.lockLabel != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(
+                                  doc.lockLabel!,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.red,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     );
                   },
