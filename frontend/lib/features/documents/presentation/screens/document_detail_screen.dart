@@ -33,7 +33,19 @@ class DocumentDetailScreen extends ConsumerWidget {
 
     return PageContainer(
       child: document.when(
-        data: (item) => _DocumentView(document: item),
+       
+data: (doc) {
+  if (doc.isLockExpired) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref
+          .read(lockServiceProvider)
+          .releaseLockIfExpired(doc);
+    });
+  }
+
+  return _DocumentView(document: doc);
+},
+
         error: (_, _) =>
             const ErrorStateView(message: 'No pudimos cargar el documento.'),
         loading: () => const LoadingStateView(),
@@ -53,23 +65,20 @@ class _DocumentView extends ConsumerWidget {
 
     final canEdit = _canEditDocument(currentUser, document);
 
-    final canEditNow =
-        canEdit &&
-        (!document.isLocked || document.lockedByUserId == currentUser.id);
+
+final canEditNow = canEdit &&
+    (!document.isLockedValid ||
+        document.lockedByUserId == currentUser.id);
 
     // 🔓 Permisos para desbloquear
     final isOwner = document.lockedByUserId == currentUser.id;
 
     final isAdmin = currentUser.role.toLowerCase() == 'admin';
 
-    final isLockExpired =
-        document.lockedAt != null &&
-        DateTime.now().difference(document.lockedAt!.toDate()) >
-            const Duration(hours: 1);
+final canUnlock =
+    document.isLockedValid &&
+    (isOwner || isAdmin);
 
-    // ✅ ESTA es la variable que faltaba
-    final canUnlock =
-        document.isLocked && (isOwner || (isAdmin && isLockExpired));
 
     return ListView(
       children: [
@@ -84,7 +93,10 @@ class _DocumentView extends ConsumerWidget {
         ),
 
         // 🔒 Indicador de bloqueo
-        if (document.isLocked && document.lockedByUserId != currentUser.id)
+
+if (document.isLockedValid &&
+    document.lockedByUserId != currentUser.id)
+
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Row(
@@ -104,35 +116,41 @@ class _DocumentView extends ConsumerWidget {
               ],
             ),
           ),
-        // 🚨 Banner visible de documento bloqueado
-        if (document.isLocked)
-          Padding(
-            padding: const EdgeInsets.only(top: 16, bottom: 8),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: Colors.red.withOpacity(0.12),
-                border: Border.all(color: Colors.red),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.lock, color: Colors.red),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Documento bloqueado. Edición en curso...',
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: Colors.red,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+          // 🚨 Banner visible de documento bloqueado
+if (document.isLockedValid)
+  Padding(
+    padding: const EdgeInsets.only(top: 16, bottom: 8),
+    child: Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: 12,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.red.withOpacity(0.12),
+        border: Border.all(color: Colors.red),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.lock, color: Colors.red),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Documento bloqueado. Edición en curso...',
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyLarge
+                  ?.copyWith(
+                    color: Colors.red,
+                    fontWeight: FontWeight.w600,
                   ),
-                ],
-              ),
             ),
           ),
+        ],
+      ),
+    ),
+  ),
         const SizedBox(height: 20),
 
         DocumentMetadataCard(document: document),

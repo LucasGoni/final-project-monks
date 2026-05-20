@@ -197,11 +197,21 @@ class AppSessionController extends Notifier<AppSessionState> {
         throw Exception('Documento no encontrado');
       }
 
-      if ((releaseLock || failIfLockedByOther) &&
-          data['isLocked'] == true &&
-          data['lockedByUserId'] != user.uid) {
-        throw Exception('Documento en edición');
-      }
+    
+final lockedAt =
+    (data['lockedAt'] as Timestamp?)?.toDate();
+
+final isExpired = lockedAt != null &&
+    DateTime.now().difference(lockedAt) >
+        const Duration(hours: 1);
+
+if ((releaseLock || failIfLockedByOther) &&
+    data['isLocked'] == true &&
+    !isExpired &&
+    data['lockedByUserId'] != user.uid) {
+  throw Exception('Documento en edición');
+}
+
 
       final nextVersionNumber = _resolveCurrentVersionNumber(data) + 1;
       final nextVersionLabel = _buildVersionLabel(nextVersionNumber);
@@ -913,7 +923,7 @@ final settingsItemsProvider =
       );
     });
 
-final searchResultsProvider =
+/*final searchResultsProvider =
     FutureProvider.family<List<SearchResultItem>, UiStateVariant>((
       ref,
       variant,
@@ -934,7 +944,7 @@ final searchResultsProvider =
         empty: () => const [],
       );
     });
-
+*/
 final pendingReviewProvider =
     FutureProvider.family<List<ReviewRequest>, UiStateVariant>((ref, variant) {
       final session = ref.watch(appSessionProvider);
@@ -1130,24 +1140,33 @@ final firestoreDocumentDetailStreamProvider =
         }
         return DocumentDetail.fromFirestore(docSnap);
       });
-    });
+});
+/// Helper para formatear Timestamp de Firestore a string legible
 
-/// Helper simple para fechas (podés mejorarlo después)
-String _formatTimestamp(dynamic value) {
-  if (value == null) return '';
-  if (value is Timestamp) {
-    final date = value.toDate();
-    return '${date.day}/${date.month}/${date.year}';
-  }
-  return '';
+String _formatTimestamp(Timestamp? timestamp) {
+  if (timestamp == null) return '';
+
+  final date = timestamp.toDate();
+
+  final String day = date.day.toString();
+  final String month = date.month.toString();
+  final String year = date.year.toString();
+
+  final String hour = date.hour.toString().padLeft(2, '0');
+  final String minute = date.minute.toString().padLeft(2, '0');
+
+  return '$day/$month/$year $hour:$minute';
 }
 
-/// ======================================================================
-/// 🕒 Documentos recientes (últimos modificados) desde Firestore
-/// ======================================================================
-final recentDocumentsFirestoreProvider = StreamProvider<List<DocumentNode>>((
-  ref,
-) {
+
+// ======================================================================
+// 🕒 Documentos recientes (últimos modificados) desde Firestore
+// ======================================================================
+// ======================================================================
+// 🕒 Documentos recientes (últimos modificados) desde Firestore
+// ======================================================================
+final recentDocumentsFirestoreProvider =
+    StreamProvider<List<DocumentNode>>((ref) {
   final firestore = ref.read(firebaseFirestoreProvider);
 
   return firestore
@@ -1174,6 +1193,14 @@ final recentDocumentsFirestoreProvider = StreamProvider<List<DocumentNode>>((
             }
           }
 
+          // ✅ FORMATEO FECHA + HORA
+          final formattedDate = _formatTimestamp(data['updatedAt']);
+
+          // ✅ TEXTO FINAL
+          final updatedLabel = updatedByName.isNotEmpty
+              ? 'Actualizado el $formattedDate - por $updatedByName'
+              : 'Actualizado el $formattedDate';
+
           results.add(
             DocumentNode(
               id: doc.id,
@@ -1183,18 +1210,39 @@ final recentDocumentsFirestoreProvider = StreamProvider<List<DocumentNode>>((
               path: updatedByName.isNotEmpty
                   ? 'Actualizado por $updatedByName'
                   : 'Documento',
-              updatedAt: _formatTimestamp(data['updatedAt']),
+
+              // ✅ label visible
+              updatedAt: updatedLabel,
+
+              // ✅ para orden
+              updatedAtRaw: data['updatedAt'],
+
+              // ✅ 🔒 🔒 🔒 ESTO ES LO QUE FALTABA
+              isLocked: data['isLocked'] ?? false,
+              lockedAt:
+                  (data['lockedAt'] as Timestamp?)?.toDate(),
+              lockedByUserId: data['lockedByUserId'],
+              lockedByFullName: data['lockedByFullName'],
             ),
           );
         }
 
-        return results;
+        // ✅ ORDENAR
+        results.sort((a, b) {
+          final aTime = a.updatedAtRaw ?? Timestamp(0, 0);
+          final bTime = b.updatedAtRaw ?? Timestamp(0, 0);
+          return bTime.compareTo(aTime);
+        });
+
+        // ✅ LIMITAR
+        return results.take(5).toList();
       });
 });
 
-/// ======================================================================
-/// 🔍 Búsqueda de documentos en Firestore
-/// ======================================================================
+// ======================================================================
+// 🔍 Búsqueda textual de documentos en Firestore (REAL)
+// ======================================================================
+
 final firestoreSearchProvider =
     FutureProvider.family<List<SearchResultItem>, String>((ref, query) async {
       final firestore = ref.read(firebaseFirestoreProvider);
@@ -1209,25 +1257,69 @@ final firestoreSearchProvider =
           .where('isDeleted', isEqualTo: false)
           .get();
 
-      return snap.docs
-          .where((doc) {
-            final title = (doc.data()['title'] ?? '').toString().toLowerCase();
-            return title.contains(normalizedQuery);
-          })
-          .map((doc) {
-            final data = doc.data();
-            return SearchResultItem(
-              id: doc.id,
-              title: data['title'] ?? 'Sin título',
-              location: data['category'] != null
-                  ? 'En ${data['category']}'
-                  : 'Documentación',
-              snapshot: doc,
-            );
-          })
-          .toList();
-    });
+  final Map<String, String> userCache = {};
 
+  return Future.wait(
+    snap.docs.where((doc) {
+      final title =
+          (doc.data()['title'] ?? '').toString().toLowerCase();
+      return title.contains(normalizedQuery);
+    }).map((doc) async {
+      final data = doc.data();
+
+      final String? updatedByUid = data['updatedByUid'];
+      String updatedByName = '';
+
+      if (updatedByUid != null && updatedByUid.isNotEmpty) {
+        if (userCache.containsKey(updatedByUid)) {
+          updatedByName = userCache[updatedByUid]!;
+        } else {
+          final userSnap = await firestore
+              .collection('users')
+              .doc(updatedByUid)
+              .get();
+
+          if (userSnap.exists) {
+            updatedByName =
+                userSnap.data()?['fullName'] as String? ?? '';
+            userCache[updatedByUid] = updatedByName;
+          }
+        }
+      }
+
+      final timestamp = data['updatedAt'] as Timestamp?;
+      final formattedDate = _formatTimestamp(timestamp);
+
+      final updatedLabel = updatedByName.isNotEmpty
+          ? 'Actualizado el $formattedDate - por $updatedByName'
+          : 'Actualizado el $formattedDate';
+
+      final lockedAt =
+          (data['lockedAt'] as Timestamp?)?.toDate();
+
+      final documentNode = DocumentNode(
+        id: doc.id,
+        name: data['title'] ?? 'Sin título',
+        path: data['category'] != null
+            ? 'En ${data['category']}'
+            : 'Documentación',
+        isFolder: false,
+
+        updatedAt: updatedLabel,
+        updatedAtRaw: data['updatedAt'] as Timestamp?,
+
+        isLocked: data['isLocked'] ?? false,
+        lockedAt: lockedAt,
+        lockedByUserId: data['lockedByUserId'],
+        lockedByFullName: data['lockedByFullName'],
+      );
+
+      return SearchResultItem(
+        doc: documentNode,
+      );
+    }),
+  );
+});
 /// ======================================================================
 /// 📄 Detalle REAL de documento desde Firestore
 /// ======================================================================
@@ -1310,12 +1402,34 @@ final firestoreDocumentVersionProvider =
         throw Exception('Versión no encontrada');
       }
 
-      return DocumentVersion.fromFirestore(
-        versionSnap,
-        isCurrent: versionSnap.id == currentVersionId,
-      );
+  return DocumentVersion.fromFirestore(
+    versionSnap,
+    isCurrent: versionSnap.id == currentVersionId,
+  );
+});
+
+final lockServiceProvider = Provider<LockService>((ref) {
+  final firestore = ref.read(firebaseFirestoreProvider);
+  return LockService(firestore);
+});
+
+class LockService {
+  LockService(this.firestore);
+  final FirebaseFirestore firestore;
+
+  Future<void> releaseLockIfExpired(dynamic doc) async {
+    final bool isExpired = doc.isLockExpired;
+    if (!isExpired) return;
+    await firestore.collection('documents').doc(doc.id).update({
+      'isLocked': false,
+      'lockedByUserId': null,
+      'lockedByFullName': null,
+      'lockedAt': null,
     });
-/*
+  }
+}
+
+/*//////////////////////////////////////////////////////////////
 // ======================================================================
 // 🔍 Búsqueda de documentos (HÍBRIDO: MockData + Firestore snapshot)
 // ======================================================================

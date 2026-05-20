@@ -107,17 +107,7 @@ class _HistoryView extends StatelessWidget {
 
     return ListView(
       children: <Widget>[
-        /// -------------------------------------------------------------------
-        /// Breadcrumb DERIVADO
-        ///
-        /// Regla:
-        /// - ❌ No se guarda breadcrumb en el modelo
-        /// - ✅ Se arma en UI desde datos puros
-        ///
-        /// Fuente de verdad:
-        /// - category
-        /// - title
-        /// -------------------------------------------------------------------
+      
         Breadcrumbs(
           text:
               'Documentación › ${document.category} › ${document.title}',
@@ -132,9 +122,7 @@ class _HistoryView extends StatelessWidget {
 
         const SizedBox(height: 20),
 
-        /// -------------------------------------------------------------------
-        /// Listado de versiones
-        /// -------------------------------------------------------------------
+       
         ...versions.map(
           (version) {
             final compareTarget = version.isCurrent

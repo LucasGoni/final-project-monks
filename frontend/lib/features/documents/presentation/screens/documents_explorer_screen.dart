@@ -225,9 +225,17 @@ if (currentFolderId.isNotEmpty && index == 0) {
     final adjustedIndex =
         currentFolderId.isNotEmpty ? index - 1 : index;
 
-    final node = sortedItems[adjustedIndex];
-    final updatedAtText =
-        (node.updatedAt ?? '').trim();
+ 
+final node = sortedItems[adjustedIndex];
+final updatedAtText =
+    (node.updatedAt ?? '').trim();
+
+if (node.isLockExpired) {
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    ref.read(lockServiceProvider).releaseLockIfExpired(node);
+  });
+}
+
 Widget tile = ListTile(
   leading: Icon(
     node.isFolder ? Icons.folder : Icons.description,
@@ -236,26 +244,28 @@ Widget tile = ListTile(
         : Theme.of(context).iconTheme.color,
   ),
   title: Text(node.name),
+
   subtitle: updatedAtText.isNotEmpty
       ? Text('Actualizado $updatedAtText')
       : null,
-  trailing: (!node.isFolder && node.isLocked)
-      ? Tooltip(
-          message: node.lockedByFullName != null
-              ? 'En edición por ${node.lockedByFullName}'
-              : 'Documento en edición',
-          child: const Icon(
-            Icons.lock,
-            color: Colors.orange,
-            size: 18,
-          ),
-        )
-      : null,
+  
+trailing: (!node.isFolder && node.isLockedValid)
+    ? Tooltip(
+        message: node.lockedByFullName != null
+            ? 'En edición por ${node.lockedByFullName}'
+            : 'Documento en edición',
+        child: const Icon(
+          Icons.lock,
+          color: Colors.orange,
+          size: 18,
+        ),
+      )
+    : null,
+
 
   onTap: () {
     if (node.isFolder) {
       setState(() {
-        // ✅ apilamos la carpeta (soporta infinitos niveles)
         _folderStack.add(node);
       });
     } else {

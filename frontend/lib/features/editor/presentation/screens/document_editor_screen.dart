@@ -43,27 +43,88 @@ class _DocumentEditorScreenState
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return PageContainer(
-      child: FutureBuilder<DocumentDetail>(
-        future: _documentFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const LoadingStateView();
-          }
 
-          if (snapshot.hasError || !snapshot.hasData) {
-            return const ErrorStateView(
-              message: 'No pudimos abrir el editor.',
+@override
+Widget build(BuildContext context) {
+  return PageContainer(
+    child: FutureBuilder<DocumentDetail>(
+      future: _documentFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const LoadingStateView();
+        }
+
+        if (snapshot.hasError || !snapshot.hasData) {
+          return const ErrorStateView(
+            message: 'No pudimos abrir el editor.',
+          );
+        }
+
+        final doc = snapshot.data!;
+        final currentUser =
+            ref.read(providers.appSessionProvider).currentUser;
+
+        // ✅ limpiar lock expirado
+        if (doc.isLockExpired) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            ref
+                .read(providers.lockServiceProvider)
+                .releaseLockIfExpired(doc);
+          });
+        }
+
+        // ✅ bloquear entrada si lock válido (otro usuario)
+        if (doc.isLockedValid &&
+            doc.lockedByUserId != currentUser.id) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!context.mounted) return;
+
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  doc.lockLabel ?? 'Documento en edición',
+                ),
+              ),
             );
-          }
 
-          return _EditorTabs(document: snapshot.data!);
-        },
-      ),
-    );
-  }
+            context.pop();
+          });
+
+          return const SizedBox();
+        }
+
+        // ✅ 🔒 LOCK AUTOMÁTICO AL ENTRAR
+        else if (!doc.isLockedValid) {
+          WidgetsBinding.instance.addPostFrameCallback((_) async {
+            try {
+              await ref
+                  .read(providers.appSessionProvider.notifier)
+                  .lockDocument(
+                    documentId: doc.id,
+                    userId: currentUser.id,
+                    fullName: currentUser.fullName,
+                  );
+            } catch (_) {
+              if (!context.mounted) return;
+
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Documento en edición'),
+                ),
+              );
+
+              context.pop();
+            }
+          });
+        }
+
+        return _EditorTabs(document: doc);
+      },
+    ),
+  );
+}  // fin de build
+
+
 }
 
 class _EditorTabs extends StatefulWidget {
@@ -131,6 +192,17 @@ Future<void> _saveChanges() async {
     return;
   }
 
+  final currentUser = ProviderScope.containerOf(context, listen: false)
+      .read(providers.appSessionProvider)
+      .currentUser;
+
+  // ✅ 🔒 VALIDACIÓN FINAL DE LOCK (lógica)
+  if (widget.document.isLockedValid &&
+      widget.document.lockedByUserId != currentUser.id) {
+    showAppSnackBar(context, 'Documento bloqueado');
+    return;
+  }
+
   setState(() => _isSaving = true);
 
   try {
@@ -145,7 +217,7 @@ Future<void> _saveChanges() async {
 
     showAppSnackBar(context, 'Cambios guardados.');
 
-    // ✅ NAVEGACIÓN SEGURA (fuera del frame de render)
+    // ✅ navegación segura
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         context.go('/documents');
@@ -154,6 +226,7 @@ Future<void> _saveChanges() async {
 
   } catch (_) {
     if (!mounted) return;
+
     showAppSnackBar(context, 'No pudimos guardar los cambios.');
   } finally {
     if (mounted) {
