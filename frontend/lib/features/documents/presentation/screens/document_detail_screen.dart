@@ -33,18 +33,15 @@ class DocumentDetailScreen extends ConsumerWidget {
 
     return PageContainer(
       child: document.when(
-       
-data: (doc) {
-  if (doc.isLockExpired) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref
-          .read(lockServiceProvider)
-          .releaseLockIfExpired(doc);
-    });
-  }
+        data: (doc) {
+          if (doc.isLockExpired) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              ref.read(lockServiceProvider).releaseLockIfExpired(doc);
+            });
+          }
 
-  return _DocumentView(document: doc);
-},
+          return _DocumentView(document: doc);
+        },
 
         error: (_, _) =>
             const ErrorStateView(message: 'No pudimos cargar el documento.'),
@@ -65,20 +62,16 @@ class _DocumentView extends ConsumerWidget {
 
     final canEdit = _canEditDocument(currentUser, document);
 
-
-final canEditNow = canEdit &&
-    (!document.isLockedValid ||
-        document.lockedByUserId == currentUser.id);
+    final canEditNow =
+        canEdit &&
+        (!document.isLockedValid || document.lockedByUserId == currentUser.id);
 
     // 🔓 Permisos para desbloquear
     final isOwner = document.lockedByUserId == currentUser.id;
 
     final isAdmin = currentUser.role.toLowerCase() == 'admin';
 
-final canUnlock =
-    document.isLockedValid &&
-    (isOwner || isAdmin);
-
+    final canUnlock = document.isLockedValid && (isOwner || isAdmin);
 
     return ListView(
       children: [
@@ -93,10 +86,7 @@ final canUnlock =
         ),
 
         // 🔒 Indicador de bloqueo
-
-if (document.isLockedValid &&
-    document.lockedByUserId != currentUser.id)
-
+        if (document.isLockedValid && document.lockedByUserId != currentUser.id)
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Row(
@@ -116,41 +106,35 @@ if (document.isLockedValid &&
               ],
             ),
           ),
-          // 🚨 Banner visible de documento bloqueado
-if (document.isLockedValid)
-  Padding(
-    padding: const EdgeInsets.only(top: 16, bottom: 8),
-    child: Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 12,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.red.withOpacity(0.12),
-        border: Border.all(color: Colors.red),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.lock, color: Colors.red),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Documento bloqueado. Edición en curso...',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyLarge
-                  ?.copyWith(
-                    color: Colors.red,
-                    fontWeight: FontWeight.w600,
+        // 🚨 Banner visible de documento bloqueado
+        if (document.isLockedValid)
+          Padding(
+            padding: const EdgeInsets.only(top: 16, bottom: 8),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: Colors.red.withOpacity(0.12),
+                border: Border.all(color: Colors.red),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.lock, color: Colors.red),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Documento bloqueado. Edición en curso...',
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        color: Colors.red,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
+                ],
+              ),
             ),
           ),
-        ],
-      ),
-    ),
-  ),
         const SizedBox(height: 20),
 
         DocumentMetadataCard(document: document),
@@ -232,10 +216,12 @@ if (document.isLockedValid)
                         } catch (error) {
                           if (!context.mounted) return;
 
-                          final message =
-                              error is ReviewAlreadyPendingException
+                          final message = error is ReviewAlreadyPendingException
                               ? 'El documento ya tiene una revisión pendiente.'
+                              : error is NoDocumentChangesException
+                              ? 'No hay cambios para enviar a revisión.'
                               : 'No pudimos enviar el documento a revisión.';
+
                           showAppSnackBar(context, message);
                         }
                       }

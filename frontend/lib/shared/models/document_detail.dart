@@ -17,6 +17,7 @@ class DocumentDetail {
     this.status = 'Borrador',
     this.ownerId = '',
     this.ownerName = '',
+    this.publishedMarkdownContent = '',
 
     // 🔒 Lock de edición
     this.isLocked = false,
@@ -38,6 +39,7 @@ class DocumentDetail {
   final String status;
   final String ownerId;
   final String ownerName;
+  final String publishedMarkdownContent;
 
   // 🔒 Estado de edición
   final bool isLocked;
@@ -68,6 +70,7 @@ class DocumentDetail {
       status: data['status'] as String? ?? 'Borrador',
       ownerId: data['ownerId'] as String? ?? '',
       ownerName: data['ownerName'] as String? ?? '',
+      publishedMarkdownContent: data['publishedMarkdownContent'] as String? ?? '',
 
       // 🔒 Lock
       isLocked: data['isLocked'] as bool? ?? false,
@@ -91,6 +94,7 @@ class DocumentDetail {
       'status': status,
       'ownerId': ownerId,
       'ownerName': ownerName,
+      'publishedMarkdownContent': publishedMarkdownContent,
 
       // 🔒 Lock
       'isLocked': isLocked,
@@ -118,6 +122,7 @@ class DocumentDetail {
     String? status,
     String? ownerId,
     String? ownerName,
+    String? publishedMarkdownContent,
 
     // 🔒 Lock
     bool? isLocked,
@@ -139,6 +144,8 @@ class DocumentDetail {
       status: status ?? this.status,
       ownerId: ownerId ?? this.ownerId,
       ownerName: ownerName ?? this.ownerName,
+      publishedMarkdownContent:
+    publishedMarkdownContent ?? this.publishedMarkdownContent,
 
       // 🔒 Lock
       isLocked: isLocked ?? this.isLocked,

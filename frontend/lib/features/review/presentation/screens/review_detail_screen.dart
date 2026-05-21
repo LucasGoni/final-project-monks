@@ -8,6 +8,7 @@ import 'package:monk_doc/core/widgets/page_container.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/review_request.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
+import 'package:go_router/go_router.dart';
 
 class ReviewDetailScreen extends ConsumerWidget {
   const ReviewDetailScreen({
@@ -65,7 +66,7 @@ class _ReviewDetailView extends ConsumerWidget {
                     width: 140,
                     child: AppPrimaryButton(
                       label: 'Aprobar',
-                      onPressed: () => _showDecisionModal(context),
+                      onPressed: () => _confirmApproveDialog(context, ref),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -73,7 +74,7 @@ class _ReviewDetailView extends ConsumerWidget {
                     width: 140,
                     child: AppPrimaryButton(
                       label: 'Rechazar',
-                      onPressed: () => _showDecisionModal(context),
+                      onPressed: () => _confirmRejectDialog(context, ref),
                     ),
                   ),
                 ],
@@ -127,65 +128,63 @@ class _ReviewDetailView extends ConsumerWidget {
     );
   }
 
-  Future<void> _showDecisionModal(BuildContext context) {
+  Future<void> _confirmApproveDialog(BuildContext context, WidgetRef ref) {
     return showDialog<void>(
       context: context,
       builder: (dialogContext) {
-        return Consumer(
-          builder: (_, ref, _) {
-            // ✅ CAST EXPLÍCITO → NO vuelve a romper
-            final controller = ref.read(appSessionProvider.notifier);
+        return AlertDialog(
+          title: const Text('Aprobar documento'),
+          content: const Text('¿Confirmás que querés aprobar este documento?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final controller = ref.read(appSessionProvider.notifier);
+                await controller.approveReview(review.id);
 
-            return Dialog(
-              backgroundColor: Colors.transparent,
-              child: Container(
-                padding: const EdgeInsets.all(28),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _DecisionRow(
-                      color: AppColors.success,
-                      icon: Icons.check,
-                      title: 'Aprobar documento',
-                      message: 'El documento será marcado como aprobado.',
-                      buttonLabel: 'Aprobar',
-                      onPressed: () async {
-                        await controller.approveReview(review.id);
+                if (!context.mounted) return;
 
-                        if (!context.mounted) return;
-                        Navigator.of(dialogContext).pop();
-                        showAppSnackBar(context, 'Documento aprobado.');
-                      },
-                    ),
-                    const SizedBox(height: 24),
-                    _DecisionRow(
-                      color: AppColors.danger,
-                      icon: Icons.close,
-                      title: 'Rechazar documento',
-                      message: 'El documento será devuelto al autor.',
-                      buttonLabel: 'Rechazar',
-                      onPressed: () async {
-                        await controller.rejectReview(review.id);
+                Navigator.of(dialogContext).pop();
 
-                        if (!context.mounted) return;
-                        Navigator.of(dialogContext).pop();
-                        showAppSnackBar(context, 'Documento rechazado.');
-                      },
-                    ),
-                    const SizedBox(height: 20),
-                    TextButton(
-                      onPressed: () => Navigator.of(dialogContext).pop(),
-                      child: const Text('Cerrar'),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
+                context.go('/documents/${review.documentId}');
+              },
+              child: const Text('Aprobar'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _confirmRejectDialog(BuildContext context, WidgetRef ref) {
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Rechazar documento'),
+          content: const Text('¿Confirmás que querés rechazar este documento?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final controller = ref.read(appSessionProvider.notifier);
+                await controller.rejectReview(review.id);
+
+                if (!context.mounted) return;
+
+                Navigator.of(dialogContext).pop();
+
+                context.go('/documents/${review.documentId}');
+              },
+              child: const Text('Rechazar'),
+            ),
+          ],
         );
       },
     );
@@ -333,10 +332,7 @@ class _GitDiffPreview extends StatelessWidget {
 }
 
 class _DiffPanel extends StatelessWidget {
-  const _DiffPanel({
-    required this.title,
-    required this.lines,
-  });
+  const _DiffPanel({required this.title, required this.lines});
 
   final String title;
   final List<_DiffLine> lines;
@@ -354,18 +350,11 @@ class _DiffPanel extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Text(
-              title,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            child: Text(title, style: Theme.of(context).textTheme.titleLarge),
           ),
           const Divider(height: 1),
           Expanded(
-            child: SingleChildScrollView(
-              child: Column(
-                children: lines,
-              ),
-            ),
+            child: SingleChildScrollView(child: Column(children: lines)),
           ),
         ],
       ),
