@@ -232,10 +232,11 @@ if (document.isLockedValid)
                         } catch (error) {
                           if (!context.mounted) return;
 
-                          showAppSnackBar(
-                            context,
-                            'El documento ya tiene una revisión pendiente.',
-                          );
+                          final message =
+                              error is ReviewAlreadyPendingException
+                              ? 'El documento ya tiene una revisión pendiente.'
+                              : 'No pudimos enviar el documento a revisión.';
+                          showAppSnackBar(context, message);
                         }
                       }
                     : null,

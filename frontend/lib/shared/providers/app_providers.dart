@@ -12,7 +12,6 @@ import 'package:monk_doc/shared/models/dashboard_item.dart';
 import 'package:monk_doc/shared/models/document_detail.dart';
 import 'package:monk_doc/shared/models/document_node.dart';
 import 'package:monk_doc/shared/models/document_version.dart';
-import 'package:monk_doc/shared/models/review_comment.dart';
 import 'package:monk_doc/shared/models/review_request.dart';
 import 'package:monk_doc/shared/models/role_permission.dart';
 import 'package:monk_doc/shared/models/search_result_item.dart';
@@ -46,6 +45,10 @@ String _buildInitials(String fullName) {
     return parts.first[0].toUpperCase();
   }
   return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
+class ReviewAlreadyPendingException implements Exception {
+  const ReviewAlreadyPendingException();
 }
 
 /// ======================================================================
@@ -690,67 +693,25 @@ if ((releaseLock || failIfLockedByOther) &&
   }
 
   /// ------------------------------------------------------------------
-  /// Aprobar revisión (mock)
+  /// Aprobar revisión
   /// ------------------------------------------------------------------
   Future<void> approveReview(String reviewId) async {
-    final review = state.pendingReviews.firstWhere(
-      (r) => r.id == reviewId,
-      orElse: () => const ReviewRequest(
-        id: 'empty',
-        documentId: 'empty',
-        documentName: '',
-        requestedBy: '',
-        timeLabel: '',
-        status: '',
-        comments: <ReviewComment>[],
-      ),
-    );
-
-    if (review.id == 'empty') return;
-
-    state = state.copyWith(
-      pendingReviews: state.pendingReviews
-          .where((r) => r.id != reviewId)
-          .toList(),
-      completedReviews: [
-        review.copyWith(status: 'Aprobada', timeLabel: 'Hace instantes'),
-        ...state.completedReviews,
-      ],
-    );
+    final firestore = ref.read(firebaseFirestoreProvider);
+    await firestore.collection('reviews').doc(reviewId).update({
+      'status': 'Aprobada',
+      'decidedAt': FieldValue.serverTimestamp(),
+    });
   }
 
   /// ------------------------------------------------------------------
-  /// Rechazar revisión (mock)
-  /// ------------------------------------------------------------------
-
-  /// ------------------------------------------------------------------
-  /// Rechazar revisión (mock / estado local)
+  /// Rechazar revisión
   /// ------------------------------------------------------------------
   Future<void> rejectReview(String reviewId) async {
-    final review = state.pendingReviews.firstWhere(
-      (r) => r.id == reviewId,
-      orElse: () => const ReviewRequest(
-        id: 'empty',
-        documentId: 'empty',
-        documentName: '',
-        requestedBy: '',
-        timeLabel: '',
-        status: '',
-        comments: <ReviewComment>[],
-      ),
-    );
-
-    if (review.id == 'empty') return;
-
-    state = state.copyWith(
-      pendingReviews: state.pendingReviews
-          .where((r) => r.id != reviewId)
-          .toList(),
-      completedReviews: [
-        review.copyWith(status: 'Rechazada', timeLabel: 'Hace instantes'),
-        ...state.completedReviews,
-      ],
-    );
+    final firestore = ref.read(firebaseFirestoreProvider);
+    await firestore.collection('reviews').doc(reviewId).update({
+      'status': 'Rechazada',
+      'decidedAt': FieldValue.serverTimestamp(),
+    });
   }
 
   /// ------------------------------------------------------------------
@@ -762,29 +723,32 @@ if ((releaseLock || failIfLockedByOther) &&
   }
 
   /// ------------------------------------------------------------------
-  /// Enviar documento a revisión (mock)
+  /// Enviar documento a revisión
   /// ------------------------------------------------------------------
   Future<void> sendDocumentToReview(DocumentDetail document) async {
-    final alreadyPending = state.pendingReviews.any(
-      (item) =>
-          item.documentId == document.id &&
-          item.status.toLowerCase() == 'pendiente',
-    );
+    final firestore = ref.read(firebaseFirestoreProvider);
+    final user = state.currentUser;
 
-    if (alreadyPending) {
-      throw Exception('El documento ya tiene una revisión pendiente.');
+    final existing = await firestore
+        .collection('reviews')
+        .where('documentId', isEqualTo: document.id)
+        .where('status', isEqualTo: 'Pendiente')
+        .limit(1)
+        .get();
+
+    if (existing.docs.isNotEmpty) {
+      throw const ReviewAlreadyPendingException();
     }
-    final review = ReviewRequest(
-      id: 'review-${DateTime.now().millisecondsSinceEpoch}',
-      documentId: document.id,
-      documentName: document.title,
-      requestedBy: state.currentUser.fullName,
-      timeLabel: 'Recién',
-      status: 'Pendiente',
-      comments: const <ReviewComment>[],
-    );
 
-    state = state.copyWith(pendingReviews: [review, ...state.pendingReviews]);
+    await firestore.collection('reviews').add({
+      'documentId': document.id,
+      'documentName': document.title,
+      'requestedById': user.id,
+      'requestedByFullName': user.fullName,
+      'status': 'Pendiente',
+      'createdAt': FieldValue.serverTimestamp(),
+      'decidedAt': null,
+    });
   }
 
   bool get isCurrentUserAdmin => state.currentUser.role.isAdminRole;
@@ -876,40 +840,22 @@ final versionsProvider =
     });
 
 final reviewDetailProvider =
-    FutureProvider.family<ReviewRequest, ({String id, UiStateVariant variant})>(
+    Provider.family<AsyncValue<ReviewRequest>, ({String id, UiStateVariant variant})>(
       (ref, args) {
-        final session = ref.watch(appSessionProvider);
-        return resolveMockState(
-          variant: args.variant,
-          success: () {
-            final all = [
-              ...session.pendingReviews,
-              ...session.submittedReviews,
-              ...session.completedReviews,
-            ];
-            return all.firstWhere(
-              (r) => r.id == args.id,
-              orElse: () => const ReviewRequest(
-                id: 'empty',
-                documentId: 'empty',
-                documentName: 'Documento no disponible',
-                requestedBy: '-',
-                timeLabel: '',
-                status: '',
-                comments: <ReviewComment>[],
-              ),
-            );
-          },
-          empty: () => const ReviewRequest(
-            id: 'empty',
-            documentId: 'empty',
-            documentName: 'Documento no disponible',
-            requestedBy: '-',
-            timeLabel: '',
-            status: '',
-            comments: <ReviewComment>[],
-          ),
-        );
+        final async = ref.watch(firestoreReviewsStreamProvider);
+        return async.whenData((all) {
+          return all.firstWhere(
+            (r) => r.id == args.id,
+            orElse: () => const ReviewRequest(
+              id: 'empty',
+              documentId: 'empty',
+              documentName: 'Documento no disponible',
+              requestedBy: '-',
+              timeLabel: '',
+              status: '',
+            ),
+          );
+        });
       },
     );
 
@@ -946,58 +892,37 @@ final settingsItemsProvider =
     });
 */
 final pendingReviewProvider =
-    FutureProvider.family<List<ReviewRequest>, UiStateVariant>((ref, variant) {
-      final session = ref.watch(appSessionProvider);
-      return resolveMockState(
-        variant: variant,
-        success: () => session.pendingReviews,
-        empty: () => const [],
+    Provider.family<AsyncValue<List<ReviewRequest>>, UiStateVariant>((ref, _) {
+      return ref.watch(firestoreReviewsStreamProvider).whenData(
+        (all) => all.where((r) => r.status == 'Pendiente').toList(),
       );
     });
 
 final approvedReviewProvider =
-    FutureProvider.family<List<ReviewRequest>, UiStateVariant>((ref, variant) {
-      final session = ref.watch(appSessionProvider);
-
-      return resolveMockState(
-        variant: variant,
-        success: () => session.completedReviews
-            .where((review) => review.status == 'Aprobada')
-            .toList(),
-        empty: () => const [],
+    Provider.family<AsyncValue<List<ReviewRequest>>, UiStateVariant>((ref, _) {
+      return ref.watch(firestoreReviewsStreamProvider).whenData(
+        (all) => all.where((r) => r.status == 'Aprobada').toList(),
       );
     });
 
 final rejectedReviewProvider =
-    FutureProvider.family<List<ReviewRequest>, UiStateVariant>((ref, variant) {
-      final session = ref.watch(appSessionProvider);
-
-      return resolveMockState(
-        variant: variant,
-        success: () => session.completedReviews
-            .where((review) => review.status == 'Rechazada')
-            .toList(),
-        empty: () => const [],
+    Provider.family<AsyncValue<List<ReviewRequest>>, UiStateVariant>((ref, _) {
+      return ref.watch(firestoreReviewsStreamProvider).whenData(
+        (all) => all.where((r) => r.status == 'Rechazada').toList(),
       );
     });
 
 final submittedReviewProvider =
-    FutureProvider.family<List<ReviewRequest>, UiStateVariant>((ref, variant) {
-      final session = ref.watch(appSessionProvider);
-      return resolveMockState(
-        variant: variant,
-        success: () => session.submittedReviews,
-        empty: () => const [],
+    Provider.family<AsyncValue<List<ReviewRequest>>, UiStateVariant>((ref, _) {
+      return ref.watch(firestoreReviewsStreamProvider).whenData(
+        (all) => all.where((r) => r.status == 'Pendiente').toList(),
       );
     });
 
 final completedReviewProvider =
-    FutureProvider.family<List<ReviewRequest>, UiStateVariant>((ref, variant) {
-      final session = ref.watch(appSessionProvider);
-      return resolveMockState(
-        variant: variant,
-        success: () => session.completedReviews,
-        empty: () => const [],
+    Provider.family<AsyncValue<List<ReviewRequest>>, UiStateVariant>((ref, _) {
+      return ref.watch(firestoreReviewsStreamProvider).whenData(
+        (all) => all.where((r) => r.status != 'Pendiente').toList(),
       );
     });
 
@@ -1140,6 +1065,29 @@ final firestoreDocumentDetailStreamProvider =
         }
         return DocumentDetail.fromFirestore(docSnap);
       });
+});
+
+ReviewRequest _reviewFromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+  final data = doc.data();
+  return ReviewRequest(
+    id: doc.id,
+    documentId: (data['documentId'] as String?) ?? '',
+    documentName: (data['documentName'] as String?) ?? '',
+    requestedBy: (data['requestedByFullName'] as String?) ?? '',
+    timeLabel: _formatTimestamp(data['createdAt'] as Timestamp?),
+    status: (data['status'] as String?) ?? '',
+  );
+}
+
+final firestoreReviewsStreamProvider = StreamProvider<List<ReviewRequest>>((
+  ref,
+) {
+  final firestore = ref.read(firebaseFirestoreProvider);
+  return firestore
+      .collection('reviews')
+      .orderBy('createdAt', descending: true)
+      .snapshots()
+      .map((snap) => snap.docs.map(_reviewFromDoc).toList());
 });
 /// Helper para formatear Timestamp de Firestore a string legible
 
