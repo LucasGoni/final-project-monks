@@ -36,7 +36,7 @@ class ReviewDetailScreen extends ConsumerWidget {
   }
 }
 
-class _ReviewDetailView extends StatelessWidget {
+class _ReviewDetailView extends ConsumerWidget {
   const _ReviewDetailView({required this.review});
 
   final ReviewRequest review;
@@ -44,26 +44,85 @@ class _ReviewDetailView extends StatelessWidget {
   bool get _isPlaceholder => review.id == 'empty';
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final versions = ref.watch(
+      firestoreDocumentVersionsProvider(review.documentId),
+    );
     return ListView(
       children: [
-        Text(
-          'Revisar documento',
-          style: Theme.of(context).textTheme.headlineMedium,
-        ),
-        const SizedBox(height: 18),
-
-        if (!_isPlaceholder)
-          Align(
-            alignment: Alignment.centerRight,
-            child: SizedBox(
-              width: 220,
-              child: AppPrimaryButton(
-                label: 'Aprobar / Rechazar',
-                onPressed: () => _showDecisionModal(context),
-              ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Revisar documento',
+              style: Theme.of(context).textTheme.headlineMedium,
             ),
+
+            if (!_isPlaceholder)
+              Row(
+                children: [
+                  SizedBox(
+                    width: 140,
+                    child: AppPrimaryButton(
+                      label: 'Aprobar',
+                      onPressed: () => _showDecisionModal(context),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  SizedBox(
+                    width: 140,
+                    child: AppPrimaryButton(
+                      label: 'Rechazar',
+                      onPressed: () => _showDecisionModal(context),
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+
+        const SizedBox(height: 24),
+
+        if (!_isPlaceholder) ...[
+          Text(
+            review.documentName,
+            style: Theme.of(context).textTheme.headlineSmall,
           ),
+          const SizedBox(height: 24),
+
+          versions.when(
+            data: (items) {
+              if (items.length < 2) {
+                return const EmptyStateView(
+                  title: 'Sin comparación',
+                  message: 'No hay suficientes versiones para comparar.',
+                );
+              }
+
+              final currentVersion = items.firstWhere((item) => item.isCurrent);
+
+              final previousVersion = items.firstWhere(
+                (item) => !item.isCurrent,
+              );
+
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _GitDiffPreview(
+                      oldContent: previousVersion.markdownContent ?? '',
+                      newContent: currentVersion.markdownContent ?? '',
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                ],
+              );
+            },
+            loading: () => const LoadingStateView(),
+            error: (_, _) =>
+                const ErrorStateView(message: 'No pudimos cargar versiones.'),
+          ),
+        ],
       ],
     );
   }
@@ -75,8 +134,7 @@ class _ReviewDetailView extends StatelessWidget {
         return Consumer(
           builder: (_, ref, _) {
             // ✅ CAST EXPLÍCITO → NO vuelve a romper
-            final controller = ref
-                .read(appSessionProvider.notifier);
+            final controller = ref.read(appSessionProvider.notifier);
 
             return Dialog(
               backgroundColor: Colors.transparent,
@@ -93,18 +151,14 @@ class _ReviewDetailView extends StatelessWidget {
                       color: AppColors.success,
                       icon: Icons.check,
                       title: 'Aprobar documento',
-                      message:
-                          'El documento será marcado como aprobado.',
+                      message: 'El documento será marcado como aprobado.',
                       buttonLabel: 'Aprobar',
                       onPressed: () async {
                         await controller.approveReview(review.id);
 
                         if (!context.mounted) return;
                         Navigator.of(dialogContext).pop();
-                        showAppSnackBar(
-                          context,
-                          'Documento aprobado.',
-                        );
+                        showAppSnackBar(context, 'Documento aprobado.');
                       },
                     ),
                     const SizedBox(height: 24),
@@ -112,24 +166,19 @@ class _ReviewDetailView extends StatelessWidget {
                       color: AppColors.danger,
                       icon: Icons.close,
                       title: 'Rechazar documento',
-                      message:
-                          'El documento será devuelto al autor.',
+                      message: 'El documento será devuelto al autor.',
                       buttonLabel: 'Rechazar',
                       onPressed: () async {
                         await controller.rejectReview(review.id);
 
                         if (!context.mounted) return;
                         Navigator.of(dialogContext).pop();
-                        showAppSnackBar(
-                          context,
-                          'Documento rechazado.',
-                        );
+                        showAppSnackBar(context, 'Documento rechazado.');
                       },
                     ),
                     const SizedBox(height: 20),
                     TextButton(
-                      onPressed: () =>
-                          Navigator.of(dialogContext).pop(),
+                      onPressed: () => Navigator.of(dialogContext).pop(),
                       child: const Text('Cerrar'),
                     ),
                   ],
@@ -174,10 +223,7 @@ class _DecisionRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                title,
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
+              Text(title, style: Theme.of(context).textTheme.headlineMedium),
               const SizedBox(height: 10),
               Text(message),
             ],
@@ -196,6 +242,171 @@ class _DecisionRow extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _VersionPreviewCard extends StatelessWidget {
+  const _VersionPreviewCard({required this.title, required this.content});
+
+  final String title;
+  final String content;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 16),
+          Text(content),
+        ],
+      ),
+    );
+  }
+}
+
+class _GitDiffPreview extends StatelessWidget {
+  const _GitDiffPreview({required this.oldContent, required this.newContent});
+
+  final String oldContent;
+  final String newContent;
+
+  @override
+  Widget build(BuildContext context) {
+    final oldLines = oldContent.split('\n');
+    final newLines = newContent.split('\n');
+
+    final maxLength = oldLines.length > newLines.length
+        ? oldLines.length
+        : newLines.length;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: _DiffPanel(
+            title: 'Versión anterior',
+            lines: List.generate(maxLength, (index) {
+              final oldLine = index < oldLines.length ? oldLines[index] : '';
+              final newLine = index < newLines.length ? newLines[index] : '';
+              final changed = oldLine != newLine;
+
+              return _DiffLine(
+                prefix: changed ? '-' : ' ',
+                text: oldLine,
+                backgroundColor: changed
+                    ? AppColors.danger.withOpacity(0.12)
+                    : null,
+              );
+            }),
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: _DiffPanel(
+            title: 'Versión enviada a revisión',
+            lines: List.generate(maxLength, (index) {
+              final oldLine = index < oldLines.length ? oldLines[index] : '';
+              final newLine = index < newLines.length ? newLines[index] : '';
+              final changed = oldLine != newLine;
+
+              return _DiffLine(
+                prefix: changed ? '+' : ' ',
+                text: newLine,
+                backgroundColor: changed
+                    ? AppColors.success.withOpacity(0.12)
+                    : null,
+              );
+            }),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DiffPanel extends StatelessWidget {
+  const _DiffPanel({
+    required this.title,
+    required this.lines,
+  });
+
+  final String title;
+  final List<_DiffLine> lines;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 520,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              title,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                children: lines,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DiffLine extends StatelessWidget {
+  const _DiffLine({
+    required this.prefix,
+    required this.text,
+    required this.backgroundColor,
+  });
+
+  final String prefix;
+  final String text;
+  final Color? backgroundColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: backgroundColor,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 24,
+            child: Text(
+              prefix,
+              style: const TextStyle(fontFamily: 'monospace'),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              text.isEmpty ? ' ' : text,
+              style: const TextStyle(fontFamily: 'monospace'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
