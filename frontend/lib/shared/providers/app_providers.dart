@@ -18,10 +18,6 @@ import 'package:monk_doc/shared/models/search_result_item.dart';
 import 'package:monk_doc/shared/models/settings_item.dart';
 import 'package:monk_doc/shared/models/user_role.dart';
 
-/// ======================================================================
-/// Firebase providers
-/// ======================================================================
-
 final firebaseAuthProvider = Provider<FirebaseAuth>((ref) {
   return FirebaseAuth.instance;
 });
@@ -50,10 +46,6 @@ String _buildInitials(String fullName) {
 class ReviewAlreadyPendingException implements Exception {
   const ReviewAlreadyPendingException();
 }
-
-/// ======================================================================
-/// AppSessionState
-/// ======================================================================
 
 class AppSessionState {
   const AppSessionState({
@@ -137,10 +129,6 @@ class AppSessionState {
   }
 }
 
-/// ======================================================================
-/// AppSessionController
-/// ========================================================================================================
-
 class AppSessionController extends Notifier<AppSessionState> {
   FirebaseAuth get _auth => ref.read(firebaseAuthProvider);
   FirebaseFunctions get _functions => ref.read(firebaseFunctionsProvider);
@@ -149,15 +137,12 @@ class AppSessionController extends Notifier<AppSessionState> {
 
   @override
   AppSessionState build() {
-    // ✅ Escuchar cambios reales de Firebase Auth
     _authSub = _auth.authStateChanges().listen(_onAuthChanged);
 
-    // ✅ Limpieza correcta en Riverpod Notifier
     ref.onDispose(() {
       _authSub?.cancel();
     });
 
-    // Estado neutro inicial
     return AppSessionState.initial(isAuthenticated: false);
   }
 
@@ -200,7 +185,7 @@ class AppSessionController extends Notifier<AppSessionState> {
         throw Exception('Documento no encontrado');
       }
 
-    
+
 final lockedAt =
     (data['lockedAt'] as Timestamp?)?.toDate();
 
@@ -274,10 +259,6 @@ if ((releaseLock || failIfLockedByOther) &&
     }
   }
 
-  /// ------------------------------------------------------------------
-  /// ------------------------------------------------------------------
-  /// Sincroniza FirebaseAuth -> AppSessionState
-  /// ------------------------------------------------------------------
   void _onAuthChanged(User? user) {
     if (user == null) {
       state = AppSessionState.initial(isAuthenticated: false);
@@ -299,16 +280,12 @@ if ((releaseLock || failIfLockedByOther) &&
     _loadUserFromFirestoreByUid(user.uid);
   }
 
-  /// ------------------------------------------------------------------
-  /// Cargar usuario real desde Firestore usando UID
-  /// ------------------------------------------------------------------
   Future<void> _loadUserFromFirestoreByUid(String uid) async {
     final firestore = ref.read(firebaseFirestoreProvider);
 
     final doc = await firestore.collection('users').doc(uid).get();
 
     if (!doc.exists) {
-      // Usuario autenticado pero no registrado en /users
       return;
     }
 
@@ -329,9 +306,6 @@ if ((releaseLock || failIfLockedByOther) &&
     );
   }
 
-  /// ------------------------------------------------------------------
-  /// Guarda el documento y libera el lock
-  /// ------------------------------------------------------------------
   Future<void> saveDocumentAndUnlock({
     required String documentId,
     required String markdown,
@@ -343,9 +317,6 @@ if ((releaseLock || failIfLockedByOther) &&
     );
   }
 
-  /// ------------------------------------------------------------------
-  /// Desbloquea un documento sin guardar cambios
-  /// ------------------------------------------------------------------
   Future<void> unlockDocument({required String documentId}) async {
     final firestore = ref.read(firebaseFirestoreProvider);
     await firestore.collection('documents').doc(documentId).update({
@@ -356,9 +327,6 @@ if ((releaseLock || failIfLockedByOther) &&
     });
   }
 
-  /// ------------------------------------------------------------------
-  /// Mueve un documento a una carpeta (folderId vacío = raíz)
-  /// ------------------------------------------------------------------
   Future<void> moveDocumentToFolder({
     required String documentId,
     required String folderId,
@@ -369,9 +337,6 @@ if ((releaseLock || failIfLockedByOther) &&
     });
   }
 
-  /// ------------------------------------------------------------------
-  /// Crea una carpeta en Firestore
-  /// ------------------------------------------------------------------
   Future<void> createFolder({
     required String name,
     required String parentId,
@@ -390,9 +355,6 @@ if ((releaseLock || failIfLockedByOther) &&
     });
   }
 
-  /// ------------------------------------------------------------------
-  /// Renombra una carpeta en Firestore
-  /// ------------------------------------------------------------------
   Future<void> renameFolder({
     required String folderId,
     required String newName,
@@ -404,8 +366,6 @@ if ((releaseLock || failIfLockedByOther) &&
     });
   }
 
-  /// Actualiza el perfil del usuario (mock)
-  /// ------------------------------------------------------------------
   Future<void> updateProfile({
     required String fullName,
     required String email,
@@ -415,62 +375,21 @@ if ((releaseLock || failIfLockedByOther) &&
     );
   }
 
-  /// ------------------------------------------------------------------
-  /// Inicializa la sesión (compatibilidad con Splash)
-  /// ------------------------------------------------------------------
   Future<void> bootstrapSession() async {
     final user = _auth.currentUser;
     state = AppSessionState.initial(isAuthenticated: user != null);
   }
 
-  // ------------------------------------------------------------------
-  /// Login por email validado en Firestore (sin contraseña)
-  /// ------------------------------------------------------------------
-  Future<void> loginWithAllowedEmail(String email) async {
-    final firestore = ref.read(firebaseFirestoreProvider);
-    final auth = ref.read(firebaseAuthProvider);
-
-    // 1️⃣ Verificar allow‑list (colección users)
-    final snap = await firestore
-        .collection('users')
-        .where('email', isEqualTo: email)
-        .limit(1)
-        .get();
-
-    if (snap.docs.isEmpty) {
-      throw Exception('Email no autorizado');
-    }
-
-    final data = snap.docs.first.data();
-    final fullName = data['fullName'] as String? ?? email;
-
-    // 2️⃣ Login anónimo en Firebase Auth
-    final credential = await auth.signInAnonymously();
-    final anonUid = credential.user!.uid;
-
-    // 3️⃣ Persistir perfil en /users/{anonUid} para que _loadUserFromFirestoreByUid
-    //    funcione en recargas de página (el UID anónimo no tiene doc previo)
-    await firestore.collection('users').doc(anonUid).set({
-      'email': email,
-      'fullName': fullName,
-      'initials': _buildInitials(fullName),
-      'role': _normalizeStoredRole(data['role']),
-      'memberSince': data['memberSince'] ?? '',
-    }, SetOptions(merge: true));
-
-    // 4️⃣ Reflejar identidad en AppSessionState (UX inmediata)
-    state = state.copyWith(
-      isAuthenticated: true,
-      currentUser: state.currentUser.copyWith(email: email, fullName: fullName),
-    );
+  Future<void> signInWithPassword({
+    required String email,
+    required String password,
+  }) async {
+    await _auth.signInWithEmailAndPassword(email: email, password: password);
   }
 
-  /// ------------------------------------------------------------------
-  /// Crear documento (Firestore real)
-  /// ------------------------------------------------------------------
   Future<DocumentDetail> createDocument(
     String name, {
-    String parentId = '', // ✅ default = raíz
+    String parentId = '',
   }) async {
     final user = _auth.currentUser;
     if (user == null) {
@@ -484,7 +403,7 @@ if ((releaseLock || failIfLockedByOther) &&
       id: docRef.id,
       title: name,
       category: 'Guías',
-      parentId: parentId, // ✅ CAMBIO CLAVE
+      parentId: parentId,
       markdownContent: '# $name\n\nEmpezá a escribir acá.',
       versionLabel: 'v1.0',
       createdAt: now,
@@ -521,7 +440,6 @@ if ((releaseLock || failIfLockedByOther) &&
 
     await batch.commit();
 
-    // ✅ NO TOQUES ESTE CACHE
     state = state.copyWith(
       documents: {
         ...state.documents,
@@ -594,9 +512,6 @@ if ((releaseLock || failIfLockedByOther) &&
     return detail;
   }
 
-  /// ------------------------------------------------------------------
-  /// Guardar documento (Firestore real)
-  /// ------------------------------------------------------------------
   Future<void> saveDocument({
     required String documentId,
     required String markdown,
@@ -660,10 +575,6 @@ if ((releaseLock || failIfLockedByOther) &&
     });
   }
 
-  /// ------------------------------------------------------------------
-  ///Delete document (Eliminacion logica)
-  /// ------------------------------------------------------------------
-  ///
   Future<void> deleteDocument(String documentId) async {
     final user = _auth.currentUser;
     if (user == null) return;
@@ -672,18 +583,12 @@ if ((releaseLock || failIfLockedByOther) &&
         .collection('documents')
         .doc(documentId)
         .set({
-          // eliminación lógica
           'isDeleted': true,
-
-          // auditoría
           'deletedBy': user.uid,
           'deletedAt': FieldValue.serverTimestamp(),
-
-          // actualización general
           'updatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
 
-    // limpieza local mínima (mock-safe)
     if (state.documents.containsKey(documentId)) {
       final updated = Map<String, DocumentDetail>.from(state.documents);
       updated.remove(documentId);
@@ -692,9 +597,6 @@ if ((releaseLock || failIfLockedByOther) &&
     }
   }
 
-  /// ------------------------------------------------------------------
-  /// Aprobar revisión
-  /// ------------------------------------------------------------------
   Future<void> approveReview(String reviewId) async {
     final firestore = ref.read(firebaseFirestoreProvider);
     await firestore.collection('reviews').doc(reviewId).update({
@@ -703,9 +605,6 @@ if ((releaseLock || failIfLockedByOther) &&
     });
   }
 
-  /// ------------------------------------------------------------------
-  /// Rechazar revisión
-  /// ------------------------------------------------------------------
   Future<void> rejectReview(String reviewId) async {
     final firestore = ref.read(firebaseFirestoreProvider);
     await firestore.collection('reviews').doc(reviewId).update({
@@ -714,17 +613,11 @@ if ((releaseLock || failIfLockedByOther) &&
     });
   }
 
-  /// ------------------------------------------------------------------
-  /// Logout (Firebase + reset)
-  /// ------------------------------------------------------------------
   Future<void> logout() async {
     await _auth.signOut();
     state = AppSessionState.initial(isAuthenticated: false);
   }
 
-  /// ------------------------------------------------------------------
-  /// Enviar documento a revisión
-  /// ------------------------------------------------------------------
   Future<void> sendDocumentToReview(DocumentDetail document) async {
     final firestore = ref.read(firebaseFirestoreProvider);
     final user = state.currentUser;
@@ -752,7 +645,6 @@ if ((releaseLock || failIfLockedByOther) &&
   }
 
   bool get isCurrentUserAdmin => state.currentUser.role.isAdminRole;
-
 
   Future<void> assignUserRole({
     required String userId,
@@ -791,9 +683,6 @@ if ((releaseLock || failIfLockedByOther) &&
     }
   }
 }
-
-/// PROVIDERS PÚBLICOS
-/// ======================================================================
 
 final appSessionProvider =
     NotifierProvider<AppSessionController, AppSessionState>(
@@ -869,28 +758,6 @@ final settingsItemsProvider =
       );
     });
 
-/*final searchResultsProvider =
-    FutureProvider.family<List<SearchResultItem>, UiStateVariant>((
-      ref,
-      variant,
-    ) {
-      final session = ref.watch(appSessionProvider);
-      return resolveMockState(
-        variant: variant,
-        success: () => session.documentListing
-            .where((item) => !item.isFolder)
-            .map(
-              (item) => SearchResultItem(
-                id: item.id,
-                title: item.name,
-                location: 'En ${item.path}',
-              ),
-            )
-            .toList(),
-        empty: () => const [],
-      );
-    });
-*/
 final pendingReviewProvider =
     Provider.family<AsyncValue<List<ReviewRequest>>, UiStateVariant>((ref, _) {
       return ref.watch(firestoreReviewsStreamProvider).whenData(
@@ -958,9 +825,6 @@ final usersProvider = StreamProvider<List<AppUser>>((ref) {
   });
 });
 
-/// ---------------------------------------------------------------------------
-/// Perfil del usuario actual
-/// ---------------------------------------------------------------------------
 final profileProvider = FutureProvider.family<AppUser, UiStateVariant>((
   ref,
   variant,
@@ -974,9 +838,6 @@ final profileProvider = FutureProvider.family<AppUser, UiStateVariant>((
   );
 });
 
-/// ---------------------------------------------------------------------------
-/// Acciones rápidas del dashboard
-/// ---------------------------------------------------------------------------
 final dashboardActionsProvider =
     FutureProvider.family<List<DashboardItem>, UiStateVariant>((ref, variant) {
       final session = ref.watch(appSessionProvider);
@@ -988,11 +849,6 @@ final dashboardActionsProvider =
       );
     });
 
-///////////////
-///
-/// ---------------------------------------------------------------------------
-/// Documentos recientes
-/// ---------------------------------------------------------------------------
 final recentDocumentsProvider =
     FutureProvider.family<List<DocumentNode>, UiStateVariant>((ref, variant) {
       final session = ref.watch(appSessionProvider);
@@ -1004,13 +860,6 @@ final recentDocumentsProvider =
       );
     });
 
-/// ---------------------------------------------------------------------------
-/// Árbol de carpetas de documentos
-/// ---------------------------------------------------------------------------
-
-/// ---------------------------------------------------------------------------
-/// Listado principal de documentos
-/// ---------------------------------------------------------------------------
 final documentListingProvider =
     FutureProvider.family<List<DocumentNode>, UiStateVariant>((ref, variant) {
       final session = ref.watch(appSessionProvider);
@@ -1022,9 +871,6 @@ final documentListingProvider =
       );
     });
 
-/// ======================================================================
-/// 📄 Listado de documentos desde Firestore (raíz)
-/// ======================================================================
 final firestoreDocumentListingProvider = StreamProvider<List<DocumentNode>>((
   ref,
 ) {
@@ -1034,7 +880,6 @@ final firestoreDocumentListingProvider = StreamProvider<List<DocumentNode>>((
       .collection('documents')
       .where('isDeleted', isEqualTo: false)
       .where('parentId', isEqualTo: '')
-      // .orderBy('updatedAt', descending: true)  -------------------------------------------------->VER
       .snapshots()
       .map((snapshot) {
         return snapshot.docs.map((doc) {
@@ -1089,7 +934,6 @@ final firestoreReviewsStreamProvider = StreamProvider<List<ReviewRequest>>((
       .snapshots()
       .map((snap) => snap.docs.map(_reviewFromDoc).toList());
 });
-/// Helper para formatear Timestamp de Firestore a string legible
 
 String _formatTimestamp(Timestamp? timestamp) {
   if (timestamp == null) return '';
@@ -1106,13 +950,6 @@ String _formatTimestamp(Timestamp? timestamp) {
   return '$day/$month/$year $hour:$minute';
 }
 
-
-// ======================================================================
-// 🕒 Documentos recientes (últimos modificados) desde Firestore
-// ======================================================================
-// ======================================================================
-// 🕒 Documentos recientes (últimos modificados) desde Firestore
-// ======================================================================
 final recentDocumentsFirestoreProvider =
     StreamProvider<List<DocumentNode>>((ref) {
   final firestore = ref.read(firebaseFirestoreProvider);
@@ -1141,10 +978,8 @@ final recentDocumentsFirestoreProvider =
             }
           }
 
-          // ✅ FORMATEO FECHA + HORA
           final formattedDate = _formatTimestamp(data['updatedAt']);
 
-          // ✅ TEXTO FINAL
           final updatedLabel = updatedByName.isNotEmpty
               ? 'Actualizado el $formattedDate - por $updatedByName'
               : 'Actualizado el $formattedDate';
@@ -1158,38 +993,25 @@ final recentDocumentsFirestoreProvider =
               path: updatedByName.isNotEmpty
                   ? 'Actualizado por $updatedByName'
                   : 'Documento',
-
-              // ✅ label visible
               updatedAt: updatedLabel,
-
-              // ✅ para orden
               updatedAtRaw: data['updatedAt'],
-
-              // ✅ 🔒 🔒 🔒 ESTO ES LO QUE FALTABA
               isLocked: data['isLocked'] ?? false,
-              lockedAt:
-                  (data['lockedAt'] as Timestamp?)?.toDate(),
+              lockedAt: (data['lockedAt'] as Timestamp?)?.toDate(),
               lockedByUserId: data['lockedByUserId'],
               lockedByFullName: data['lockedByFullName'],
             ),
           );
         }
 
-        // ✅ ORDENAR
         results.sort((a, b) {
           final aTime = a.updatedAtRaw ?? Timestamp(0, 0);
           final bTime = b.updatedAtRaw ?? Timestamp(0, 0);
           return bTime.compareTo(aTime);
         });
 
-        // ✅ LIMITAR
         return results.take(5).toList();
       });
 });
-
-// ======================================================================
-// 🔍 Búsqueda textual de documentos en Firestore (REAL)
-// ======================================================================
 
 final firestoreSearchProvider =
     FutureProvider.family<List<SearchResultItem>, String>((ref, query) async {
@@ -1252,10 +1074,8 @@ final firestoreSearchProvider =
             ? 'En ${data['category']}'
             : 'Documentación',
         isFolder: false,
-
         updatedAt: updatedLabel,
         updatedAtRaw: data['updatedAt'] as Timestamp?,
-
         isLocked: data['isLocked'] ?? false,
         lockedAt: lockedAt,
         lockedByUserId: data['lockedByUserId'],
@@ -1268,9 +1088,7 @@ final firestoreSearchProvider =
     }),
   );
 });
-/// ======================================================================
-/// 📄 Detalle REAL de documento desde Firestore
-/// ======================================================================
+
 final firestoreDocumentDetailProvider =
     FutureProvider.family<DocumentDetail, String>((ref, documentId) async {
       final firestore = ref.read(firebaseFirestoreProvider);
@@ -1376,18 +1194,3 @@ class LockService {
     });
   }
 }
-
-/*//////////////////////////////////////////////////////////////
-// ======================================================================
-// 🔍 Búsqueda de documentos (HÍBRIDO: MockData + Firestore snapshot)
-// ======================================================================
-final searchDocumentsProvider =
-    FutureProvider.family<List<SearchResultItem>, String>(
-  (ref, query) async {
-    final firestore = ref.read(firebaseFirestoreProvider);
-    final dataSource = SearchMockDataSource(firestore);
-    final repository = MockSearchRepository(dataSource);
-    return repository.searchDocuments(query);
-  },
-);
-*/
