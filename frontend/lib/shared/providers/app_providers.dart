@@ -146,118 +146,39 @@ class AppSessionController extends Notifier<AppSessionState> {
     return AppSessionState.initial(isAuthenticated: false);
   }
 
-  String _buildVersionLabel(int versionNumber) {
-    return 'v$versionNumber.0';
+
+
+  //////////////////////////////////////////////////////////////////////////////
+// Aca estaba Future<void> _saveDocumentRevision({
+  //////////////////////////////////////////////////////////
+  Future<void> saveDocumentSafe({
+  required DocumentDetail document, // ✅ CAMBIO CLAVE
+  required String markdown,
+}) async {
+  final user = _auth.currentUser;
+
+  if (user == null) {
+    throw Exception('Usuario no autenticado');
   }
 
-  int _resolveCurrentVersionNumber(Map<String, dynamic> data) {
-    final rawVersionNumber = data['versionNumber'];
-    if (rawVersionNumber is int && rawVersionNumber > 0) {
-      return rawVersionNumber;
-    }
-
-    final rawLabel = (data['versionLabel'] as String? ?? '').trim();
-    final match = RegExp(r'^v(\d+)').firstMatch(rawLabel);
-    return int.tryParse(match?.group(1) ?? '') ?? 1;
+  if (markdown.trim().isEmpty) {
+    throw Exception('Contenido vacío');
   }
 
-  Future<void> _saveDocumentRevision({
-    required String documentId,
-    required String markdown,
-    required bool releaseLock,
-    bool failIfLockedByOther = false,
-  }) async {
-    final user = _auth.currentUser;
-    if (user == null) {
-      throw Exception('Usuario no autenticado');
-    }
+  // ✅ VALIDACIÓN USANDO EL DOCUMENTO REAL
+  if (document.isLocked &&
+      document.lockedByUserId != user.uid &&
+      !document.isLockExpired) {
+    throw Exception('Documento en edición por otro usuario');
+  }
 
-    final firestore = ref.read(firebaseFirestoreProvider);
-    final now = Timestamp.now();
-    final docRef = firestore.collection('documents').doc(documentId);
-    final versionRef = docRef.collection('versions').doc();
-
-    await firestore.runTransaction((tx) async {
-      final snap = await tx.get(docRef);
-      final data = snap.data();
-
-      if (data == null) {
-        throw Exception('Documento no encontrado');
-      }
-
-
-final lockedAt =
-    (data['lockedAt'] as Timestamp?)?.toDate();
-
-final isExpired = lockedAt != null &&
-    DateTime.now().difference(lockedAt) >
-        const Duration(hours: 1);
-
-if ((releaseLock || failIfLockedByOther) &&
-    data['isLocked'] == true &&
-    !isExpired &&
-    data['lockedByUserId'] != user.uid) {
-  throw Exception('Documento en edición');
+  await saveDocumentAndUnlock(
+    documentId: document.id,
+    markdown: markdown,
+  );
 }
-
-
-      final nextVersionNumber = _resolveCurrentVersionNumber(data) + 1;
-      final nextVersionLabel = _buildVersionLabel(nextVersionNumber);
-
-      tx.set(versionRef, {
-        'id': versionRef.id,
-        'versionNumber': nextVersionNumber,
-        'versionLabel': nextVersionLabel,
-        'markdownContent': markdown,
-        'author': state.currentUser.fullName,
-        'authorUid': user.uid,
-        'createdAt': now,
-      });
-
-      tx.update(docRef, {
-        'markdownContent': markdown,
-        'updatedAt': now,
-        'updatedBy': state.currentUser.fullName,
-        'updatedByUid': user.uid,
-        'versionNumber': nextVersionNumber,
-        'versionLabel': nextVersionLabel,
-        'currentVersionId': versionRef.id,
-        if (releaseLock) ...{
-          'isLocked': false,
-          'lockedByUserId': null,
-          'lockedByFullName': null,
-          'lockedAt': null,
-        },
-      });
-    });
-
-    final current = state.documents[documentId];
-    if (current != null) {
-      final currentVersionNumber =
-          int.tryParse(
-            current.versionLabel.replaceFirst('v', '').split('.').first,
-          ) ??
-          1;
-      final nextVersionNumber = currentVersionNumber + 1;
-      final versionLabel = _buildVersionLabel(nextVersionNumber);
-
-      state = state.copyWith(
-        documents: {
-          ...state.documents,
-          documentId: current.copyWith(
-            markdownContent: markdown,
-            updatedAt: now,
-            updatedBy: state.currentUser.fullName,
-            versionLabel: versionLabel,
-            isLocked: releaseLock ? false : current.isLocked,
-            lockedByUserId: releaseLock ? null : current.lockedByUserId,
-            lockedByFullName: releaseLock ? null : current.lockedByFullName,
-            lockedAt: releaseLock ? null : current.lockedAt,
-          ),
-        },
-      );
-    }
-  }
+// Save document with all validations
+  ////////////////////////////////////////////////////////////////////////////////////////////////
 
   void _onAuthChanged(User? user) {
     if (user == null) {
@@ -306,16 +227,20 @@ if ((releaseLock || failIfLockedByOther) &&
     );
   }
 
-  Future<void> saveDocumentAndUnlock({
-    required String documentId,
-    required String markdown,
-  }) async {
-    await _saveDocumentRevision(
-      documentId: documentId,
-      markdown: markdown,
-      releaseLock: true,
-    );
-  }
+/////////////////////////////////////////////////////Cloud Functions para guardar documento (con unlock automático)
+Future<void> saveDocumentAndUnlock({
+  required String documentId,
+  required String markdown,
+}) async {
+  final callable = _functions.httpsCallable('saveDocument');
+
+  await callable.call({
+    "documentId": documentId,
+    "markdown": markdown,
+    "releaseLock": true,
+  });
+}
+/////////////////////////////////////////////////////////////////////////////////////Cloud Function para guardar documento (con unlock automático)
 
   Future<void> unlockDocument({required String documentId}) async {
     final firestore = ref.read(firebaseFirestoreProvider);
@@ -387,141 +312,171 @@ if ((releaseLock || failIfLockedByOther) &&
     await _auth.signInWithEmailAndPassword(email: email, password: password);
   }
 
-  Future<DocumentDetail> createDocument(
-    String name, {
-    String parentId = '',
-  }) async {
-    final user = _auth.currentUser;
-    if (user == null) {
-      throw Exception('Usuario no autenticado');
-    }
-
-    final now = Timestamp.now();
-    final docRef = FirebaseFirestore.instance.collection('documents').doc();
-
-    final detail = DocumentDetail(
-      id: docRef.id,
-      title: name,
-      category: 'Guías',
-      parentId: parentId,
-      markdownContent: '# $name\n\nEmpezá a escribir acá.',
-      versionLabel: 'v1.0',
-      createdAt: now,
-      createdBy: state.currentUser.fullName,
-      updatedAt: now,
-      updatedBy: state.currentUser.fullName,
-      status: 'Borrador',
-      ownerId: user.uid,
-      ownerName: state.currentUser.fullName,
-    );
-
-    final initialVersionRef = docRef.collection('versions').doc();
-    final initialVersionLabel = _buildVersionLabel(1);
-    final batch = FirebaseFirestore.instance.batch();
-
-    batch.set(docRef, {
-      ...detail.copyWith(versionLabel: initialVersionLabel).toFirestore(),
-      'createdByUid': user.uid,
-      'updatedByUid': user.uid,
-      'isDeleted': false,
-      'versionNumber': 1,
-      'currentVersionId': initialVersionRef.id,
-    });
-
-    batch.set(initialVersionRef, {
-      'id': initialVersionRef.id,
-      'versionNumber': 1,
-      'versionLabel': initialVersionLabel,
-      'markdownContent': detail.markdownContent,
-      'author': state.currentUser.fullName,
-      'authorUid': user.uid,
-      'createdAt': now,
-    });
-
-    await batch.commit();
-
-    state = state.copyWith(
-      documents: {
-        ...state.documents,
-        detail.id: detail.copyWith(versionLabel: initialVersionLabel),
-      },
-    );
-
-    return detail;
+Future<DocumentDetail> createDocument(
+  String name, {
+  String parentId = '',
+}) async {
+  final user = _auth.currentUser;
+  if (user == null) {
+    throw Exception('Usuario no autenticado');
   }
 
-  Future<DocumentDetail> createDocumentFromMarkdownFile({
-    required String name,
-    required String markdownContent,
-    String parentId = '',
-  }) async {
-    final user = _auth.currentUser;
-    if (user == null) throw Exception('Usuario no autenticado');
+  final now = Timestamp.now();
+  final docRef = FirebaseFirestore.instance.collection('documents').doc();
 
-    final now = Timestamp.now();
-    final docRef = FirebaseFirestore.instance.collection('documents').doc();
+  const initialVersionLabel = 'v1.0';
 
-    final detail = DocumentDetail(
-      id: docRef.id,
-      title: name,
-      category: 'Guías',
-      parentId: parentId,
-      markdownContent: markdownContent,
-      versionLabel: 'v1.0',
-      createdAt: now,
-      createdBy: state.currentUser.fullName,
-      updatedAt: now,
-      updatedBy: state.currentUser.fullName,
-      status: 'Borrador',
-      ownerId: user.uid,
-      ownerName: state.currentUser.fullName,
-    );
+  final detail = DocumentDetail(
+    id: docRef.id,
+    title: name,
+    category: 'Guías',
+    parentId: parentId,
+    markdownContent: '# $name\n\nEmpezá a escribir acá.',
+    versionLabel: initialVersionLabel,
+    createdAt: now,
+    createdBy: state.currentUser.fullName,
+    updatedAt: now,
+    updatedBy: state.currentUser.fullName,
+    status: 'Borrador',
+    ownerId: user.uid,
+    ownerName: state.currentUser.fullName,
+  );
 
-    final initialVersionRef = docRef.collection('versions').doc();
-    final initialVersionLabel = _buildVersionLabel(1);
-    final batch = FirebaseFirestore.instance.batch();
+  final initialVersionRef = docRef.collection('versions').doc();
+  final batch = FirebaseFirestore.instance.batch();
 
-    batch.set(docRef, {
-      ...detail.copyWith(versionLabel: initialVersionLabel).toFirestore(),
-      'createdByUid': user.uid,
-      'updatedByUid': user.uid,
-      'isDeleted': false,
-      'versionNumber': 1,
-      'currentVersionId': initialVersionRef.id,
-    });
+  // ✅ DOCUMENTO PRINCIPAL ALINEADO CON CLOUD FUNCTION
+  batch.set(docRef, {
+    ...detail.toFirestore(),
 
-    batch.set(initialVersionRef, {
-      'id': initialVersionRef.id,
-      'versionNumber': 1,
-      'versionLabel': initialVersionLabel,
-      'markdownContent': markdownContent,
-      'author': state.currentUser.fullName,
-      'authorUid': user.uid,
-      'createdAt': now,
-    });
+    // ✅ versionado consistente
+    'versionNumber': 1,
+    'versionLabel': initialVersionLabel,
+    'currentVersionId': initialVersionRef.id,
 
-    await batch.commit();
+    // ✅ LOCK (CRÍTICO)
+    'isLocked': false,
+    'lockedByUserId': null,
+    'lockedByFullName': null,
+    'lockedAt': null,
 
-    state = state.copyWith(
-      documents: {
-        ...state.documents,
-        detail.id: detail.copyWith(versionLabel: initialVersionLabel),
-      },
-    );
+    // ✅ metadata
+    'createdByUid': user.uid,
+    'updatedByUid': user.uid,
+    'isDeleted': false,
+  });
 
-    return detail;
-  }
+  // ✅ PRIMERA VERSION
+  batch.set(initialVersionRef, {
+    'id': initialVersionRef.id,
+    'versionNumber': 1,
+    'versionLabel': initialVersionLabel,
+    'markdownContent': detail.markdownContent,
+    'authorUid': user.uid,
+    'createdAt': now,
+  });
 
-  Future<void> saveDocument({
-    required String documentId,
-    required String markdown,
-  }) async {
-    await _saveDocumentRevision(
-      documentId: documentId,
-      markdown: markdown,
-      releaseLock: false,
-    );
-  }
+  await batch.commit();
+
+  state = state.copyWith(
+    documents: {
+      ...state.documents,
+      detail.id: detail,
+    },
+  );
+
+  return detail;
+}
+
+Future<DocumentDetail> createDocumentFromMarkdownFile({
+  required String name,
+  required String markdownContent,
+  String parentId = '',
+}) async {
+  final user = _auth.currentUser;
+  if (user == null) throw Exception('Usuario no autenticado');
+
+  final now = Timestamp.now();
+  final docRef = FirebaseFirestore.instance.collection('documents').doc();
+
+  const initialVersionLabel = 'v1.0';
+
+  final detail = DocumentDetail(
+    id: docRef.id,
+    title: name,
+    category: 'Guías',
+    parentId: parentId,
+    markdownContent: markdownContent,
+    versionLabel: initialVersionLabel,
+    createdAt: now,
+    createdBy: state.currentUser.fullName,
+    updatedAt: now,
+    updatedBy: state.currentUser.fullName,
+    status: 'Borrador',
+    ownerId: user.uid,
+    ownerName: state.currentUser.fullName,
+  );
+
+  final initialVersionRef = docRef.collection('versions').doc();
+  final batch = FirebaseFirestore.instance.batch();
+
+  // ✅ DOCUMENTO PRINCIPAL
+  batch.set(docRef, {
+    ...detail.toFirestore(),
+
+    // ✅ versionado
+    'versionNumber': 1,
+    'versionLabel': initialVersionLabel,
+    'currentVersionId': initialVersionRef.id,
+
+    // ✅ LOCK (CRÍTICO)
+    'isLocked': false,
+    'lockedByUserId': null,
+    'lockedByFullName': null,
+    'lockedAt': null,
+
+    // ✅ metadata
+    'createdByUid': user.uid,
+    'updatedByUid': user.uid,
+    'isDeleted': false,
+  });
+
+  batch.set(initialVersionRef, {
+    'id': initialVersionRef.id,
+    'versionNumber': 1,
+    'versionLabel': initialVersionLabel,
+    'markdownContent': markdownContent,
+    'authorUid': user.uid,
+    'createdAt': now,
+  });
+
+  await batch.commit();
+
+  state = state.copyWith(
+    documents: {
+      ...state.documents,
+      detail.id: detail,
+    },
+  );
+
+  return detail;
+}
+////////////////////////////Cloud/////////////////////////////////////
+///
+ 
+Future<void> saveDocument({
+  required String documentId,
+  required String markdown,
+}) async {
+  final callable = _functions.httpsCallable('saveDocument');
+
+  await callable.call({
+    "documentId": documentId,
+    "markdown": markdown,
+    "releaseLock": false,
+  });
+}
+////////////////////////Cloud/////////////////////////////////////////
 
   Future<void> restoreDocumentVersion({
     required String documentId,
@@ -544,12 +499,16 @@ if ((releaseLock || failIfLockedByOther) &&
       throw Exception('La versión no tiene contenido para restaurar');
     }
 
-    await _saveDocumentRevision(
-      documentId: documentId,
-      markdown: markdown,
-      releaseLock: false,
-      failIfLockedByOther: true,
-    );
+   
+final callable = _functions.httpsCallable('saveDocument');
+
+await callable.call({
+  "documentId": documentId,
+  "markdown": markdown,
+  "releaseLock": false,
+  "failIfLockedByOther": true,
+});
+
   }
 
   Future<void> lockDocument({
