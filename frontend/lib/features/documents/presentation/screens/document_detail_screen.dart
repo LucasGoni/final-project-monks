@@ -10,9 +10,7 @@ import 'package:monk_doc/core/widgets/page_container.dart';
 import 'package:monk_doc/features/documents/presentation/widgets/document_markdown_card.dart';
 import 'package:monk_doc/features/documents/presentation/widgets/document_metadata_card.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
-import 'package:monk_doc/shared/models/app_user.dart';
 import 'package:monk_doc/shared/models/document_detail.dart';
-import 'package:monk_doc/shared/models/user_role.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 
 class DocumentDetailScreen extends ConsumerWidget {
@@ -35,14 +33,6 @@ class DocumentDetailScreen extends ConsumerWidget {
       child: document.when(
        
 data: (doc) {
-  if (doc.isLockExpired) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref
-          .read(lockServiceProvider)
-          .releaseLockIfExpired(doc);
-    });
-  }
-
   return _DocumentView(document: doc);
 },
 
@@ -63,22 +53,13 @@ class _DocumentView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final currentUser = ref.read(appSessionProvider).currentUser;
 
-    final canEdit = _canEditDocument(currentUser, document);
+////////////////////////////////////////////////////////////////////////////////////////////////////////
+final session = ref.read(appSessionProvider.notifier);
 
+final canEditNow = session.canEditNow(document);
+final canUnlock = session.canUnlockDocument(document);
 
-final canEditNow = canEdit &&
-    (!document.isLockedValid ||
-        document.lockedByUserId == currentUser.id);
-
-    // 🔓 Permisos para desbloquear
-    final isOwner = document.lockedByUserId == currentUser.id;
-
-    final isAdmin = currentUser.role.toLowerCase() == 'admin';
-
-final canUnlock =
-    document.isLockedValid &&
-    (isOwner || isAdmin);
-
+///////////////////////////////////////////////////////////////////////////////////////////////////////
 
     return ListView(
       children: [
@@ -94,8 +75,7 @@ final canUnlock =
 
         // 🔒 Indicador de bloqueo
 
-if (document.isLockedValid &&
-    document.lockedByUserId != currentUser.id)
+if (session.isLockedByOther(document))
 
           Padding(
             padding: const EdgeInsets.only(top: 12),
@@ -165,33 +145,11 @@ if (document.isLockedValid)
               width: 150,
               child: AppPrimaryButton(
                 label: 'Editar',
-                onPressed: canEditNow
-                    ? () async {
-                        try {
-                          await ref
-                              .read(appSessionProvider.notifier)
-                              .lockDocument(
-                                documentId: document.id,
-                                userId: currentUser.id,
-                                fullName: currentUser.fullName,
-                              );
+        
+onPressed: canEditNow
+  ? () => _onEditPressed(context, ref, document)
+  : null,
 
-                          if (!context.mounted) return;
-
-                          context.goNamed(
-                            AppRouteNames.documentEditor,
-                            pathParameters: {'documentId': document.id},
-                          );
-                        } catch (_) {
-                          if (!context.mounted) return;
-
-                          showAppSnackBar(
-                            context,
-                            'El documento está siendo editado por otro usuario',
-                          );
-                        }
-                      }
-                    : null,
               ),
             ),
 
@@ -210,62 +168,24 @@ if (document.isLockedValid)
 
             const SizedBox(width: 12),
 
-            SizedBox(
-              width: 200,
-              child: AppSecondaryButton(
-                label: 'Enviar a revisión',
-                onPressed: canEdit
-                    ? () async {
-                        try {
-                          await ref
-                              .read(appSessionProvider.notifier)
-                              .sendDocumentToReview(document);
+SizedBox(
+  width: 200,
+  child: AppSecondaryButton(
+    label: 'Enviar a revisión',
+    onPressed: session.canSubmitReview(document)
+        ? () => _onSendToReview(context, ref, document)
+        : null,
+  ),
+),
 
-                          if (!context.mounted) return;
-
-                          showAppSnackBar(
-                            context,
-                            'Documento enviado a revisión.',
-                          );
-
-                          context.goNamed(AppRouteNames.reviewRequests);
-                        } catch (error) {
-                          if (!context.mounted) return;
-
-                          final message =
-                              error is ReviewAlreadyPendingException
-                              ? 'El documento ya tiene una revisión pendiente.'
-                              : 'No pudimos enviar el documento a revisión.';
-                          showAppSnackBar(context, message);
-                        }
-                      }
-                    : null,
-              ),
-            ),
             if (canUnlock) ...[
               const SizedBox(width: 12),
               SizedBox(
                 width: 180,
                 child: AppSecondaryButton(
                   label: 'Desbloquear',
-                  onPressed: () async {
-                    try {
-                      await ref
-                          .read(appSessionProvider.notifier)
-                          .unlockDocument(documentId: document.id);
+                 onPressed: () => _onUnlockPressed(context, ref, document),
 
-                      if (!context.mounted) return;
-
-                      showAppSnackBar(context, 'Documento desbloqueado.');
-                    } catch (_) {
-                      if (!context.mounted) return;
-
-                      showAppSnackBar(
-                        context,
-                        'No tenés permisos para desbloquear este documento.',
-                      );
-                    }
-                  },
                 ),
               ),
             ],
@@ -317,9 +237,46 @@ if (document.isLockedValid)
       ],
     );
   }
+}
 
-  bool _canEditDocument(AppUser user, DocumentDetail document) {
-    return user.role.canEditDocuments || user.id == document.ownerId;
+Future<void> _onSendToReview(
+  BuildContext context,
+  WidgetRef ref,
+  DocumentDetail document,
+) async {
+  try {
+    await ref
+        .read(appSessionProvider.notifier)
+        .trySendDocumentToReview(document);
+
+    if (!context.mounted) return;
+
+    showAppSnackBar(context, 'Documento enviado a revisión.');
+    context.goNamed(AppRouteNames.reviewRequests);
+
+  } catch (e) {
+    if (!context.mounted) return;
+    showAppSnackBar(context, e.toString());
+  }
+}
+
+
+Future<void> _onUnlockPressed(
+  BuildContext context,
+  WidgetRef ref,
+  DocumentDetail document,
+) async {
+  try {
+    await ref.read(appSessionProvider.notifier)
+        .tryUnlockDocument(document);
+
+    if (!context.mounted) return;
+
+    showAppSnackBar(context, 'Documento desbloqueado.');
+
+  } catch (e) {
+    if (!context.mounted) return;
+    showAppSnackBar(context, e.toString());
   }
 }
 
@@ -351,25 +308,51 @@ Future<void> _confirmDelete(
 
   if (confirmed != true) return;
 
-  await _deleteDocument(context, ref, document.id);
+  await _onDeletePressed(context, ref, document.id);
 }
-
-Future<void> _deleteDocument(
+Future<void> _onDeletePressed(
   BuildContext context,
   WidgetRef ref,
   String documentId,
 ) async {
   try {
-    await ref.read(appSessionProvider.notifier).deleteDocument(documentId);
+    await ref
+        .read(appSessionProvider.notifier)
+        .tryDeleteDocument(documentId);
 
     if (!context.mounted) return;
 
     showAppSnackBar(context, 'Documento eliminado correctamente');
-
     context.goNamed(AppRouteNames.documentsExplorer);
-  } catch (_) {
+
+  } catch (e) {
+    if (!context.mounted) return;
+    showAppSnackBar(context, e.toString());
+  }
+}
+
+
+
+
+Future<void> _onEditPressed(
+  BuildContext context,
+  WidgetRef ref,
+  DocumentDetail document,
+) async {
+  try {
+    await ref.read(appSessionProvider.notifier).tryEditDocument(
+      document: document,
+    );
+
     if (!context.mounted) return;
 
-    showAppSnackBar(context, 'No se pudo eliminar el documento');
+    context.goNamed(
+      AppRouteNames.documentEditor,
+      pathParameters: {'documentId': document.id},
+    );
+
+  } catch (e) {
+    if (!context.mounted) return;
+    showAppSnackBar(context, e.toString());
   }
 }

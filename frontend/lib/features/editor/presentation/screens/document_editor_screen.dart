@@ -31,7 +31,8 @@ class DocumentEditorScreen extends ConsumerStatefulWidget {
 
 class _DocumentEditorScreenState
     extends ConsumerState<DocumentEditorScreen> {
-      bool _lockRequested = false;
+      bool _lockRequested = false; //
+
 @override
 Widget build(BuildContext context) {
   final docAsync = ref.watch(
@@ -47,13 +48,6 @@ Widget build(BuildContext context) {
       data: (doc) {
         final currentUser =
             ref.read(providers.appSessionProvider).currentUser;
-
-        // ✅ limpiar lock expirado
-        if (doc.isLockExpired) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            ref.read(providers.lockServiceProvider).releaseLockIfExpired(doc);
-          });
-        }
 
         // ✅ bloquear entrada si lock válido (otro usuario)
         if (doc.isLockedValid && doc.lockedByUserId != currentUser.id) {
@@ -71,6 +65,7 @@ Widget build(BuildContext context) {
 
         // ✅ 🔒 LOCK AUTOMÁTICO AL ENTRAR
      
+
 else if (!doc.isLockedValid && !_lockRequested) {
   _lockRequested = true;
 
@@ -78,20 +73,23 @@ else if (!doc.isLockedValid && !_lockRequested) {
     try {
       await ref.read(providers.appSessionProvider.notifier).lockDocument(
         documentId: doc.id,
-        userId: currentUser.id,
-        fullName: currentUser.fullName,
       );
-    } catch (_) {
-      if (!context.mounted) return;
+    } 
+catch (_) {
+  _lockRequested = false; // 👈 CLAVE
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Documento en edición')),
-      );
+  if (!context.mounted) return;
 
-      context.pop();
-    }
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(content: Text('Documento en edición')),
+  );
+
+  context.pop();
+}
+
   });
 }
+
 
 
        

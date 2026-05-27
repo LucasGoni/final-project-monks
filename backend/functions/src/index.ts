@@ -4,3 +4,8 @@ export { bootstrapUserSessionFunction as bootstrapUserSession } from './auth/fun
 export { setUserRoleFunction as setUserRole } from './auth/functions/set-user-role.js';
 export { setUserStatusFunction as setUserStatus } from './auth/functions/set-user-status.js';
 export { saveDocument } from './documents/functions/save-document.js';
+export { lockDocument } from "./documents/functions/lockDocument.js";
+export { unlockDocument } from "./documents/functions/unlockDocument.js";
+export { deleteDocument } from "./documents/functions/deleteDocument.js";
+export { sendDocumentToReview } from "./documents/functions/sendDocumentToReview.js";
+export { restoreDocumentVersion } from "./documents/functions/restoreDocumentVersion.js";

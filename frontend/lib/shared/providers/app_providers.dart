@@ -177,6 +177,100 @@ class AppSessionController extends Notifier<AppSessionState> {
     markdown: markdown,
   );
 }
+////////////////////////////////////////////////////////////////////////////////////////////////////////
+///
+bool canEditNow(DocumentDetail doc) {
+  final user = state.currentUser;
+
+  final canEdit =
+      user.role.canEditDocuments || user.id == doc.ownerId;
+
+  final notLocked =
+      !doc.isLockedValid || doc.lockedByUserId == user.id;
+
+  return canEdit && notLocked;
+}
+/////////////////////////////////////////////////////////////////////////////////
+bool canUnlockDocument(DocumentDetail doc) {
+  final user = state.currentUser;
+
+  final isOwner = doc.lockedByUserId == user.id;
+  final isAdmin = user.role.isAdminRole;
+
+  return doc.isLockedValid && (isOwner || isAdmin);
+}
+/////////////////////////////////////////////////////////////////////////////////
+bool canSubmitReview(DocumentDetail doc) {
+  final user = state.currentUser;
+
+  return user.role.canEditDocuments || user.id == doc.ownerId;
+}
+/////////////////////////////////////////////////////////////
+bool isLockedByOther(DocumentDetail doc) {
+  final user = state.currentUser;
+
+  return doc.isLockedValid &&
+      doc.lockedByUserId != user.id;
+}
+
+Future<void> tryEditDocument({
+  required DocumentDetail document,
+}) async {
+  final user = _auth.currentUser;
+
+  if (user == null) {
+    throw Exception('Usuario no autenticado');
+  }
+
+
+await lockDocument(
+  documentId: document.id,
+);
+
+}
+
+Future<void> tryUnlockDocument(DocumentDetail document) async {
+  final user = _auth.currentUser;
+
+  if (user == null) {
+    throw Exception('Usuario no autenticado');
+  }
+
+  if (!canUnlockDocument(document)) {
+    throw Exception('No tenés permisos para desbloquear.');
+  }
+
+  await unlockDocument(documentId: document.id);
+}
+
+Future<void> tryDeleteDocument(String documentId) async {
+  final user = _auth.currentUser;
+
+  if (user == null) {
+    throw Exception('Usuario no autenticado');
+  }
+
+  await deleteDocument(documentId);
+}
+
+
+
+Future<void> trySendDocumentToReview(
+  DocumentDetail document,
+) async {
+  try {
+    await sendDocumentToReview(document.id);
+  } catch (e) {
+    if (e is FirebaseFunctionsException) {
+      if (e.code == 'already-exists') {
+        throw Exception('El documento ya tiene una revisión pendiente.');
+      }
+      throw Exception(e.message ?? 'Error del servidor');
+    }
+    throw Exception('No pudimos enviar el documento a revisión.');
+  }
+}
+
 // Save document with all validations
   ////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -242,15 +336,17 @@ Future<void> saveDocumentAndUnlock({
 }
 /////////////////////////////////////////////////////////////////////////////////////Cloud Function para guardar documento (con unlock automático)
 
-  Future<void> unlockDocument({required String documentId}) async {
-    final firestore = ref.read(firebaseFirestoreProvider);
-    await firestore.collection('documents').doc(documentId).update({
-      'isLocked': false,
-      'lockedByUserId': null,
-      'lockedByFullName': null,
-      'lockedAt': null,
-    });
-  }
+ 
+Future<void> unlockDocument({
+  required String documentId,
+}) async {
+  final callable = _functions.httpsCallable('unlockDocument');
+
+  await callable.call({
+    "documentId": documentId,
+  });
+}
+
 
   Future<void> moveDocumentToFolder({
     required String documentId,
@@ -478,83 +574,40 @@ Future<void> saveDocument({
 }
 ////////////////////////Cloud/////////////////////////////////////////
 
-  Future<void> restoreDocumentVersion({
-    required String documentId,
-    required String versionId,
-  }) async {
-    final firestore = ref.read(firebaseFirestoreProvider);
-    final versionSnap = await firestore
-        .collection('documents')
-        .doc(documentId)
-        .collection('versions')
-        .doc(versionId)
-        .get();
+Future<void> restoreDocumentVersion({
+  required String documentId,
+  required String versionId,
+}) async {
+  final callable = _functions.httpsCallable('restoreDocumentVersion');
 
-    if (!versionSnap.exists) {
-      throw Exception('Versión no encontrada');
-    }
+  await callable.call({
+    "documentId": documentId,
+    "versionId": versionId,
+  });
+}
 
-    final markdown = versionSnap.data()?['markdownContent'] as String? ?? '';
-    if (markdown.trim().isEmpty) {
-      throw Exception('La versión no tiene contenido para restaurar');
-    }
 
-   
-final callable = _functions.httpsCallable('saveDocument');
+ 
+Future<void> lockDocument({
+  required String documentId,
+}) async {
+  final callable = _functions.httpsCallable('lockDocument');
 
-await callable.call({
-  "documentId": documentId,
-  "markdown": markdown,
-  "releaseLock": false,
-  "failIfLockedByOther": true,
-});
+  await callable.call({
+    "documentId": documentId,
+  });
+}
 
-  }
 
-  Future<void> lockDocument({
-    required String documentId,
-    required String userId,
-    required String fullName,
-  }) async {
-    final firestore = ref.read(firebaseFirestoreProvider);
-    final docRef = firestore.collection('documents').doc(documentId);
-    await firestore.runTransaction((tx) async {
-      final snap = await tx.get(docRef);
-      final data = snap.data();
-      if (data == null) throw Exception('Documento no encontrado');
-      if (data['isLocked'] == true && data['lockedByUserId'] != userId) {
-        throw Exception('Documento en edición');
-      }
-      tx.update(docRef, {
-        'isLocked': true,
-        'lockedByUserId': userId,
-        'lockedByFullName': fullName,
-        'lockedAt': FieldValue.serverTimestamp(),
-      });
-    });
-  }
+ 
+Future<void> deleteDocument(String documentId) async {
+  final callable = _functions.httpsCallable('deleteDocument');
 
-  Future<void> deleteDocument(String documentId) async {
-    final user = _auth.currentUser;
-    if (user == null) return;
+  await callable.call({
+    "documentId": documentId,
+  });
+}
 
-    await FirebaseFirestore.instance
-        .collection('documents')
-        .doc(documentId)
-        .set({
-          'isDeleted': true,
-          'deletedBy': user.uid,
-          'deletedAt': FieldValue.serverTimestamp(),
-          'updatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
-
-    if (state.documents.containsKey(documentId)) {
-      final updated = Map<String, DocumentDetail>.from(state.documents);
-      updated.remove(documentId);
-
-      state = state.copyWith(documents: updated);
-    }
-  }
 
   Future<void> approveReview(String reviewId) async {
     final firestore = ref.read(firebaseFirestoreProvider);
@@ -577,31 +630,14 @@ await callable.call({
     state = AppSessionState.initial(isAuthenticated: false);
   }
 
-  Future<void> sendDocumentToReview(DocumentDetail document) async {
-    final firestore = ref.read(firebaseFirestoreProvider);
-    final user = state.currentUser;
 
-    final existing = await firestore
-        .collection('reviews')
-        .where('documentId', isEqualTo: document.id)
-        .where('status', isEqualTo: 'Pendiente')
-        .limit(1)
-        .get();
+Future<void> sendDocumentToReview(String documentId) async {
+  final callable = _functions.httpsCallable('sendDocumentToReview');
 
-    if (existing.docs.isNotEmpty) {
-      throw const ReviewAlreadyPendingException();
-    }
-
-    await firestore.collection('reviews').add({
-      'documentId': document.id,
-      'documentName': document.title,
-      'requestedById': user.id,
-      'requestedByFullName': user.fullName,
-      'status': 'Pendiente',
-      'createdAt': FieldValue.serverTimestamp(),
-      'decidedAt': null,
-    });
-  }
+  await callable.call({
+    "documentId": documentId,
+  });
+}
 
   bool get isCurrentUserAdmin => state.currentUser.role.isAdminRole;
 
@@ -706,6 +742,9 @@ final reviewDetailProvider =
         });
       },
     );
+    ////////////////////////////////////////////////////////////////////
+    ///
+    /////////////////////////////////////////////////////////////////
 
 final settingsItemsProvider =
     FutureProvider.family<List<SettingsItem>, UiStateVariant>((ref, variant) {
@@ -761,6 +800,8 @@ final rolesProvider =
         empty: () => const [],
       );
     });
+
+
 
 final usersProvider = StreamProvider<List<AppUser>>((ref) {
   final firestore = ref.read(firebaseFirestoreProvider);
