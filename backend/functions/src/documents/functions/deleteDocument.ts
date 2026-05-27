@@ -32,9 +32,11 @@ export const deleteDocument = onCall(async (request) => {
 
     const doc = snap.data()!;
 
-    // ✅ PERMISOS
+    // ✅ PERMISOS — leer rol desde Firestore (consistente con assertAdmin)
+    const userSnap = await tx.get(db.collection("users").doc(uid));
+    const userRole = userSnap.data()?.role ?? "";
     const isOwner = doc.ownerId === uid;
-    const isAdmin = request.auth?.token?.role === "admin";
+    const isAdmin = userRole === "admin";
 
     if (!isOwner && !isAdmin) {
       throw new HttpsError(

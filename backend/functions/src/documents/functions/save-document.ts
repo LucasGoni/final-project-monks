@@ -26,12 +26,10 @@ export const saveDocument = onCall(async (request) => {
     documentId,
     markdown,
     releaseLock = false,
-    failIfLockedByOther = false,
   } = request.data as {
     documentId: string;
     markdown: string;
     releaseLock?: boolean;
-    failIfLockedByOther?: boolean;
   };
 
   const docRef = db.collection("documents").doc(documentId);
@@ -46,6 +44,16 @@ export const saveDocument = onCall(async (request) => {
       throw new HttpsError("not-found", "Documento no encontrado");
     }
 
+    // Only the document owner or an admin can save
+    const userSnap = await tx.get(db.collection("users").doc(uid));
+    const userRole = userSnap.data()?.role ?? "";
+    const isOwner = doc.ownerId === uid;
+    const isAdmin = userRole === "admin";
+
+    if (!isOwner && !isAdmin) {
+      throw new HttpsError("permission-denied", "No tenés permisos para editar este documento");
+    }
+
     const lockedAt = doc.lockedAt?.toDate();
 
     const isExpired =
@@ -53,7 +61,6 @@ export const saveDocument = onCall(async (request) => {
       Date.now() - lockedAt.getTime() > 60 * 60 * 1000;
 
     if (
-      (releaseLock || failIfLockedByOther) &&
       doc.isLocked &&
       !isExpired &&
       doc.lockedByUserId !== uid

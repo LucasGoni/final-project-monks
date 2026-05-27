@@ -7,5 +7,7 @@ export { saveDocument } from './documents/functions/save-document.js';
 export { lockDocument } from "./documents/functions/lockDocument.js";
 export { unlockDocument } from "./documents/functions/unlockDocument.js";
 export { deleteDocument } from "./documents/functions/deleteDocument.js";
-export { sendDocumentToReview } from "./documents/functions/sendDocumentToReview.js";
 export { restoreDocumentVersion } from "./documents/functions/restoreDocumentVersion.js";
+export { sendDocumentToReview } from './reviews/functions/send-document-to-review.js';
+export { approveReviewRequest } from './reviews/functions/approve-review-request.js';
+export { rejectReviewRequest } from './reviews/functions/reject-review-request.js';

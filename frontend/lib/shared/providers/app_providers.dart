@@ -148,38 +148,7 @@ class AppSessionController extends Notifier<AppSessionState> {
 
 
 
-  //////////////////////////////////////////////////////////////////////////////
-// Aca estaba Future<void> _saveDocumentRevision({
-  //////////////////////////////////////////////////////////
-  Future<void> saveDocumentSafe({
-  required DocumentDetail document, // ✅ CAMBIO CLAVE
-  required String markdown,
-}) async {
-  final user = _auth.currentUser;
-
-  if (user == null) {
-    throw Exception('Usuario no autenticado');
-  }
-
-  if (markdown.trim().isEmpty) {
-    throw Exception('Contenido vacío');
-  }
-
-  // ✅ VALIDACIÓN USANDO EL DOCUMENTO REAL
-  if (document.isLocked &&
-      document.lockedByUserId != user.uid &&
-      !document.isLockExpired) {
-    throw Exception('Documento en edición por otro usuario');
-  }
-
-  await saveDocumentAndUnlock(
-    documentId: document.id,
-    markdown: markdown,
-  );
-}
-////////////////////////////////////////////////////////////////////////////////////////////////////////
-///
-bool canEditNow(DocumentDetail doc) {
+  bool canEditNow(DocumentDetail doc) {
   final user = state.currentUser;
 
   final canEdit =
@@ -468,6 +437,7 @@ Future<DocumentDetail> createDocument(
     'versionNumber': 1,
     'versionLabel': initialVersionLabel,
     'markdownContent': detail.markdownContent,
+    'author': state.currentUser.fullName,
     'authorUid': user.uid,
     'createdAt': now,
   });
@@ -542,6 +512,7 @@ Future<DocumentDetail> createDocumentFromMarkdownFile({
     'versionNumber': 1,
     'versionLabel': initialVersionLabel,
     'markdownContent': markdownContent,
+    'author': state.currentUser.fullName,
     'authorUid': user.uid,
     'createdAt': now,
   });
@@ -610,19 +581,28 @@ Future<void> deleteDocument(String documentId) async {
 
 
   Future<void> approveReview(String reviewId) async {
-    final firestore = ref.read(firebaseFirestoreProvider);
-    await firestore.collection('reviews').doc(reviewId).update({
-      'status': 'Aprobada',
-      'decidedAt': FieldValue.serverTimestamp(),
-    });
+    final callable = _functions.httpsCallable('approveReviewRequest');
+    try {
+      await callable.call(<String, dynamic>{'reviewId': reviewId});
+    } on FirebaseFunctionsException catch (e) {
+      throw _mapReviewException(e);
+    }
   }
 
   Future<void> rejectReview(String reviewId) async {
-    final firestore = ref.read(firebaseFirestoreProvider);
-    await firestore.collection('reviews').doc(reviewId).update({
-      'status': 'Rechazada',
-      'decidedAt': FieldValue.serverTimestamp(),
-    });
+    final callable = _functions.httpsCallable('rejectReviewRequest');
+    try {
+      await callable.call(<String, dynamic>{'reviewId': reviewId});
+    } on FirebaseFunctionsException catch (e) {
+      throw _mapReviewException(e);
+    }
+  }
+
+  Exception _mapReviewException(FirebaseFunctionsException e) {
+    if (e.code == 'failed-precondition') return const ReviewAlreadyPendingException();
+    if (e.code == 'permission-denied') return Exception('No tenés permisos para esta acción.');
+    if (e.code == 'not-found') return Exception('La review o el documento ya no existen.');
+    return Exception(e.message ?? 'No pudimos completar la acción.');
   }
 
   Future<void> logout() async {

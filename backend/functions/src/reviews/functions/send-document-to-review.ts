@@ -1,11 +1,10 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import * as admin from "firebase-admin";
-import { getAdminFirestore } from "../../core/firebase/admin-app";
+import { getAdminFirestore } from "../../core/firebase/admin-app.js";
 
 export const sendDocumentToReview = onCall(async (request) => {
   const db = getAdminFirestore();
 
-  // ✅ AUTH
   const uid = request.auth?.uid;
   const fullName =
     request.auth?.token?.name ||
@@ -16,11 +15,7 @@ export const sendDocumentToReview = onCall(async (request) => {
     throw new HttpsError("unauthenticated", "Usuario no autenticado");
   }
 
-  // ✅ INPUT
-  const { documentId } = request.data as {
-    documentId?: string;
-  };
-
+  const { documentId } = request.data as { documentId?: string };
   if (!documentId) {
     throw new HttpsError("invalid-argument", "Falta documentId");
   }
@@ -36,15 +31,15 @@ export const sendDocumentToReview = onCall(async (request) => {
 
     const doc = docSnap.data()!;
 
-    // ✅ VALIDAR QUE NO ESTÉ ELIMINADO
     if (doc.isDeleted) {
-      throw new HttpsError(
-        "failed-precondition",
-        "El documento está eliminado"
-      );
+      throw new HttpsError("failed-precondition", "El documento está eliminado");
     }
 
-    // ✅ CHECK REVIEW PENDIENTE
+    // Only the document owner can request a review
+    if (doc.ownerId !== uid) {
+      throw new HttpsError("permission-denied", "Solo el propietario del documento puede enviarlo a revisión");
+    }
+
     const existingReviewsSnap = await tx.get(
       db
         .collection("reviews")
@@ -54,15 +49,10 @@ export const sendDocumentToReview = onCall(async (request) => {
     );
 
     if (!existingReviewsSnap.empty) {
-      throw new HttpsError(
-        "already-exists",
-        "Ya existe una revisión pendiente"
-      );
+      throw new HttpsError("failed-precondition", "Ya existe una revisión pendiente");
     }
 
-    // ✅ CREAR REVIEW
     const reviewRef = db.collection("reviews").doc();
-
     tx.set(reviewRef, {
       id: reviewRef.id,
       documentId,

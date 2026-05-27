@@ -235,14 +235,9 @@ await ref.read(providers.appSessionProvider.notifier)
   if (!mounted) return;
 
   if (e is FirebaseFunctionsException) {
-    print("🔥 CODE: ${e.code}");
-    print("🔥 MESSAGE: ${e.message}");
-
     showAppSnackBar(context, e.message ?? 'Error del servidor');
   } else {
-    print("🔥 ERROR: $e");
-
-    showAppSnackBar(context, 'Error inesperado');
+    showAppSnackBar(context, 'No pudimos guardar los cambios.');
   }
 }
 
