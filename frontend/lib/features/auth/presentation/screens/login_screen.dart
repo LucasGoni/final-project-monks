@@ -13,11 +13,6 @@ import 'package:monk_doc/features/auth/presentation/widgets/auth_shell.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 
-/// Pantalla de inicio de sesión.
-/// ✅ Google Sign-In (Firebase Auth real)
-/// ✅ Email SIN validar contraseña (solo Firestore allow-list)
-/// ⚠️ El campo contraseña es SOLO visual (future use)
-/// ❗ NO navega manualmente
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({
     required this.variant,
@@ -40,7 +35,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   void initState() {
     super.initState();
     _emailController = TextEditingController();
-    _passwordController = TextEditingController(); // UI only
+    _passwordController = TextEditingController();
   }
 
   @override
@@ -50,9 +45,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.dispose();
   }
 
-  // ---------------------------------------------------------------------------
-  // Google Sign-In (NO se toca)
-  // ---------------------------------------------------------------------------
   Future<void> _signInWithGoogle() async {
     if (!kIsWeb) return;
 
@@ -66,20 +58,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     await auth.signInWithPopup(provider);
   }
 
-  // ---------------------------------------------------------------------------
-  // Email login SIN contraseña
-  // ---------------------------------------------------------------------------
   Future<void> _signInWithEmail() async {
     final email = _emailController.text.trim();
+    final password = _passwordController.text;
 
-    if (email.isEmpty) {
-      throw Exception('Email requerido');
+    if (email.isEmpty || password.isEmpty) {
+      throw Exception('Email y contraseña requeridos');
     }
 
-    // ✅ No se usa _passwordController
     await ref
         .read(appSessionProvider.notifier)
-        .loginWithAllowedEmail(email);
+        .signInWithPassword(email: email, password: password);
   }
 
   @override
@@ -108,9 +97,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
           const SizedBox(height: 24),
 
-          // ------------------------------------------------------------------
-          // Google Sign-In (web)
-          // ------------------------------------------------------------------
           if (kIsWeb) ...[
             AppSecondaryButton(
               label:
@@ -137,9 +123,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             const SizedBox(height: 20),
           ],
 
-          // ------------------------------------------------------------------
-          // Email
-          // ------------------------------------------------------------------
           AppTextField(
             hintText: 'Correo electrónico',
             controller: _emailController,
@@ -147,14 +130,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ),
           const SizedBox(height: 12),
 
-          // ------------------------------------------------------------------
-          // Contraseña (solo UI, NO se valida)
-          // ------------------------------------------------------------------
           AppTextField(
             hintText: 'Contraseña',
             controller: _passwordController,
             obscureText: true,
-            onChanged: (_) {}, // no hace nada
+            onChanged: (_) {},
           ),
 
           const SizedBox(height: 20),
@@ -167,11 +147,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     try {
                       setState(() => _loading = true);
                       await _signInWithEmail();
+                    } on FirebaseAuthException catch (e) {
+                      if (!mounted) return;
+                      final String message;
+                      if (e.code == 'user-not-found') {
+                        message = 'No existe una cuenta con ese email.';
+                      } else if (e.code == 'wrong-password' ||
+                          e.code == 'invalid-credential') {
+                        message = 'Email o contraseña incorrectos.';
+                      } else if (e.code == 'invalid-email') {
+                        message = 'El email ingresado no es válido.';
+                      } else {
+                        message = 'No pudimos iniciar sesión. Intentá de nuevo.';
+                      }
+                      showAppSnackBar(context, message);
                     } catch (_) {
                       if (!mounted) return;
                       showAppSnackBar(
                         context,
-                        'Email no autorizado.',
+                        'No pudimos iniciar sesión. Intentá de nuevo.',
                       );
                     } finally {
                       if (mounted) {

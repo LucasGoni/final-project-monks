@@ -1,9 +1,9 @@
 import type { UserRecord } from 'firebase-admin/auth';
 import { FieldValue } from 'firebase-admin/firestore';
 import {
-  DEFAULT_ROLE,
   DEFAULT_STATUS,
   DEFAULT_WORKSPACE_ID,
+  DEFAULT_ROLE,
 } from '../../config/constants.js';
 import { getAdminAuth } from '../../core/firebase/admin-app.js';
 import { AppError } from '../../shared/errors/app-error.js';
@@ -15,7 +15,6 @@ import type {
 } from '../domain/user-profile.js';
 import type { UserProfileRepository } from '../data/user-profile.repository.js';
 
-/// Construye el perfil interno inicial para un usuario recién creado.
 export function buildInitialProfile(user: UserRecord): UserProfile {
   return {
     uid: user.uid,
@@ -33,7 +32,6 @@ export function buildInitialProfile(user: UserRecord): UserProfile {
   };
 }
 
-/// Provisiona el perfil interno y claims cuando aparece un usuario nuevo.
 export async function provisionUserProfile(
   repository: UserProfileRepository,
   user: UserRecord,
@@ -50,7 +48,6 @@ export async function provisionUserProfile(
   });
 }
 
-/// Marca el perfil como deshabilitado al eliminar la cuenta en Auth.
 export async function archiveUserProfile(
   repository: UserProfileRepository,
   uid: string,
@@ -60,7 +57,6 @@ export async function archiveUserProfile(
   });
 }
 
-/// Sincroniza el último acceso y devuelve la sesión de negocio del usuario.
 export async function bootstrapUserSession(
   repository: UserProfileRepository,
   uid: string,
@@ -89,7 +85,6 @@ export async function bootstrapUserSession(
   };
 }
 
-/// Actualiza el rol del usuario y sincroniza claims administrativas.
 export async function updateUserRole(
   repository: UserProfileRepository,
   uid: string,
@@ -108,7 +103,6 @@ export async function updateUserRole(
   });
 }
 
-/// Actualiza el estado del usuario y sincroniza claims administrativas.
 export async function updateUserStatus(
   repository: UserProfileRepository,
   uid: string,
@@ -126,3 +120,4 @@ export async function updateUserStatus(
     workspaceId: profile.workspaceId,
   });
 }
+
