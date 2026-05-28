@@ -9,6 +9,7 @@ import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/review_request.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 import 'package:go_router/go_router.dart';
+import 'package:monk_doc/core/router/app_route_names.dart';
 
 class ReviewDetailScreen extends ConsumerWidget {
   const ReviewDetailScreen({
@@ -49,6 +50,7 @@ class _ReviewDetailView extends ConsumerWidget {
     final versions = ref.watch(
       firestoreDocumentVersionsProvider(review.documentId),
     );
+
     return ListView(
       children: [
         Row(
@@ -58,7 +60,6 @@ class _ReviewDetailView extends ConsumerWidget {
               'Revisar documento',
               style: Theme.of(context).textTheme.headlineMedium,
             ),
-
             if (!_isPlaceholder)
               Row(
                 children: [
@@ -81,16 +82,13 @@ class _ReviewDetailView extends ConsumerWidget {
               ),
           ],
         ),
-
         const SizedBox(height: 24),
-
         if (!_isPlaceholder) ...[
           Text(
             review.documentName,
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 24),
-
           versions.when(
             data: (items) {
               if (items.length < 2) {
@@ -101,7 +99,6 @@ class _ReviewDetailView extends ConsumerWidget {
               }
 
               final currentVersion = items.firstWhere((item) => item.isCurrent);
-
               final previousVersion = items.firstWhere(
                 (item) => !item.isCurrent,
               );
@@ -149,7 +146,10 @@ class _ReviewDetailView extends ConsumerWidget {
 
                 Navigator.of(dialogContext).pop();
 
-                context.go('/documents/${review.documentId}');
+                context.goNamed(
+                  AppRouteNames.documentDetail,
+                  pathParameters: {'documentId': review.documentId},
+                );
               },
               child: const Text('Aprobar'),
             ),
@@ -180,93 +180,16 @@ class _ReviewDetailView extends ConsumerWidget {
 
                 Navigator.of(dialogContext).pop();
 
-                context.go('/documents/${review.documentId}');
+                context.goNamed(
+                  AppRouteNames.documentDetail,
+                  pathParameters: {'documentId': review.documentId},
+                );
               },
               child: const Text('Rechazar'),
             ),
           ],
         );
       },
-    );
-  }
-}
-
-class _DecisionRow extends StatelessWidget {
-  const _DecisionRow({
-    required this.color,
-    required this.icon,
-    required this.title,
-    required this.message,
-    required this.buttonLabel,
-    required this.onPressed,
-  });
-
-  final Color color;
-  final IconData icon;
-  final String title;
-  final String message;
-  final String buttonLabel;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        CircleAvatar(
-          radius: 26,
-          backgroundColor: Colors.transparent,
-          child: Icon(icon, color: color, size: 42),
-        ),
-        const SizedBox(width: 18),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: Theme.of(context).textTheme.headlineMedium),
-              const SizedBox(height: 10),
-              Text(message),
-            ],
-          ),
-        ),
-        const SizedBox(width: 16),
-        SizedBox(
-          width: 140,
-          child: ElevatedButton(
-            onPressed: onPressed,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: color,
-              foregroundColor: Colors.black,
-            ),
-            child: Text(buttonLabel),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _VersionPreviewCard extends StatelessWidget {
-  const _VersionPreviewCard({required this.title, required this.content});
-
-  final String title;
-  final String content;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 16),
-          Text(content),
-        ],
-      ),
     );
   }
 }

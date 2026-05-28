@@ -73,6 +73,11 @@ class _DocumentView extends ConsumerWidget {
 
     final canUnlock = document.isLockedValid && (isOwner || isAdmin);
 
+    final hasUnpublishedChanges =
+        document.publishedMarkdownContent.trim().isNotEmpty &&
+        document.markdownContent.trim() !=
+            document.publishedMarkdownContent.trim();
+
     return ListView(
       children: [
         Breadcrumbs(text: '${document.category} / ${document.title}'),
@@ -138,6 +143,33 @@ class _DocumentView extends ConsumerWidget {
         const SizedBox(height: 20),
 
         DocumentMetadataCard(document: document),
+        if (hasUnpublishedChanges) ...[
+          const SizedBox(height: 16),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              color: Colors.orange.withOpacity(0.12),
+              border: Border.all(color: Colors.orange),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.warning_amber_rounded, color: Colors.orange),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Este documento tiene cambios sin publicar. Enviá el documento a revisión para que puedan aprobarlos.',
+                    style: TextStyle(
+                      color: Colors.orange,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
 
         const SizedBox(height: 20),
 
@@ -216,13 +248,28 @@ class _DocumentView extends ConsumerWidget {
                         } catch (error) {
                           if (!context.mounted) return;
 
-                          final message = error is ReviewAlreadyPendingException
-                              ? 'El documento ya tiene una revisión pendiente.'
-                              : error is NoDocumentChangesException
-                              ? 'No hay cambios para enviar a revisión.'
-                              : 'No pudimos enviar el documento a revisión.';
-
-                          showAppSnackBar(context, message);
+                          if (error is ReviewAlreadyPendingException) {
+                            await _showInfoDialog(
+                              context,
+                              title: 'Revisión pendiente',
+                              message:
+                                  'Este documento ya fue enviado a revisión y todavía está pendiente de aprobación o rechazo.',
+                            );
+                          } else if (error is NoDocumentChangesException) {
+                            await _showInfoDialog(
+                              context,
+                              title: 'No hay cambios',
+                              message:
+                                  'No se puede enviar el documento a revisión porque no tiene cambios nuevos desde la última versión publicada.',
+                            );
+                          } else {
+                            await _showInfoDialog(
+                              context,
+                              title: 'No pudimos enviar el documento',
+                              message:
+                                  'Ocurrió un problema al intentar enviar el documento a revisión. Probá nuevamente.',
+                            );
+                          }
                         }
                       }
                     : null,
@@ -358,4 +405,26 @@ Future<void> _deleteDocument(
 
     showAppSnackBar(context, 'No se pudo eliminar el documento');
   }
+}
+
+Future<void> _showInfoDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+}) {
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) {
+      return AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Entendido'),
+          ),
+        ],
+      );
+    },
+  );
 }
