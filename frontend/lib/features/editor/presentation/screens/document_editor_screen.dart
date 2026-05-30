@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:monk_doc/core/widgets/app_buttons.dart';
 import 'package:monk_doc/core/widgets/app_feedback.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
@@ -15,7 +15,7 @@ import 'package:monk_doc/features/documents/presentation/widgets/document_metada
 import 'package:monk_doc/shared/models/document_detail.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart' as providers;
 
-/// ✅ Editor NO reactivo: snapshot + estado local
+/// ✅ Editor reactivo: usa StreamProvider para mantener sincronización en tiempo real
 class DocumentEditorScreen extends ConsumerStatefulWidget {
   const DocumentEditorScreen({
     required this.documentId,
@@ -31,115 +31,98 @@ class DocumentEditorScreen extends ConsumerStatefulWidget {
 
 class _DocumentEditorScreenState
     extends ConsumerState<DocumentEditorScreen> {
-  late Future<DocumentDetail> _documentFuture;
-
-  @override
-  void initState() {
-    super.initState();
-
-    // ✅ Cargar el documento UNA sola vez (NO stream)
-    _documentFuture = ref.read(
-      providers.firestoreDocumentDetailProvider(widget.documentId).future,
-    );
-  }
-
+      bool _lockRequested = false; //
 
 @override
 Widget build(BuildContext context) {
+  final docAsync = ref.watch(
+    providers.firestoreDocumentDetailProvider(widget.documentId),
+  );
+
   return PageContainer(
-    child: FutureBuilder<DocumentDetail>(
-      future: _documentFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const LoadingStateView();
-        }
-
-        if (snapshot.hasError || !snapshot.hasData) {
-          return const ErrorStateView(
-            message: 'No pudimos abrir el editor.',
-          );
-        }
-
-        final doc = snapshot.data!;
+    child: docAsync.when(
+      loading: () => const LoadingStateView(),
+      error: (_, __) => const ErrorStateView(
+        message: 'No pudimos abrir el editor.',
+      ),
+      data: (doc) {
         final currentUser =
             ref.read(providers.appSessionProvider).currentUser;
 
-        // ✅ limpiar lock expirado
-        if (doc.isLockExpired) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            ref
-                .read(providers.lockServiceProvider)
-                .releaseLockIfExpired(doc);
-          });
-        }
-
         // ✅ bloquear entrada si lock válido (otro usuario)
-        if (doc.isLockedValid &&
-            doc.lockedByUserId != currentUser.id) {
+        if (doc.isLockedValid && doc.lockedByUserId != currentUser.id) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!context.mounted) return;
 
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  doc.lockLabel ?? 'Documento en edición',
-                ),
-              ),
+              SnackBar(content: Text(doc.lockLabel ?? 'Documento en edición')),
             );
 
             context.pop();
           });
-
           return const SizedBox();
         }
 
         // ✅ 🔒 LOCK AUTOMÁTICO AL ENTRAR
-        else if (!doc.isLockedValid) {
-          WidgetsBinding.instance.addPostFrameCallback((_) async {
-            try {
-              await ref
-                  .read(providers.appSessionProvider.notifier)
-                  .lockDocument(
-                    documentId: doc.id,
-                    userId: currentUser.id,
-                    fullName: currentUser.fullName,
-                  );
-            } catch (_) {
-              if (!context.mounted) return;
+     
 
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Documento en edición'),
-                ),
-              );
+else if (!doc.isLockedValid && !_lockRequested) {
+  _lockRequested = true;
 
-              context.pop();
-            }
-          });
-        }
+  WidgetsBinding.instance.addPostFrameCallback((_) async {
+    try {
+      await ref.read(providers.appSessionProvider.notifier).lockDocument(
+        documentId: doc.id,
+      );
+    } 
+catch (_) {
+  _lockRequested = false; // 👈 CLAVE
 
-        return _EditorTabs(document: doc);
+  if (!context.mounted) return;
+
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(content: Text('Documento en edición')),
+  );
+
+  context.pop();
+}
+
+  });
+}
+
+
+
+       
+return _EditorTabs(
+  key: ValueKey(doc.id + doc.versionLabel),
+  document: doc,
+);
+
       },
     ),
   );
-}  // fin de build
+}
+
+
 
 
 }
 
-class _EditorTabs extends StatefulWidget {
+class _EditorTabs extends ConsumerStatefulWidget {
   const _EditorTabs({
     required this.document,
+    super.key,
   });
 
   final DocumentDetail document;
 
   @override
-  State<_EditorTabs> createState() => _EditorTabsState();
+  ConsumerState<_EditorTabs> createState() => _EditorTabsState();
 }
 
 
-class _EditorTabsState extends State<_EditorTabs> {
+class _EditorTabsState extends ConsumerState<_EditorTabs> {
+
   late final FocusScopeNode _focusScope;
   late final TextEditingController _controller;
   bool _isSaving = false;
@@ -168,6 +151,26 @@ class _EditorTabsState extends State<_EditorTabs> {
 }
 
 @override
+void didUpdateWidget(covariant _EditorTabs oldWidget) {
+  super.didUpdateWidget(oldWidget);
+
+  final newContent = widget.document.markdownContent;
+  final currentText = _controller.text;
+
+  // ✅ SOLO actualizar si el contenido realmente cambió en backend
+  if (newContent != oldWidget.document.markdownContent) {
+    // ✅ y evitar pisar lo que el usuario está escribiendo
+    if (currentText != newContent) {
+      _controller.value = TextEditingValue(
+        text: newContent,
+        selection: TextSelection.collapsed(offset: newContent.length),
+      );
+    }
+  }
+}
+
+
+@override
 void dispose() {
   _focusScope.dispose();
   _controller.dispose();
@@ -192,9 +195,7 @@ Future<void> _saveChanges() async {
     return;
   }
 
-  final currentUser = ProviderScope.containerOf(context, listen: false)
-      .read(providers.appSessionProvider)
-      .currentUser;
+final currentUser = ref.read(providers.appSessionProvider).currentUser;
 
   // ✅ 🔒 VALIDACIÓN FINAL DE LOCK (lógica)
   if (widget.document.isLockedValid &&
@@ -206,12 +207,17 @@ Future<void> _saveChanges() async {
   setState(() => _isSaving = true);
 
   try {
-    await ProviderScope.containerOf(context, listen: false)
-        .read(providers.appSessionProvider.notifier)
-        .saveDocumentAndUnlock(
-          documentId: widget.document.id,
-          markdown: _controller.text,
-        );
+   
+final latestDoc = ref.read(
+  providers.firestoreDocumentDetailProvider(widget.document.id),
+).value;
+
+await ref.read(providers.appSessionProvider.notifier)
+    .saveDocumentAndUnlock(
+      documentId: latestDoc!.id,
+      markdown: _controller.text,
+    );
+
 
     if (!mounted) return;
 
@@ -224,16 +230,18 @@ Future<void> _saveChanges() async {
       }
     });
 
-  } catch (_) {
-    if (!mounted) return;
+  
+} catch (e) {
+  if (!mounted) return;
 
+  if (e is FirebaseFunctionsException) {
+    showAppSnackBar(context, e.message ?? 'Error del servidor');
+  } else {
     showAppSnackBar(context, 'No pudimos guardar los cambios.');
-  } finally {
-    if (mounted) {
-      setState(() => _isSaving = false);
-    }
   }
 }
+
+}   //Save changes
 
 
   @override
