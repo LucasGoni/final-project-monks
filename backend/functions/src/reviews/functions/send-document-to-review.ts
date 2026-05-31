@@ -1,23 +1,18 @@
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, CallableRequest } from "firebase-functions/v2/https";
 import * as admin from "firebase-admin";
 import { getAdminFirestore } from "../../core/firebase/admin-app.js";
+import { assertAuthenticated } from "../../shared/auth/assert-authenticated.js";
+import { AppError, toHttpsError } from "../../shared/errors/app-error.js";
+import { getUserFullName } from "../../shared/users/get-user-full-name.js";
 
-export const sendDocumentToReview = onCall(async (request) => {
+export async function sendDocumentToReviewLogic(request: CallableRequest): Promise<{ success: boolean }> {
+  const auth = assertAuthenticated(request);
   const db = getAdminFirestore();
-
-  const uid = request.auth?.uid;
-  const fullName =
-    request.auth?.token?.name ||
-    request.auth?.token?.email ||
-    "";
-
-  if (!uid) {
-    throw new HttpsError("unauthenticated", "Usuario no autenticado");
-  }
+  const fullName = await getUserFullName(db, auth.uid);
 
   const { documentId } = request.data as { documentId?: string };
   if (!documentId) {
-    throw new HttpsError("invalid-argument", "Falta documentId");
+    throw new AppError("invalid-argument", "Falta documentId");
   }
 
   const docRef = db.collection("documents").doc(documentId);
@@ -26,18 +21,17 @@ export const sendDocumentToReview = onCall(async (request) => {
     const docSnap = await tx.get(docRef);
 
     if (!docSnap.exists) {
-      throw new HttpsError("not-found", "Documento no encontrado");
+      throw new AppError("not-found", "Documento no encontrado");
     }
 
     const doc = docSnap.data()!;
 
     if (doc.isDeleted) {
-      throw new HttpsError("failed-precondition", "El documento está eliminado");
+      throw new AppError("failed-precondition", "El documento está eliminado");
     }
 
-    // Only the document owner can request a review
-    if (doc.ownerId !== uid) {
-      throw new HttpsError("permission-denied", "Solo el propietario del documento puede enviarlo a revisión");
+    if (doc.ownerId !== auth.uid) {
+      throw new AppError("permission-denied", "Solo el propietario del documento puede enviarlo a revisión");
     }
 
     const existingReviewsSnap = await tx.get(
@@ -49,7 +43,7 @@ export const sendDocumentToReview = onCall(async (request) => {
     );
 
     if (!existingReviewsSnap.empty) {
-      throw new HttpsError("failed-precondition", "Ya existe una revisión pendiente");
+      throw new AppError("failed-precondition", "Ya existe una revisión pendiente");
     }
 
     const reviewRef = db.collection("reviews").doc();
@@ -57,7 +51,7 @@ export const sendDocumentToReview = onCall(async (request) => {
       id: reviewRef.id,
       documentId,
       documentName: doc.title,
-      requestedById: uid,
+      requestedById: auth.uid,
       requestedByFullName: fullName,
       status: "Pendiente",
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
@@ -66,4 +60,12 @@ export const sendDocumentToReview = onCall(async (request) => {
   });
 
   return { success: true };
+}
+
+export const sendDocumentToReview = onCall(async (request) => {
+  try {
+    return await sendDocumentToReviewLogic(request);
+  } catch (error) {
+    throw toHttpsError(error);
+  }
 });
