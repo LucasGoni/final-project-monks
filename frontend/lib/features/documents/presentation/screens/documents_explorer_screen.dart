@@ -9,10 +9,10 @@ import 'package:monk_doc/core/widgets/page_container.dart';
 import 'package:monk_doc/core/widgets/page_header.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/document_node.dart';
-import 'package:monk_doc/shared/providers/app_providers.dart';
 import 'package:monk_doc/shared/providers/firestore_provider.dart';
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
+import 'package:monk_doc/shared/controllers/document_controller.dart';
 
 /// Explorador documental con carpetas + drag & drop + rename
 class DocumentsExplorerScreen extends ConsumerStatefulWidget {
@@ -164,18 +164,16 @@ Widget listView = ListView.separated(
   separatorBuilder: (_, _) => const SizedBox(height: 12),
   itemBuilder: (context, index) {
     // ──────────────── CARPETA CONTENEDORA (PRIMER ITEM) ────────────────
-   
-
-if (currentFolderId.isNotEmpty && index == 0) {
+   if (currentFolderId.isNotEmpty && index == 0) {
   return DragTarget<String>(
     onWillAcceptWithDetails: (_) => true,
     onAcceptWithDetails: (details) async {
-      await ref
-          .read(appSessionProvider.notifier)
-          .moveDocumentToFolder(
-            documentId: details.data,
-            folderId: '', // raíz
-          );
+      final controller = ref.read(documentControllerProvider);
+
+      await controller.moveDocument(
+        documentId: details.data,
+        folderId: '', // raíz
+      );
 
       setState(() {
         _folderStack.clear(); // ✅ ir a raíz
@@ -202,7 +200,7 @@ if (currentFolderId.isNotEmpty && index == 0) {
           borderRadius: BorderRadius.circular(10),
         ),
         child: ListTile(
-          leading: const Icon(Icons.home), // raíz
+          leading: const Icon(Icons.home),
           title: const Text(
             'Documentación',
             style: TextStyle(fontWeight: FontWeight.bold),
@@ -210,7 +208,7 @@ if (currentFolderId.isNotEmpty && index == 0) {
           subtitle: const Text('Carpeta raíz'),
           onTap: () {
             setState(() {
-              _folderStack.clear(); // ✅ ir a raíz
+              _folderStack.clear();
             });
           },
         ),
@@ -230,11 +228,9 @@ final node = sortedItems[adjustedIndex];
 final updatedAtText =
     (node.updatedAt ?? '').trim();
 
-if (node.isLockExpired) {
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    ref.read(lockServiceProvider).releaseLockIfExpired(node);
-  });
-}
+final controller = ref.read(documentControllerProvider);
+controller.checkExpiredLock(node);
+
 
 Widget tile = ListTile(
   leading: Icon(
@@ -294,103 +290,96 @@ trailing: (!node.isFolder && node.isLockedValid)
     }
 
     // 📁 Carpeta → DragTarget
-    return DragTarget<String>(
-      onWillAcceptWithDetails: (_) => true,
-      onAcceptWithDetails: (details) async {
-        await ref
-            .read(appSessionProvider.notifier)
-            .moveDocumentToFolder(
-              documentId: details.data,
-              folderId: node.id,
-            );
-      },
-      builder: (context, candidateData, _) {
-        return Container(
-          decoration: BoxDecoration(
-            border: candidateData.isNotEmpty
-                ? Border.all(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .primary,
-                    width: 2,
-                  )
-                : null,
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: tile,
-        );
-      },
+return DragTarget<String>(
+  onWillAcceptWithDetails: (_) => true,
+  onAcceptWithDetails: (details) async {
+    final controller = ref.read(documentControllerProvider);
+
+    await controller.moveDocument(
+      documentId: details.data,
+      folderId: node.id,
     );
+  },
+  builder: (context, candidateData, _) {
+    return Container(
+      decoration: BoxDecoration(
+        border: candidateData.isNotEmpty
+            ? Border.all(
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary,
+                width: 2,
+              )
+            : null,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: tile,
+    );
+  },
+);
   },
 );
 
 
         /// Drag a raíz
-        if (currentFolderId.isNotEmpty) {
-          return Column(
-            children: [
-              DragTarget<DocumentNode>(
-                onWillAcceptWithDetails:
-                    (details) {
-                  return !details.data.isFolder;
-                },
-                onAcceptWithDetails:
-                    (details) async {
-                  final dragged = details.data;
+if (currentFolderId.isNotEmpty) {
+  return Column(
+    children: [
+      DragTarget<DocumentNode>(
+        onWillAcceptWithDetails: (details) {
+          return !details.data.isFolder;
+        },
+        onAcceptWithDetails: (details) async {
+          final controller = ref.read(documentControllerProvider);
 
-                  await ref
-                      .read(
-                        appSessionProvider.notifier,
-                      )
-                      .moveDocumentToFolder(
-                        documentId: dragged.id,
-                        folderId: '',
-                      );
-                },
-                builder: (
-                  context,
-                  candidateData,
-                  _,
-                ) {
-                  if (candidateData.isEmpty) {
-                    return const SizedBox
-                        .shrink();
-                  }
+          final dragged = details.data;
 
-                  return Container(
-                    width: double.infinity,
-                    padding:
-                        const EdgeInsets.all(12),
-                    margin:
-                        const EdgeInsets.only(
-                      bottom: 12,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .primary
-                          .withOpacity(0.08),
-                      border: Border.all(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .primary,
-                        width: 2,
-                      ),
-                      borderRadius:
-                          BorderRadius.circular(8),
-                    ),
-                    child: const Text(
-                      'Soltá acá para mover a la raíz',
-                      textAlign: TextAlign.center,
-                    ),
-                  );
-                },
-              ),
-
-              Expanded(child: listView),
-            ],
+          await controller.moveDocument(
+            documentId: dragged.id,
+            folderId: '',
           );
-        }
+        },
+        builder: (
+          context,
+          candidateData,
+          _,
+        ) {
+          if (candidateData.isEmpty) {
+            return const SizedBox.shrink();
+          }
+
+          return Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            margin: const EdgeInsets.only(
+              bottom: 12,
+            ),
+            decoration: BoxDecoration(
+              color: Theme.of(context)
+                  .colorScheme
+                  .primary
+                  .withOpacity(0.08),
+              border: Border.all(
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary,
+                width: 2,
+              ),
+              borderRadius:
+                  BorderRadius.circular(8),
+            ),
+            child: const Text(
+              'Soltá acá para mover a la raíz',
+              textAlign: TextAlign.center,
+            ),
+          );
+        },
+      ),
+
+      Expanded(child: listView),
+    ],
+  );
+}
 
         return listView;
       },
@@ -407,80 +396,73 @@ trailing: (!node.isFolder && node.isLockedValid)
   /// Rename carpeta
   /// ------------------------------------------------------------------
   Future<void> _showRenameFolderDialog(
-    BuildContext context,
-    DocumentNode folder,
-  ) async {
-    final controller =
-        TextEditingController(
-      text: folder.name,
-    );
+  BuildContext context,
+  DocumentNode folder,
+) async {
+  final textController = TextEditingController(
+    text: folder.name,
+  );
 
-    return showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text(
-            'Renombrar carpeta',
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) {
+      return AlertDialog(
+        title: const Text('Renombrar carpeta'),
+        content: TextField(
+          controller: textController,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: 'Nuevo nombre',
           ),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            decoration:
-                const InputDecoration(
-              hintText: 'Nuevo nombre',
-            ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancelar'),
           ),
-      actions: [
-  TextButton(
-    onPressed: () =>
-        Navigator.of(dialogContext).pop(),
-    child: const Text('Cancelar'),
-  ),
-  ElevatedButton(
-    onPressed: () async {
-      final newName = controller.text.trim();
+          ElevatedButton(
+            onPressed: () async {
+              final newName = textController.text.trim();
 
-      if (newName.isEmpty || newName == folder.name) {
-        Navigator.of(dialogContext).pop();
-        return;
-      }
+              if (newName.isEmpty || newName == folder.name) {
+                Navigator.of(dialogContext).pop();
+                return;
+              }
 
-      // ✅ 1. Actualiza en Firestore
-      await ref
-          .read(appSessionProvider.notifier)
-          .renameFolder(
-            folderId: folder.id,
-            newName: newName,
-          );
+              final controller =
+                  ref.read(documentControllerProvider);
 
-      // ✅ 2. Sincroniza el stack si la carpeta renombrada
-      // es la carpeta actual
-      if (_folderStack.isNotEmpty &&
-          _folderStack.last.id == folder.id) {
-        setState(() {
-          final current = _folderStack.last;
+              // ✅ mover lógica al controller
+              await controller.renameFolder(
+                folderId: folder.id,
+                newName: newName,
+              );
 
-          _folderStack[_folderStack.length - 1] =
-              DocumentNode(
-            id: current.id,
-            name: newName,
-            isFolder: current.isFolder,
-            path: current.path,
-            // agregá acá cualquier otro campo
-            // que tenga DocumentNode en tu modelo
-          );
-        });
-      }
+              // ✅ actualización UI (esto se queda acá)
+              if (_folderStack.isNotEmpty &&
+                  _folderStack.last.id == folder.id) {
+                setState(() {
+                  final current = _folderStack.last;
 
-      Navigator.of(dialogContext).pop();
+                  _folderStack[_folderStack.length - 1] =
+                      DocumentNode(
+                    id: current.id,
+                    name: newName,
+                    isFolder: current.isFolder,
+                    path: current.path,
+                  );
+                });
+              }
+
+              Navigator.of(dialogContext).pop();
+            },
+            child: const Text('Guardar'),
+          ),
+        ],
+      );
     },
-    child: const Text('Guardar'),
-  ),
-],
-        );
-      },
-    );
-  }
+  );
+}
 
   /// ------------------------------------------------------------------
   /// Crear carpeta
@@ -522,32 +504,25 @@ trailing: (!node.isFolder && node.isLockedValid)
                 const SizedBox(height: 24),
 
                 AppPrimaryButton(
-                  label: 'Crear',
-                  onPressed: () async {
-                    final name =
-                        controller.text
-                            .trim();
+  label: 'Crear',
+  onPressed: () async {
+    final name = controller.text.trim();
 
-                    if (name.isEmpty) {
-                      return;
-                    }
+    if (name.isEmpty) {
+      return;
+    }
 
-                    await ref
-                        .read(
-                          appSessionProvider
-                              .notifier,
-                        )
-                        .createFolder(
-                          name: name,
-                          parentId:
-                              currentFolderId,
-                        );
+    final docController =
+        ref.read(documentControllerProvider);
 
-                    Navigator.of(
-                      dialogContext,
-                    ).pop();
-                  },
-                ),
+    await docController.createFolder(
+      name: name,
+      parentId: currentFolderId,
+    );
+
+    Navigator.of(dialogContext).pop();
+  },
+),
 
                 const SizedBox(height: 12),
 
@@ -570,151 +545,124 @@ trailing: (!node.isFolder && node.isLockedValid)
   /// ------------------------------------------------------------------
   /// Crear documento
   /// ------------------------------------------------------------------
-  Future<void>
-      _showCreateDocumentDialog(
-    BuildContext context,
-  ) {
-    final controller =
-        TextEditingController();
+Future<void> _showCreateDocumentDialog(
+  BuildContext context,
+) {
+  final controller = TextEditingController();
 
-    return showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        return Dialog(
-          child: Padding(
-            padding:
-                const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize:
-                  MainAxisSize.min,
-              crossAxisAlignment:
-                  CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Nuevo documento',
-                  style: Theme.of(context)
-                      .textTheme
-                      .headlineMedium,
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) {
+      return Dialog(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Nuevo documento',
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
+              const SizedBox(height: 12),
+
+              TextField(
+                controller: controller,
+                decoration: const InputDecoration(
+                  hintText: 'Nombre del documento',
                 ),
-                const SizedBox(height: 12),
+              ),
 
-                TextField(
-                  controller: controller,
-                  decoration:
-                      const InputDecoration(
-                    hintText:
-                        'Nombre del documento',
-                  ),
-                ),
+              const SizedBox(height: 24),
 
-                const SizedBox(height: 24),
+              AppPrimaryButton(
+                label: 'Crear y abrir',
+                onPressed: () async {
+                  final name = controller.text.trim().isEmpty
+                      ? 'Nuevo documento'
+                      : controller.text.trim();
 
-                AppPrimaryButton(
-                  label: 'Crear y abrir',
-                  onPressed: () async {
-                    final name = controller
-                            .text
-                            .trim()
-                            .isEmpty
-                        ? 'Nuevo documento'
-                        : controller.text
-                            .trim();
+                  try {
+                    final docController =
+                        ref.read(documentControllerProvider);
 
-                    try {
-                      final detail =
-                          await ref
-                              .read(
-                                appSessionProvider
-                                    .notifier,
-                              )
-                              .createDocument(
-                                name,
-                                parentId:
-                                    currentFolderId,
-                              );
+                    final detail =
+                        await docController.createDocument(
+                      name: name,
+                      parentId: currentFolderId,
+                    );
 
-                      Navigator.of(
-                        dialogContext,
-                      ).pop();
+                    Navigator.of(dialogContext).pop();
 
-                      WidgetsBinding
-                          .instance
-                          .addPostFrameCallback(
-                        (_) {
-                          context.goNamed(
-                            AppRouteNames
-                                .documentEditor,
-                            pathParameters: {
-                              'documentId':
-                                  detail.id,
-                            },
-                          );
-                        },
-                      );
-                    } catch (_) {
-                      showAppSnackBar(
-                        dialogContext,
-                        'No pudimos crear el documento.',
-                      );
-                    }
-                  },
-                ),
+                    context.goNamed(
+                      AppRouteNames.documentEditor,
+                      pathParameters: {
+                        'documentId': detail.id,
+                      },
+                    );
+                  } catch (_) {
+                    showAppSnackBar(
+                      dialogContext,
+                      'No pudimos crear el documento.',
+                    );
+                  }
+                },
+              ),
 
-                const SizedBox(height: 12),
+              const SizedBox(height: 12),
 
-                AppSecondaryButton(
-                  label: 'Cancelar',
-                  onPressed: () =>
-                      Navigator.of(
-                        dialogContext,
-                      ).pop(),
-                ),
-              ],
-            ),
+              AppSecondaryButton(
+                label: 'Cancelar',
+                onPressed: () =>
+                    Navigator.of(dialogContext).pop(),
+              ),
+            ],
           ),
-        );
-      },
+        ),
+      );
+    },
+  );
+}
+
+
+Future<void> _uploadMarkdownFile(BuildContext context) async {
+  try {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['md'],
+      withData: true,
     );
-  }
 
-  Future<void> _uploadMarkdownFile(BuildContext context) async {
-    try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['md'],
-        withData: true,
-      );
+    if (result == null || result.files.isEmpty) return;
 
-      if (result == null || result.files.isEmpty) return;
+    final file = result.files.first;
 
-      final file = result.files.first;
-
-      if (file.bytes == null) {
-        showAppSnackBar(context, 'No pudimos leer el archivo.');
-        return;
-      }
-
-      final markdown = utf8.decode(file.bytes!);
-      final fileName = file.name.endsWith('.md')
-          ? file.name.substring(0, file.name.length - 3)
-          : file.name;
-
-      final detail = await ref
-          .read(appSessionProvider.notifier)
-          .createDocumentFromMarkdownFile(
-            name: fileName,
-            markdownContent: markdown,
-          );
-
-      if (!context.mounted) return;
-
-      context.goNamed(
-        AppRouteNames.documentEditor,
-        pathParameters: {'documentId': detail.id},
-      );
-    } catch (e) {
-      if (!context.mounted) return;
-      showAppSnackBar(context, 'Error al subir archivo Markdown.');
+    if (file.bytes == null) {
+      showAppSnackBar(context, 'No pudimos leer el archivo.');
+      return;
     }
+
+    final markdown = utf8.decode(file.bytes!);
+    final fileName = file.name.endsWith('.md')
+        ? file.name.substring(0, file.name.length - 3)
+        : file.name;
+
+    final controller = ref.read(documentControllerProvider);
+
+    final detail = await controller.createDocumentFromMarkdownFile(
+      name: fileName,
+      markdownContent: markdown,
+    );
+
+    if (!context.mounted) return;
+
+    context.goNamed(
+      AppRouteNames.documentEditor,
+      pathParameters: {'documentId': detail.id},
+    );
+  } catch (e) {
+    if (!context.mounted) return;
+    showAppSnackBar(context, 'Error al subir archivo Markdown.');
   }
+}
 }

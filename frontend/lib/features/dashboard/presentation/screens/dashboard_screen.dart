@@ -10,6 +10,8 @@ import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/dashboard_item.dart';
 import 'package:monk_doc/shared/models/document_node.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
+import 'package:monk_doc/features/dashboard/mappers/dashboard_document_item.dart';
+import 'package:monk_doc/shared/providers/firestore_provider.dart';
 
 
 /// Home principal del producto.
@@ -144,18 +146,7 @@ class DashboardScreen extends ConsumerWidget {
                 (doc) => Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: DashboardActionCard(
-                    item: DashboardItem(
-                      id: doc.id,
-                      title: doc.name,                     
-                        
-description: doc.isLockedValid && doc.lockedByFullName != null
-    ? '${doc.updatedLabel}\n🔒 En edición por ${doc.lockedByFullName}'
-    : doc.updatedLabel,
-
-iconKey: doc.isLockedValid ? 'lock' : 'document',
-
-
-                    ),
+                 item: DashboardDocumentItem.fromNode(doc),
                     onTap: () => context.goNamed(
                       AppRouteNames.documentDetail,
                       pathParameters: <String, String>{

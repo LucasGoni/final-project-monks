@@ -6,7 +6,8 @@ import 'package:monk_doc/core/widgets/app_text_field.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
 import 'package:monk_doc/shared/models/search_result_item.dart';
-import 'package:monk_doc/shared/providers/app_providers.dart' as providers;
+import 'package:monk_doc/features/search/mappers/search_result_item_ui.dart';
+import 'package:monk_doc/shared/providers/search_provider.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
@@ -21,7 +22,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     final AsyncValue<List<SearchResultItem>> results =
-        ref.watch(providers.firestoreSearchProvider(_query));
+    ref.watch(firestoreSearchProvider(_query));
 
     return PageContainer(
       child: Column(
@@ -54,94 +55,84 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   );
                 }
 
-                return ListView.separated(
-                  itemCount: items.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) {
-                    final result = items[index];
-                    final doc = result.doc;
+            return ListView.separated(
+  itemCount: items.length,
+  separatorBuilder: (_, _) => const SizedBox(height: 12),
+  itemBuilder: (context, index) {
+    final ui = SearchResultItemUI.from(items[index]);
 
-                    return InkWell(
-                      onTap: () => context.goNamed(
-                        AppRouteNames.documentDetail,
-                        pathParameters: <String, String>{
-                          'documentId': doc.id,
-                        },
-                      ),
+    return InkWell(
+      onTap: () => context.goNamed(
+        AppRouteNames.documentDetail,
+        pathParameters: <String, String>{
+          'documentId': ui.id,
+        },
+      ),
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          border: Border.all(
+            color: Theme.of(context).dividerColor,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 🔒 TITLE + ICON
+            Row(
+              children: [
+                Icon(
+                  ui.icon,
+                  size: 18,
+                  color: ui.iconColor,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    ui.title,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+              ],
+            ),
 
-                      child: Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: Theme.of(context).dividerColor,
-                          ),
-                        ),
+            const SizedBox(height: 8),
 
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // 🔒 TITLE + ICON
-                            Row(
-                              children: [
-                                Icon(
-                                  doc.isLockedValid
-                                      ? Icons.lock
-                                      : Icons.description,
-                                  size: 18,
-                                  color: doc.isLockedValid
-                                      ? Colors.red
-                                      : null,
-                                ),
-                                const SizedBox(width: 8),
+            // 📅 UPDATED LABEL
+            Text(
+              ui.updatedLabel,
+              style: const TextStyle(
+                fontSize: 12,
+                color: Colors.grey,
+              ),
+            ),
 
-                                Expanded(
-                                  child: Text(
-                                    doc.name,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleLarge,
-                                  ),
-                                ),
-                              ],
-                            ),
+            const SizedBox(height: 6),
 
-                            const SizedBox(height: 8),
+            // 📂 LOCATION
+            Text(
+              ui.path,
+              style: const TextStyle(fontSize: 12),
+            ),
 
-                            // 📅 UPDATED LABEL
-                            Text(
-                              doc.updatedLabel,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey,
-                              ),
-                            ),
-
-                            const SizedBox(height: 6),
-
-                            // 📂 LOCATION
-                            Text(
-                              doc.path,
-                              style: const TextStyle(fontSize: 12),
-                            ),
-
-                            // 🔒 LOCK DETAIL
-                            if (doc.lockLabel != null)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 6),
-                                child: Text(
-                                  doc.lockLabel!,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.red,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                );
+            // 🔒 LOCK DETAIL
+            if (ui.lockLabel != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  ui.lockLabel!,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Colors.red,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  },
+);
               },
             ),
           ),

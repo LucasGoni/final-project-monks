@@ -8,6 +8,7 @@ import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
 import 'package:monk_doc/shared/models/document_version.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
+import 'package:monk_doc/shared/providers/firestore_provider.dart';
 
 /// Presenta la confirmación previa a restaurar una versión.
 class RestoreVersionScreen extends ConsumerStatefulWidget {

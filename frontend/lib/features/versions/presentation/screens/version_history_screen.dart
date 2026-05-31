@@ -9,7 +9,7 @@ import 'package:monk_doc/core/widgets/page_container.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/document_detail.dart';
 import 'package:monk_doc/shared/models/document_version.dart';
-import 'package:monk_doc/shared/providers/app_providers.dart';
+import 'package:monk_doc/shared/providers/firestore_provider.dart';
 
 
 /// ---------------------------------------------------------------------------

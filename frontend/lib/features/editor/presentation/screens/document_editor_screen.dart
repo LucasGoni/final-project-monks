@@ -8,12 +8,12 @@ import 'package:monk_doc/core/widgets/app_feedback.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/breadcrumbs.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
-
 import 'package:monk_doc/features/documents/presentation/widgets/document_markdown_card.dart';
 import 'package:monk_doc/features/documents/presentation/widgets/document_metadata_card.dart';
-
 import 'package:monk_doc/shared/models/document_detail.dart';
-import 'package:monk_doc/shared/providers/app_providers.dart' as providers;
+import 'package:monk_doc/shared/controllers/document_controller.dart';
+import 'package:monk_doc/shared/providers/firestore_provider.dart';
+
 
 /// ✅ Editor reactivo: usa StreamProvider para mantener sincronización en tiempo real
 class DocumentEditorScreen extends ConsumerStatefulWidget {
@@ -31,83 +31,55 @@ class DocumentEditorScreen extends ConsumerStatefulWidget {
 
 class _DocumentEditorScreenState
     extends ConsumerState<DocumentEditorScreen> {
-      bool _lockRequested = false; //
 
-@override
-Widget build(BuildContext context) {
-  final docAsync = ref.watch(
-    providers.firestoreDocumentDetailProvider(widget.documentId),
-  );
+  @override
+  void initState() {
+    super.initState();
 
-  return PageContainer(
-    child: docAsync.when(
-      loading: () => const LoadingStateView(),
-      error: (_, __) => const ErrorStateView(
-        message: 'No pudimos abrir el editor.',
-      ),
-      data: (doc) {
-        final currentUser =
-            ref.read(providers.appSessionProvider).currentUser;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final controller = ref.read(documentControllerProvider);
 
-        // ✅ bloquear entrada si lock válido (otro usuario)
-        if (doc.isLockedValid && doc.lockedByUserId != currentUser.id) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!context.mounted) return;
+      final result =
+          await controller.openDocumentForEdit(widget.documentId);
 
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(doc.lockLabel ?? 'Documento en edición')),
-            );
+      if (!mounted) return;
 
-            context.pop();
-          });
-          return const SizedBox();
-        }
+      if (!result.canEdit) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(result.message ?? 'No podés editar'),
+          ),
+        );
 
-        // ✅ 🔒 LOCK AUTOMÁTICO AL ENTRAR
-     
+        context.pop();
+      }
+    });
+  }
 
-else if (!doc.isLockedValid && !_lockRequested) {
-  _lockRequested = true;
-
-  WidgetsBinding.instance.addPostFrameCallback((_) async {
-    try {
-      await ref.read(providers.appSessionProvider.notifier).lockDocument(
-        documentId: doc.id,
-      );
-    } 
-catch (_) {
-  _lockRequested = false; // 👈 CLAVE
-
-  if (!context.mounted) return;
-
-  ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(content: Text('Documento en edición')),
-  );
-
-  context.pop();
-}
-
-  });
-}
-
-
-
-       
-return _EditorTabs(
-  key: ValueKey(doc.id + doc.versionLabel),
-  document: doc,
+  @override
+  Widget build(BuildContext context) {
+ 
+final docAsync = ref.watch(
+  firestoreDocumentDetailProvider(widget.documentId),
 );
 
-      },
-    ),
-  );
+
+    return PageContainer(
+      child: docAsync.when(
+        loading: () => const LoadingStateView(),
+        error: (_, __) => const ErrorStateView(
+          message: 'No pudimos abrir el editor.',
+        ),
+        data: (doc) {
+          return _EditorTabs(
+            key: ValueKey(doc.id + doc.versionLabel),
+            document: doc,
+          );
+        },
+      ),
+    );
+  }
 }
-
-
-
-
-}
-
 class _EditorTabs extends ConsumerStatefulWidget {
   const _EditorTabs({
     required this.document,
@@ -195,53 +167,39 @@ Future<void> _saveChanges() async {
     return;
   }
 
-final currentUser = ref.read(providers.appSessionProvider).currentUser;
-
-  // ✅ 🔒 VALIDACIÓN FINAL DE LOCK (lógica)
-  if (widget.document.isLockedValid &&
-      widget.document.lockedByUserId != currentUser.id) {
-    showAppSnackBar(context, 'Documento bloqueado');
-    return;
-  }
-
   setState(() => _isSaving = true);
 
   try {
-   
-final latestDoc = ref.read(
-  providers.firestoreDocumentDetailProvider(widget.document.id),
-).value;
-
-await ref.read(providers.appSessionProvider.notifier)
-    .saveDocumentAndUnlock(
-      documentId: latestDoc!.id,
-      markdown: _controller.text,
+    await ref.read(documentControllerProvider).saveDocument(
+      documentId: widget.document.id,
+      content: _controller.text,
     );
-
 
     if (!mounted) return;
 
     showAppSnackBar(context, 'Cambios guardados.');
 
-    // ✅ navegación segura
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         context.go('/documents');
       }
     });
+  } catch (e) {
+    if (!mounted) return;
 
-  
-} catch (e) {
-  if (!mounted) return;
-
-  if (e is FirebaseFunctionsException) {
-    showAppSnackBar(context, e.message ?? 'Error del servidor');
-  } else {
-    showAppSnackBar(context, 'No pudimos guardar los cambios.');
+    if (e is FirebaseFunctionsException) {
+      showAppSnackBar(context, e.message ?? 'Error del servidor');
+    } else {
+      showAppSnackBar(context, 'No pudimos guardar los cambios.');
+    }
+  } finally {
+    if (mounted) {
+      setState(() => _isSaving = false);
+    }
   }
 }
 
-}   //Save changes
+ //Save changes
 
 
   @override

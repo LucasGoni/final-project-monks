@@ -7,7 +7,7 @@ import 'package:monk_doc/core/widgets/app_buttons.dart';
 import 'package:monk_doc/core/widgets/app_feedback.dart';
 import 'package:monk_doc/core/widgets/app_text_field.dart';
 import 'package:monk_doc/features/auth/presentation/widgets/auth_shell.dart';
-import 'package:monk_doc/shared/providers/app_providers.dart';
+import 'package:monk_doc/shared/providers/firebase_providers.dart';
 
 /// Presenta el flujo de recuperación de contraseña.
 class ForgotPasswordScreen extends ConsumerStatefulWidget {

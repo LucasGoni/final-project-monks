@@ -8,6 +8,7 @@ import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/app_user.dart';
 import 'package:monk_doc/shared/models/user_role.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
+import 'package:monk_doc/shared/providers/users_provider.dart';
 
 class RolesPermissionsScreen extends ConsumerWidget {
   const RolesPermissionsScreen({required this.variant, super.key});

@@ -7,7 +7,7 @@ import 'package:monk_doc/core/widgets/page_container.dart';
 import 'package:monk_doc/core/widgets/status_chip.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/review_request.dart';
-import 'package:monk_doc/shared/providers/app_providers.dart';
+import 'package:monk_doc/shared/providers/firestore_provider.dart';
 
 /// Muestra las solicitudes de revisión agrupadas por estado.
 class ReviewRequestsScreen extends ConsumerWidget {

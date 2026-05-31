@@ -8,6 +8,7 @@ import 'package:monk_doc/core/widgets/page_container.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/review_request.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
+import 'package:monk_doc/shared/providers/firestore_provider.dart';
 
 class ReviewDetailScreen extends ConsumerWidget {
   const ReviewDetailScreen({
@@ -245,33 +246,6 @@ class _DecisionRow extends StatelessWidget {
     );
   }
 }
-
-class _VersionPreviewCard extends StatelessWidget {
-  const _VersionPreviewCard({required this.title, required this.content});
-
-  final String title;
-  final String content;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 16),
-          Text(content),
-        ],
-      ),
-    );
-  }
-}
-
 class _GitDiffPreview extends StatelessWidget {
   const _GitDiffPreview({required this.oldContent, required this.newContent});
 

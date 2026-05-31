@@ -12,6 +12,8 @@ import 'package:monk_doc/features/documents/presentation/widgets/document_metada
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/document_detail.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
+import 'package:monk_doc/shared/controllers/document_controller.dart';
+import 'package:monk_doc/shared/providers/firestore_provider.dart';
 
 class DocumentDetailScreen extends ConsumerWidget {
   const DocumentDetailScreen({
@@ -51,191 +53,187 @@ class _DocumentView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final currentUser = ref.read(appSessionProvider).currentUser;
-
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
-final session = ref.read(appSessionProvider.notifier);
 
-final canEditNow = session.canEditNow(document);
-final canUnlock = session.canUnlockDocument(document);
+final controller = ref.read(documentControllerProvider);
+final permissions = controller.getPermissions(document);
+
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////
 
-    return ListView(
-      children: [
-        Breadcrumbs(text: '${document.category} / ${document.title}'),
-        const SizedBox(height: 16),
+return ListView(
+  children: [
+    Breadcrumbs(text: '${document.category} / ${document.title}'),
+    const SizedBox(height: 16),
 
-        Text(
-          document.title,
-          style: Theme.of(
-            context,
-          ).textTheme.displaySmall?.copyWith(fontSize: 28),
-        ),
-
-        // 🔒 Indicador de bloqueo
-
-if (session.isLockedByOther(document))
-
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Row(
-              children: [
-                const Icon(Icons.lock, color: Colors.orange),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Documento en edición por '
-                    '${document.lockedByFullName ?? 'otro usuario'}',
-                    style: const TextStyle(
-                      color: Colors.orange,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // 🚨 Banner visible de documento bloqueado
-if (document.isLockedValid)
-  Padding(
-    padding: const EdgeInsets.only(top: 16, bottom: 8),
-    child: Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 12,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.red.withOpacity(0.12),
-        border: Border.all(color: Colors.red),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.lock, color: Colors.red),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Documento bloqueado. Edición en curso...',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyLarge
-                  ?.copyWith(
-                    color: Colors.red,
-                    fontWeight: FontWeight.w600,
-                  ),
-            ),
-          ),
-        ],
-      ),
+    Text(
+      document.title,
+      style: Theme.of(context)
+          .textTheme
+          .displaySmall
+          ?.copyWith(fontSize: 28),
     ),
-  ),
-        const SizedBox(height: 20),
 
-        DocumentMetadataCard(document: document),
-
-        const SizedBox(height: 20),
-
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    // 🔒 Indicador de bloqueo
+    if (permissions.isLockedByOther)
+      Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Row(
           children: [
-            // ⬅️ Grupo izquierdo
-            SizedBox(
-              width: 150,
-              child: AppPrimaryButton(
-                label: 'Editar',
-        
-onPressed: canEditNow
-  ? () => _onEditPressed(context, ref, document)
-  : null,
-
-              ),
-            ),
-
-            const SizedBox(width: 12),
-
-            SizedBox(
-              width: 180,
-              child: AppSecondaryButton(
-                label: 'Historial',
-                onPressed: () => context.goNamed(
-                  AppRouteNames.versionsHistory,
-                  pathParameters: {'documentId': document.id},
-                ),
-              ),
-            ),
-
-            const SizedBox(width: 12),
-
-SizedBox(
-  width: 200,
-  child: AppSecondaryButton(
-    label: 'Enviar a revisión',
-    onPressed: session.canSubmitReview(document)
-        ? () => _onSendToReview(context, ref, document)
-        : null,
-  ),
-),
-
-            if (canUnlock) ...[
-              const SizedBox(width: 12),
-              SizedBox(
-                width: 180,
-                child: AppSecondaryButton(
-                  label: 'Desbloquear',
-                 onPressed: () => _onUnlockPressed(context, ref, document),
-
-                ),
-              ),
-            ],
-
-            // 👉 Empuja Eliminar al extremo derecho
-            const Spacer(),
-
-            // 🗑️ Eliminar documento (derecha, rojo, recto, mismo tamaño)
-            // 🗑️ Eliminar documento (mismo tamaño que los demás)
-            SizedBox(
-              width: 200,
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: canEditNow
-                      ? () => _confirmDelete(context, ref, document)
-                      : null,
-                  splashColor: Colors.red.withOpacity(0.1),
-                  child: Container(
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 18, // ✅ MISMO padding que AppSecondaryButton
-                    ),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: Colors.red),
-                      borderRadius: BorderRadius.zero,
-                    ),
-                    child: const Text(
-                      'Eliminar',
-                      style: TextStyle(
-                        color: Colors.red,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
+            const Icon(Icons.lock, color: Colors.orange),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Documento en edición por '
+                '${document.lockedByFullName ?? 'otro usuario'}',
+                style: const TextStyle(
+                  color: Colors.orange,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
           ],
         ),
+      ),
 
-        const SizedBox(height: 28),
-        const Text('Contenido'),
-        const SizedBox(height: 8),
-        const Divider(thickness: 2),
+    // 🚨 Banner visible de documento bloqueado
+    if (document.isLockedValid)
+      Padding(
+        padding: const EdgeInsets.only(top: 16, bottom: 8),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 12,
+          ),
+          decoration: BoxDecoration(
+            color: Colors.red.withOpacity(0.12),
+            border: Border.all(color: Colors.red),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.lock, color: Colors.red),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Documento bloqueado. Edición en curso...',
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodyLarge
+                      ?.copyWith(
+                        color: Colors.red,
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
 
-        DocumentMarkdownCard(markdown: document.markdownContent),
+    const SizedBox(height: 20),
+
+    DocumentMetadataCard(document: document),
+
+    const SizedBox(height: 20),
+
+    Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // ⬅️ Botón editar
+        SizedBox(
+          width: 150,
+          child: AppPrimaryButton(
+            label: 'Editar',
+            onPressed: permissions.canEdit
+                ? () => _onEditPressed(context, ref, document)
+                : null,
+          ),
+        ),
+
+        const SizedBox(width: 12),
+
+        SizedBox(
+          width: 180,
+          child: AppSecondaryButton(
+            label: 'Historial',
+            onPressed: () => context.goNamed(
+              AppRouteNames.versionsHistory,
+              pathParameters: {'documentId': document.id},
+            ),
+          ),
+        ),
+
+        const SizedBox(width: 12),
+
+        SizedBox(
+  width: 200,
+  child: AppSecondaryButton(
+    label: 'Enviar a revisión',
+    onPressed: permissions.canSubmitReview
+        ? () => _onSendToReview(context, ref, document)
+        : null,
+  ),
+),
+
+        if (permissions.canUnlock) ...[
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 180,
+            child: AppSecondaryButton(
+              label: 'Desbloquear',
+              onPressed: () =>
+                  _onUnlockPressed(context, ref, document),
+            ),
+          ),
+        ],
+
+        const Spacer(),
+
+        // 🗑️ Eliminar
+        SizedBox(
+          width: 200,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: permissions.canEdit
+                  ? () => _confirmDelete(context, ref, document)
+                  : null,
+              splashColor: Colors.red.withOpacity(0.1),
+              child: Container(
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 18,
+                ),
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.red),
+                  borderRadius: BorderRadius.zero,
+                ),
+                child: const Text(
+                  'Eliminar',
+                  style: TextStyle(
+                    color: Colors.red,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ],
-    );
+    ),
+
+    const SizedBox(height: 28),
+    const Text('Contenido'),
+    const SizedBox(height: 8),
+    const Divider(thickness: 2),
+
+    DocumentMarkdownCard(markdown: document.markdownContent),
+  ],
+);
+
   }
 }
 
@@ -260,26 +258,24 @@ Future<void> _onSendToReview(
   }
 }
 
-
 Future<void> _onUnlockPressed(
   BuildContext context,
   WidgetRef ref,
   DocumentDetail document,
 ) async {
   try {
-    await ref.read(appSessionProvider.notifier)
-        .tryUnlockDocument(document);
+    await ref
+        .read(documentControllerProvider)
+        .unlockDocument(document);
 
     if (!context.mounted) return;
 
     showAppSnackBar(context, 'Documento desbloqueado.');
-
   } catch (e) {
     if (!context.mounted) return;
     showAppSnackBar(context, e.toString());
   }
 }
-
 Future<void> _confirmDelete(
   BuildContext context,
   WidgetRef ref,
@@ -333,16 +329,14 @@ Future<void> _onDeletePressed(
 
 
 
-
 Future<void> _onEditPressed(
   BuildContext context,
   WidgetRef ref,
   DocumentDetail document,
 ) async {
   try {
-    await ref.read(appSessionProvider.notifier).tryEditDocument(
-      document: document,
-    );
+    await ref.read(documentControllerProvider)
+        .openDocumentForEdit(document.id);
 
     if (!context.mounted) return;
 
@@ -350,7 +344,6 @@ Future<void> _onEditPressed(
       AppRouteNames.documentEditor,
       pathParameters: {'documentId': document.id},
     );
-
   } catch (e) {
     if (!context.mounted) return;
     showAppSnackBar(context, e.toString());
