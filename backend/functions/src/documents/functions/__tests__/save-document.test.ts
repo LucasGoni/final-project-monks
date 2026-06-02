@@ -111,4 +111,35 @@ describe("saveDocumentLogic", () => {
       saveDocumentLogic(makeRequest({ documentId: "doc-1", markdown: "# Content" }))
     ).rejects.toThrow("Documento en edición");
   });
+
+  it("includes category and parentId in tx.update when both are provided", async () => {
+    mockTx.get
+      .mockResolvedValueOnce({ data: () => baseDoc })
+      .mockResolvedValueOnce({ data: () => ({ role: "editor" }) });
+
+    await saveDocumentLogic(
+      makeRequest({ documentId: "doc-1", markdown: "new content", category: "Engineering", parentId: "folder-1" })
+    );
+
+    expect(mockTx.update).toHaveBeenCalledWith(
+      mockDocRef,
+      expect.objectContaining({
+        markdownContent: "new content",
+        category: "Engineering",
+        parentId: "folder-1",
+      })
+    );
+  });
+
+  it("does NOT include category or parentId in tx.update when they are absent", async () => {
+    mockTx.get
+      .mockResolvedValueOnce({ data: () => baseDoc })
+      .mockResolvedValueOnce({ data: () => ({ role: "editor" }) });
+
+    await saveDocumentLogic(makeRequest({ documentId: "doc-1", markdown: "new content" }));
+
+    const updatePayload = mockTx.update.mock.calls[0][1];
+    expect(updatePayload).not.toHaveProperty("category");
+    expect(updatePayload).not.toHaveProperty("parentId");
+  });
 });

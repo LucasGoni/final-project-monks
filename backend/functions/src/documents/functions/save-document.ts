@@ -14,10 +14,14 @@ export async function saveDocumentLogic(request: CallableRequest): Promise<{ suc
     documentId,
     markdown,
     releaseLock = false,
+    category,
+    parentId,
   } = request.data as {
     documentId: string;
     markdown: string;
     releaseLock?: boolean;
+    category?: string;
+    parentId?: string;
   };
 
   const docRef = db.collection("documents").doc(documentId);
@@ -68,6 +72,8 @@ export async function saveDocumentLogic(request: CallableRequest): Promise<{ suc
 
     tx.update(docRef, {
       markdownContent: markdown,
+      ...(category !== undefined && { category }),
+      ...(parentId !== undefined && { parentId }),
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       updatedByUid: auth.uid,
       versionNumber: nextVersion,
