@@ -4,10 +4,10 @@ export { bootstrapUserSessionFunction as bootstrapUserSession } from './auth/fun
 export { setUserRoleFunction as setUserRole } from './auth/functions/set-user-role.js';
 export { setUserStatusFunction as setUserStatus } from './auth/functions/set-user-status.js';
 export { saveDocument } from './documents/functions/save-document.js';
-export { lockDocument } from "./documents/functions/lockDocument.js";
-export { unlockDocument } from "./documents/functions/unlockDocument.js";
-export { deleteDocument } from "./documents/functions/deleteDocument.js";
-export { restoreDocumentVersion } from "./documents/functions/restoreDocumentVersion.js";
+export { lockDocument } from "./documents/functions/lock-document.js";
+export { unlockDocument } from "./documents/functions/unlock-document.js";
+export { deleteDocument } from "./documents/functions/delete-document.js";
+export { restoreDocumentVersion } from "./documents/functions/restore-document-version.js";
 export { sendDocumentToReview } from './reviews/functions/send-document-to-review.js';
 export { approveReviewRequest } from './reviews/functions/approve-review-request.js';
 export { rejectReviewRequest } from './reviews/functions/reject-review-request.js';

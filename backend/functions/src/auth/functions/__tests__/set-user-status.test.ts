@@ -1,7 +1,10 @@
 import type { CallableRequest } from 'firebase-functions/v2/https';
 import { setUserStatusLogic } from '../set-user-status';
 
-jest.mock('../../../core/firebase/admin-app');
+jest.mock('../../../core/firebase/admin-app', () => ({ getAdminFirestore: jest.fn() }));
+jest.mock('../../../shared/auth/assert-admin', () => ({
+  assertAdmin: jest.fn().mockResolvedValue({ uid: 'admin-uid' }),
+}));
 jest.mock('../../../users/data/firestore-user-profile.repository');
 jest.mock('../../../users/services/provision-user-profile.service');
 

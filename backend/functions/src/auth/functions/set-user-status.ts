@@ -16,7 +16,7 @@ const ALLOWED_STATUSES: ReadonlySet<UserStatus> = new Set([
 
 /// Permite a un admin actualizar el estado de acceso de un usuario.
 export async function setUserStatusLogic(request: CallableRequest) {
-  assertAdmin(request);
+  await assertAdmin(request);
   const uid = String(request.data?.uid ?? '');
   const status = String(request.data?.status ?? '') as UserStatus;
 
