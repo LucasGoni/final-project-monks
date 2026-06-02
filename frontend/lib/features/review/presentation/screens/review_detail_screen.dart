@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:monk_doc/core/router/app_route_names.dart';
 import 'package:monk_doc/core/theme/app_colors.dart';
 import 'package:monk_doc/core/widgets/app_buttons.dart';
-import 'package:monk_doc/core/widgets/app_feedback.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
@@ -65,7 +66,7 @@ class _ReviewDetailView extends ConsumerWidget {
                     width: 140,
                     child: AppPrimaryButton(
                       label: 'Aprobar',
-                      onPressed: () => _showDecisionModal(context),
+                      onPressed: () => _confirmApproveDialog(context, ref),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -73,7 +74,7 @@ class _ReviewDetailView extends ConsumerWidget {
                     width: 140,
                     child: AppPrimaryButton(
                       label: 'Rechazar',
-                      onPressed: () => _showDecisionModal(context),
+                      onPressed: () => _confirmRejectDialog(context, ref),
                     ),
                   ),
                 ],
@@ -127,147 +128,71 @@ class _ReviewDetailView extends ConsumerWidget {
     );
   }
 
-  Future<void> _showDecisionModal(BuildContext context) {
+  Future<void> _confirmApproveDialog(BuildContext context, WidgetRef ref) {
     return showDialog<void>(
       context: context,
       builder: (dialogContext) {
-        return Consumer(
-          builder: (_, ref, _) {
-            // ✅ CAST EXPLÍCITO → NO vuelve a romper
-            final controller = ref.read(appSessionProvider.notifier);
+        return AlertDialog(
+          title: const Text('Aprobar documento'),
+          content: const Text('¿Confirmás que querés aprobar este documento?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final controller = ref.read(appSessionProvider.notifier);
+                await controller.approveReview(review.id);
 
-            return Dialog(
-              backgroundColor: Colors.transparent,
-              child: Container(
-                padding: const EdgeInsets.all(28),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _DecisionRow(
-                      color: AppColors.success,
-                      icon: Icons.check,
-                      title: 'Aprobar documento',
-                      message: 'El documento será marcado como aprobado.',
-                      buttonLabel: 'Aprobar',
-                      onPressed: () async {
-                        await controller.approveReview(review.id);
+                if (!context.mounted) return;
 
-                        if (!context.mounted) return;
-                        Navigator.of(dialogContext).pop();
-                        showAppSnackBar(context, 'Documento aprobado.');
-                      },
-                    ),
-                    const SizedBox(height: 24),
-                    _DecisionRow(
-                      color: AppColors.danger,
-                      icon: Icons.close,
-                      title: 'Rechazar documento',
-                      message: 'El documento será devuelto al autor.',
-                      buttonLabel: 'Rechazar',
-                      onPressed: () async {
-                        await controller.rejectReview(review.id);
+                Navigator.of(dialogContext).pop();
 
-                        if (!context.mounted) return;
-                        Navigator.of(dialogContext).pop();
-                        showAppSnackBar(context, 'Documento rechazado.');
-                      },
-                    ),
-                    const SizedBox(height: 20),
-                    TextButton(
-                      onPressed: () => Navigator.of(dialogContext).pop(),
-                      child: const Text('Cerrar'),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
+                context.goNamed(
+                  AppRouteNames.documentDetail,
+                  pathParameters: {'documentId': review.documentId},
+                );
+              },
+              child: const Text('Aprobar'),
+            ),
+          ],
         );
       },
     );
   }
-}
 
-class _DecisionRow extends StatelessWidget {
-  const _DecisionRow({
-    required this.color,
-    required this.icon,
-    required this.title,
-    required this.message,
-    required this.buttonLabel,
-    required this.onPressed,
-  });
-
-  final Color color;
-  final IconData icon;
-  final String title;
-  final String message;
-  final String buttonLabel;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        CircleAvatar(
-          radius: 26,
-          backgroundColor: Colors.transparent,
-          child: Icon(icon, color: color, size: 42),
-        ),
-        const SizedBox(width: 18),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: Theme.of(context).textTheme.headlineMedium),
-              const SizedBox(height: 10),
-              Text(message),
-            ],
-          ),
-        ),
-        const SizedBox(width: 16),
-        SizedBox(
-          width: 140,
-          child: ElevatedButton(
-            onPressed: onPressed,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: color,
-              foregroundColor: Colors.black,
+  Future<void> _confirmRejectDialog(BuildContext context, WidgetRef ref) {
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Rechazar documento'),
+          content: const Text('¿Confirmás que querés rechazar este documento?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancelar'),
             ),
-            child: Text(buttonLabel),
-          ),
-        ),
-      ],
-    );
-  }
-}
+            FilledButton(
+              onPressed: () async {
+                final controller = ref.read(appSessionProvider.notifier);
+                await controller.rejectReview(review.id);
 
-class _VersionPreviewCard extends StatelessWidget {
-  const _VersionPreviewCard({required this.title, required this.content});
+                if (!context.mounted) return;
 
-  final String title;
-  final String content;
+                Navigator.of(dialogContext).pop();
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 16),
-          Text(content),
-        ],
-      ),
+                context.goNamed(
+                  AppRouteNames.documentDetail,
+                  pathParameters: {'documentId': review.documentId},
+                );
+              },
+              child: const Text('Rechazar'),
+            ),
+          ],
+        );
+      },
     );
   }
 }

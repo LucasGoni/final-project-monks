@@ -59,6 +59,15 @@ final session = ref.read(appSessionProvider.notifier);
 final canEditNow = session.canEditNow(document);
 final canUnlock = session.canUnlockDocument(document);
 
+final hasUnpublishedChanges =
+    document.markdownContent.trim().isNotEmpty &&
+    document.markdownContent.trim() !=
+        document.publishedMarkdownContent.trim();
+
+final unpublishedChangesMessage = document.status == 'Rechazado'
+    ? 'Este documento tiene cambios rechazados. Revisá el feedback y corregilo antes de volver a enviarlo a revisión.'
+    : 'Este documento tiene cambios sin publicar. Enviá el documento a revisión para que puedan aprobarlos.';
+
 ///////////////////////////////////////////////////////////////////////////////////////////////////////
 
     return ListView(
@@ -134,6 +143,34 @@ if (document.isLockedValid)
         const SizedBox(height: 20),
 
         DocumentMetadataCard(document: document),
+
+        if (hasUnpublishedChanges) ...[
+          const SizedBox(height: 16),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              color: Colors.orange.withValues(alpha: 0.12),
+              border: Border.all(color: Colors.orange),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.warning_amber_rounded, color: Colors.orange),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    unpublishedChangesMessage,
+                    style: const TextStyle(
+                      color: Colors.orange,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
 
         const SizedBox(height: 20),
 
@@ -254,9 +291,22 @@ Future<void> _onSendToReview(
     showAppSnackBar(context, 'Documento enviado a revisión.');
     context.goNamed(AppRouteNames.reviewRequests);
 
-  } catch (e) {
+  } catch (error) {
     if (!context.mounted) return;
-    showAppSnackBar(context, e.toString());
+
+    if (error is ReviewAlreadyPendingException) {
+      await showInfoDialog(
+        context: context,
+        title: 'Revisión pendiente',
+        message: 'Este documento ya fue enviado a revisión y todavía está pendiente de aprobación o rechazo.',
+      );
+    } else {
+      await showInfoDialog(
+        context: context,
+        title: 'No pudimos enviar el documento',
+        message: 'No se pudo enviar el documento a revisión. Verificá que tenga cambios nuevos y que no exista una revisión pendiente.',
+      );
+    }
   }
 }
 
