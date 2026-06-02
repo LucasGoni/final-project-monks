@@ -5,6 +5,38 @@ import 'package:monk_doc/shared/providers/app_providers.dart';
 import 'package:monk_doc/shared/utils/timestamp_utils.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
 
+/// 📁 Lista todas las carpetas (isFolder == true, no eliminadas)
+final firestoreFoldersProvider =
+    StreamProvider<List<DocumentNode>>((ref) {
+  final firestore = ref.read(firebaseFirestoreProvider);
+
+  return firestore
+      .collection('documents')
+      .where('isDeleted', isEqualTo: false)
+      .where('isFolder', isEqualTo: true)
+      .snapshots()
+      .map((snapshot) {
+        return snapshot.docs.map((doc) {
+          final data = doc.data();
+          final title = (data['title'] ?? 'Sin título') as String;
+
+          return DocumentNode(
+            id: doc.id,
+            name: title,
+            isFolder: true,
+            parentId: data['parentId'] as String?,
+            path: title,
+
+            // ✅ Timestamp → String (la UI nunca ve Firestore)
+            updatedAt: formatTimestamp(data['updatedAt']),
+
+            createdBy: data['createdBy'] as String?,
+          );
+        }).toList()
+          ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      });
+});
+
 /// 📁 Lista documentos y carpetas según parentId
 final firestoreDocumentsByParentProvider =
     StreamProvider.family<List<DocumentNode>, String>((ref, parentId) {

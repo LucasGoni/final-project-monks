@@ -175,6 +175,7 @@ if (currentFolderId.isNotEmpty && index == 0) {
           .moveDocumentToFolder(
             documentId: details.data,
             folderId: '', // raíz
+            category: 'Documentación',
           );
 
       setState(() {
@@ -302,6 +303,7 @@ trailing: (!node.isFolder && node.isLockedValid)
             .moveDocumentToFolder(
               documentId: details.data,
               folderId: node.id,
+              category: node.name,
             );
       },
       builder: (context, candidateData, _) {
@@ -345,6 +347,7 @@ trailing: (!node.isFolder && node.isLockedValid)
                       .moveDocumentToFolder(
                         documentId: dragged.id,
                         folderId: '',
+                        category: 'Documentación',
                       );
                 },
                 builder: (
@@ -631,6 +634,7 @@ trailing: (!node.isFolder && node.isLockedValid)
                                 name,
                                 parentId:
                                     currentFolderId,
+                                category: currentFolderName ?? 'Documentación',
                               );
 
                       Navigator.of(
@@ -704,6 +708,8 @@ trailing: (!node.isFolder && node.isLockedValid)
           .createDocumentFromMarkdownFile(
             name: fileName,
             markdownContent: markdown,
+            category: currentFolderName ?? 'Documentación',
+            parentId: currentFolderId,
           );
 
       if (!context.mounted) return;
