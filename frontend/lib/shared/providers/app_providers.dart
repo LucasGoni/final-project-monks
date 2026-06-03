@@ -294,6 +294,8 @@ Future<void> trySendDocumentToReview(
 Future<void> saveDocumentAndUnlock({
   required String documentId,
   required String markdown,
+  String? category,
+  String? parentId,
 }) async {
   final callable = _functions.httpsCallable('saveDocument');
 
@@ -301,6 +303,8 @@ Future<void> saveDocumentAndUnlock({
     "documentId": documentId,
     "markdown": markdown,
     "releaseLock": true,
+    if (category != null) "category": category,
+    if (parentId != null) "parentId": parentId,
   });
 }
 /////////////////////////////////////////////////////////////////////////////////////Cloud Function para guardar documento (con unlock automático)
@@ -320,10 +324,12 @@ Future<void> unlockDocument({
   Future<void> moveDocumentToFolder({
     required String documentId,
     required String folderId,
+    required String category,
   }) async {
     final firestore = ref.read(firebaseFirestoreProvider);
     await firestore.collection('documents').doc(documentId).update({
       'parentId': folderId,
+      'category': category,
     });
   }
 
@@ -380,6 +386,7 @@ Future<void> unlockDocument({
 Future<DocumentDetail> createDocument(
   String name, {
   String parentId = '',
+  String category = 'Documentación',
 }) async {
   final user = _auth.currentUser;
   if (user == null) {
@@ -394,7 +401,7 @@ Future<DocumentDetail> createDocument(
   final detail = DocumentDetail(
     id: docRef.id,
     title: name,
-    category: 'Guías',
+    category: category,
     parentId: parentId,
     markdownContent: '# $name\n\nEmpezá a escribir acá.',
     versionLabel: initialVersionLabel,
@@ -458,6 +465,7 @@ Future<DocumentDetail> createDocumentFromMarkdownFile({
   required String name,
   required String markdownContent,
   String parentId = '',
+  String category = 'Guías',
 }) async {
   final user = _auth.currentUser;
   if (user == null) throw Exception('Usuario no autenticado');
@@ -470,7 +478,7 @@ Future<DocumentDetail> createDocumentFromMarkdownFile({
   final detail = DocumentDetail(
     id: docRef.id,
     title: name,
-    category: 'Guías',
+    category: category,
     parentId: parentId,
     markdownContent: markdownContent,
     versionLabel: initialVersionLabel,
