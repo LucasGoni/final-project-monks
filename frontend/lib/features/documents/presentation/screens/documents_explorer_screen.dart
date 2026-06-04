@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:monk_doc/core/notifications/app_notifications.dart';
 import 'package:monk_doc/core/router/app_route_names.dart';
 import 'package:monk_doc/core/widgets/app_buttons.dart';
-import 'package:monk_doc/core/widgets/app_feedback.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
 import 'package:monk_doc/core/widgets/page_header.dart';
@@ -637,6 +637,10 @@ trailing: (!node.isFolder && node.isLockedValid)
                                 category: currentFolderName ?? 'Documentación',
                               );
 
+                      if (!dialogContext.mounted || !context.mounted) {
+                        return;
+                      }
+
                       Navigator.of(
                         dialogContext,
                       ).pop();
@@ -655,11 +659,11 @@ trailing: (!node.isFolder && node.isLockedValid)
                           );
                         },
                       );
-                    } catch (_) {
-                      showAppSnackBar(
-                        dialogContext,
-                        'No pudimos crear el documento.',
-                      );
+                    } catch (error) {
+                      if (!dialogContext.mounted) {
+                        return;
+                      }
+                      showAppError(dialogContext, error);
                     }
                   },
                 ),
@@ -694,7 +698,7 @@ trailing: (!node.isFolder && node.isLockedValid)
       final file = result.files.first;
 
       if (file.bytes == null) {
-        showAppSnackBar(context, 'No pudimos leer el archivo.');
+        showAppErrorMessage(context, 'No pudimos leer el archivo.');
         return;
       }
 
@@ -720,7 +724,7 @@ trailing: (!node.isFolder && node.isLockedValid)
       );
     } catch (e) {
       if (!context.mounted) return;
-      showAppSnackBar(context, 'Error al subir archivo Markdown.');
+      showAppError(context, e);
     }
   }
 }

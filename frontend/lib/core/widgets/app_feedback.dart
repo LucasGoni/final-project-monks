@@ -6,19 +6,6 @@ import 'package:monk_doc/core/theme/app_colors.dart';
 import 'package:monk_doc/core/widgets/app_buttons.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 
-/// Muestra un mensaje breve de feedback al usuario.
-void showAppSnackBar(BuildContext context, String message) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: AppColors.surfaceAlt,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-}
-
 /// Abre una confirmación de cierre de sesión reutilizable.
 Future<void> showLogoutDialog(BuildContext context) {
   return showDialog<void>(

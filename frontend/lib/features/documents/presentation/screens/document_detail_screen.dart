@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:monk_doc/core/notifications/app_notifications.dart';
 import 'package:monk_doc/core/router/app_route_names.dart';
 import 'package:monk_doc/core/widgets/app_buttons.dart';
 import 'package:monk_doc/core/widgets/app_feedback.dart';
@@ -51,8 +52,6 @@ class _DocumentView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final currentUser = ref.read(appSessionProvider).currentUser;
-
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
 final session = ref.read(appSessionProvider.notifier);
 
@@ -288,7 +287,7 @@ Future<void> _onSendToReview(
 
     if (!context.mounted) return;
 
-    showAppSnackBar(context, 'Documento enviado a revisión.');
+    showAppSuccess(context, 'Documento enviado a revisión.');
     context.goNamed(AppRouteNames.reviewRequests);
 
   } catch (error) {
@@ -322,11 +321,11 @@ Future<void> _onUnlockPressed(
 
     if (!context.mounted) return;
 
-    showAppSnackBar(context, 'Documento desbloqueado.');
+    showAppSuccess(context, 'Documento desbloqueado.');
 
   } catch (e) {
     if (!context.mounted) return;
-    showAppSnackBar(context, e.toString());
+    showAppError(context, e);
   }
 }
 
@@ -372,12 +371,12 @@ Future<void> _onDeletePressed(
 
     if (!context.mounted) return;
 
-    showAppSnackBar(context, 'Documento eliminado correctamente');
+    showAppSuccess(context, 'Documento eliminado correctamente');
     context.goNamed(AppRouteNames.documentsExplorer);
 
   } catch (e) {
     if (!context.mounted) return;
-    showAppSnackBar(context, e.toString());
+    showAppError(context, e);
   }
 }
 
@@ -403,6 +402,6 @@ Future<void> _onEditPressed(
 
   } catch (e) {
     if (!context.mounted) return;
-    showAppSnackBar(context, e.toString());
+    showAppError(context, e);
   }
 }

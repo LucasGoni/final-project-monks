@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:monk_doc/core/widgets/app_feedback.dart';
+import 'package:monk_doc/core/notifications/app_notifications.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
 import 'package:monk_doc/core/widgets/page_header.dart';
@@ -179,7 +179,7 @@ class _UserRoleCardState extends ConsumerState<_UserRoleCard> {
           .assignUserRole(userId: widget.user.id, role: _selectedRole);
 
       if (!mounted) return;
-      showAppSnackBar(context, 'Rol actualizado correctamente.');
+      showAppSuccess(context, 'Rol actualizado correctamente.');
     } catch (error, stackTrace) {
       debugPrint('Error al actualizar rol para ${widget.user.id}: $error');
       debugPrintStack(stackTrace: stackTrace);
@@ -187,7 +187,7 @@ class _UserRoleCardState extends ConsumerState<_UserRoleCard> {
       setState(() {
         _selectedRole = widget.user.role.asUserRole ?? UserRole.reader;
       });
-      showAppSnackBar(
+      showAppErrorMessage(
         context,
         'No pudimos actualizar el rol. Verifica permisos y Cloud Functions.',
       );

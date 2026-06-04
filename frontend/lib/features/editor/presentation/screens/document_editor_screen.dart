@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:monk_doc/core/notifications/app_notifications.dart';
 import 'package:monk_doc/core/widgets/app_buttons.dart';
-import 'package:monk_doc/core/widgets/app_feedback.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/breadcrumbs.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
@@ -57,9 +57,7 @@ Widget build(BuildContext context) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!context.mounted) return;
 
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(doc.lockLabel ?? 'Documento en edición')),
-            );
+            showAppWarning(context, doc.lockLabel ?? 'Documento en edición');
 
             context.pop();
           });
@@ -83,9 +81,7 @@ catch (_) {
 
   if (!context.mounted) return;
 
-  ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(content: Text('Documento en edición')),
-  );
+  showAppWarning(context, 'Documento en edición');
 
   context.pop();
 }
@@ -203,12 +199,12 @@ void dispose() {
 
 Future<void> _saveChanges() async {
   if (!_hasValidContent) {
-    showAppSnackBar(context, 'El contenido no puede estar vacío.');
+    showAppWarning(context, 'El contenido no puede estar vacío.');
     return;
   }
 
   if (!_hasChanges) {
-    showAppSnackBar(context, 'No hay cambios para guardar.');
+    showAppInfo(context, 'No hay cambios para guardar.');
     return;
   }
 
@@ -217,7 +213,7 @@ final currentUser = ref.read(providers.appSessionProvider).currentUser;
   // ✅ 🔒 VALIDACIÓN FINAL DE LOCK (lógica)
   if (widget.document.isLockedValid &&
       widget.document.lockedByUserId != currentUser.id) {
-    showAppSnackBar(context, 'Documento bloqueado');
+    showAppWarning(context, 'Documento bloqueado');
     return;
   }
 
@@ -241,7 +237,7 @@ await ProviderScope.containerOf(context, listen: false)
 
     if (!mounted) return;
 
-    showAppSnackBar(context, 'Cambios guardados.');
+    showAppSuccess(context, 'Cambios guardados.');
 
     // ✅ navegación segura
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -255,9 +251,9 @@ await ProviderScope.containerOf(context, listen: false)
   if (!mounted) return;
 
   if (e is FirebaseFunctionsException) {
-    showAppSnackBar(context, e.message ?? 'Error del servidor');
+    showAppError(context, e);
   } else {
-    showAppSnackBar(context, 'No pudimos guardar los cambios.');
+    showAppErrorMessage(context, 'No pudimos guardar los cambios.');
   }
 } finally {
   if (mounted) setState(() => _isSaving = false);

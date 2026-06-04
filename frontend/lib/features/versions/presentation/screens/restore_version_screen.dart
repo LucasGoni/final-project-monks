@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:monk_doc/core/notifications/app_notifications.dart';
 import 'package:monk_doc/core/router/app_route_names.dart';
 import 'package:monk_doc/core/widgets/app_buttons.dart';
-import 'package:monk_doc/core/widgets/app_feedback.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
 import 'package:monk_doc/shared/models/document_version.dart';
@@ -54,7 +54,7 @@ class _RestoreVersionScreenState extends ConsumerState<RestoreVersionScreen> {
 
   Future<void> _restoreVersion(DocumentVersion version) async {
     if (version.isCurrent) {
-      showAppSnackBar(context, 'Esa versión ya es la actual.');
+      showAppInfo(context, 'Esa versión ya es la actual.');
       return;
     }
 
@@ -69,7 +69,7 @@ class _RestoreVersionScreenState extends ConsumerState<RestoreVersionScreen> {
         return;
       }
 
-      showAppSnackBar(
+      showAppSuccess(
         context,
         'Se restauró ${version.versionLabel} como nueva versión actual.',
       );
@@ -81,7 +81,7 @@ class _RestoreVersionScreenState extends ConsumerState<RestoreVersionScreen> {
       if (!mounted) {
         return;
       }
-      showAppSnackBar(
+      showAppErrorMessage(
         context,
         'No pudimos restaurar la versión seleccionada.',
       );

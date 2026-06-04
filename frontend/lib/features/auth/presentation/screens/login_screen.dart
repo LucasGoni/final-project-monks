@@ -4,10 +4,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:monk_doc/core/notifications/app_notifications.dart';
 import 'package:monk_doc/core/router/app_route_names.dart';
 import 'package:monk_doc/core/theme/app_colors.dart';
 import 'package:monk_doc/core/widgets/app_buttons.dart';
-import 'package:monk_doc/core/widgets/app_feedback.dart';
 import 'package:monk_doc/core/widgets/app_text_field.dart';
 import 'package:monk_doc/features/auth/presentation/widgets/auth_shell.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
@@ -107,12 +107,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       try {
                         setState(() => _loading = true);
                         await _signInWithGoogle();
-                      } catch (_) {
-                        if (!mounted) return;
-                        showAppSnackBar(
-                          context,
-                          'No pudimos iniciar sesión con Google.',
-                        );
+                      } catch (error) {
+                        if (!context.mounted) return;
+                        showAppError(context, error);
                       } finally {
                         if (mounted) {
                           setState(() => _loading = false);
@@ -148,22 +145,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       setState(() => _loading = true);
                       await _signInWithEmail();
                     } on FirebaseAuthException catch (e) {
-                      if (!mounted) return;
-                      final String message;
-                      if (e.code == 'user-not-found') {
-                        message = 'No existe una cuenta con ese email.';
-                      } else if (e.code == 'wrong-password' ||
-                          e.code == 'invalid-credential') {
-                        message = 'Email o contraseña incorrectos.';
-                      } else if (e.code == 'invalid-email') {
-                        message = 'El email ingresado no es válido.';
-                      } else {
-                        message = 'No pudimos iniciar sesión. Intentá de nuevo.';
-                      }
-                      showAppSnackBar(context, message);
+                      if (!context.mounted) return;
+                      showAppError(context, e);
                     } catch (_) {
-                      if (!mounted) return;
-                      showAppSnackBar(
+                      if (!context.mounted) return;
+                      showAppErrorMessage(
                         context,
                         'No pudimos iniciar sesión. Intentá de nuevo.',
                       );
