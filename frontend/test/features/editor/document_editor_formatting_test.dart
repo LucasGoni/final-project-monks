@@ -7,7 +7,6 @@ import 'package:monk_doc/features/editor/presentation/screens/document_editor_sc
 import 'package:monk_doc/shared/models/document_detail.dart';
 import 'package:monk_doc/shared/models/document_node.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
-import 'package:monk_doc/shared/providers/firestore_provider.dart';
 
 // ---------------------------------------------------------------------------
 // Stub session controller — no Firebase, no-ops all async methods.
