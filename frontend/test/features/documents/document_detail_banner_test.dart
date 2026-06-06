@@ -34,8 +34,12 @@ DocumentDetail _makeDoc({
   required String markdownContent,
   required String publishedMarkdownContent,
   String status = 'Publicado',
+  bool isLocked = false,
+  String? lockedByUserId,
+  String? lockedByFullName,
 }) {
   final now = Timestamp.fromDate(DateTime(2024, 1, 1));
+  final lockTimestamp = isLocked ? Timestamp.now() : null;
   return DocumentDetail(
     id: 'test-doc-id',
     title: 'Test Document',
@@ -51,6 +55,10 @@ DocumentDetail _makeDoc({
     status: status,
     ownerId: 'user-1',
     ownerName: 'Tester',
+    isLocked: isLocked,
+    lockedByUserId: lockedByUserId,
+    lockedByFullName: lockedByFullName,
+    lockedAt: lockTimestamp,
   );
 }
 
@@ -58,10 +66,7 @@ DocumentDetail _makeDoc({
 // Helper: pumps a DocumentDetailScreen with the given document overridden.
 // ---------------------------------------------------------------------------
 
-Future<void> _pumpScreen(
-  WidgetTester tester,
-  DocumentDetail document,
-) async {
+Future<void> _pumpScreen(WidgetTester tester, DocumentDetail document) async {
   tester.view.physicalSize = const Size(1600, 1200);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(() {
@@ -73,9 +78,9 @@ Future<void> _pumpScreen(
     ProviderScope(
       overrides: [
         appSessionProvider.overrideWith(_StubSessionController.new),
-        firestoreDocumentDetailStreamProvider('test-doc-id').overrideWith(
-          (ref) => Stream.value(document),
-        ),
+        firestoreDocumentDetailStreamProvider(
+          'test-doc-id',
+        ).overrideWith((ref) => Stream.value(document)),
       ],
       child: MaterialApp(
         home: Scaffold(
@@ -111,31 +116,24 @@ void main() {
         await _pumpScreen(tester, doc);
 
         expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
-        expect(
-          find.textContaining('cambios sin publicar'),
-          findsOneWidget,
-        );
+        expect(find.textContaining('cambios sin publicar'), findsOneWidget);
       },
     );
 
-    testWidgets(
-      'banner message mentions feedback when status is Rechazado',
-      (WidgetTester tester) async {
-        final doc = _makeDoc(
-          markdownContent: 'New content',
-          publishedMarkdownContent: 'Old content',
-          status: 'Rechazado',
-        );
+    testWidgets('banner message mentions feedback when status is Rechazado', (
+      WidgetTester tester,
+    ) async {
+      final doc = _makeDoc(
+        markdownContent: 'New content',
+        publishedMarkdownContent: 'Old content',
+        status: 'Rechazado',
+      );
 
-        await _pumpScreen(tester, doc);
+      await _pumpScreen(tester, doc);
 
-        expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
-        expect(
-          find.textContaining('cambios rechazados'),
-          findsOneWidget,
-        );
-      },
-    );
+      expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+      expect(find.textContaining('cambios rechazados'), findsOneWidget);
+    });
 
     testWidgets(
       'banner does NOT show when markdownContent matches publishedMarkdownContent',
@@ -149,6 +147,26 @@ void main() {
         await _pumpScreen(tester, doc);
 
         expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+      },
+    );
+  });
+
+  group('DocumentDetailScreen — lock banner', () {
+    testWidgets(
+      'shows a neutral message when the document is locked by the current user',
+      (WidgetTester tester) async {
+        final doc = _makeDoc(
+          markdownContent: 'Same content',
+          publishedMarkdownContent: 'Same content',
+          isLocked: true,
+          lockedByUserId: '',
+          lockedByFullName: 'Tester',
+        );
+
+        await _pumpScreen(tester, doc);
+
+        expect(find.text('Estás editando este documento.'), findsOneWidget);
+        expect(find.textContaining('Documento en edición por'), findsNothing);
       },
     );
   });

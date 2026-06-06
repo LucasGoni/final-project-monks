@@ -18,7 +18,7 @@ import 'package:monk_doc/shared/models/document_node.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart' as providers;
 import 'package:monk_doc/shared/providers/firestore_provider.dart';
 
-/// ✅ Editor reactivo: usa StreamProvider para mantener sincronización en tiempo real
+/// Editor reactivo: usa StreamProvider para mantener sincronización en tiempo real
 class DocumentEditorScreen extends ConsumerStatefulWidget {
   const DocumentEditorScreen({
     required this.documentId,
@@ -52,7 +52,7 @@ Widget build(BuildContext context) {
         final currentUser =
             ref.read(providers.appSessionProvider).currentUser;
 
-        // ✅ bloquear entrada si lock válido (otro usuario)
+        // bloquear entrada si lock válido (otro usuario)
         if (doc.isLockedValid && doc.lockedByUserId != currentUser.id) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!context.mounted) return;
@@ -66,7 +66,7 @@ Widget build(BuildContext context) {
           return const SizedBox();
         }
 
-        // ✅ 🔒 LOCK AUTOMÁTICO AL ENTRAR
+        // LOCK AUTOMÁTICO AL ENTRAR
 
 
 else if (!doc.isLockedValid && !_lockRequested) {
@@ -164,7 +164,7 @@ class _EditorTabsState extends ConsumerState<_EditorTabs> {
   });
 }
 
-/// 🔒 Si desbloqueado → bloquea. Si otro lo bloqueó → error.
+/// Si esta desbloqueado → bloquea. Si otro lo bloqueó → error.
 Future<void> _onEditorFocus() async {
   final latestDoc = ref.read(
     providers.firestoreDocumentDetailProvider(widget.document.id),
@@ -219,7 +219,7 @@ void dispose() {
       _controller.text.trim().isNotEmpty;
 
 
-/// 💾 Guarda cambios. Backend desbloquea automáticamente.
+/// Caundo Guarda cambios el back desbloquea el bloquedo de edicion. 
 /// Si usuario vuelve a editar → _onEditorFocus() lo bloquea.
 Future<void> _saveChanges() async {
   if (!_hasValidContent) {
@@ -247,7 +247,7 @@ Future<void> _saveChanges() async {
       providers.firestoreDocumentDetailProvider(widget.document.id),
     ).value;
 
-    // 💾 Cloud Function: guarda + desbloquea automático
+    // Cloud Function: guarda + desbloquea automático
     await ProviderScope.containerOf(context, listen: false)
         .read(providers.appSessionProvider.notifier)
         .saveDocumentAndUnlock(
@@ -260,7 +260,7 @@ Future<void> _saveChanges() async {
 
     if (!mounted) return;
 
-    // Usuario sigue en editor (sin redirección)
+    // Usuario sigue en editor 
     showAppSnackBar(context, 'Cambios guardados.');
 
 
