@@ -5,6 +5,11 @@ export { setUserRoleFunction as setUserRole } from './auth/functions/set-user-ro
 export { setUserStatusFunction as setUserStatus } from './auth/functions/set-user-status.js';
 export { saveDocument } from './documents/functions/save-document.js';
 export { searchDocuments } from './documents/functions/search-documents.js';
+export { createFolder } from './documents/functions/create-folder.js';
+export { renameFolder } from './documents/functions/rename-folder.js';
+export { moveDocumentToFolder } from './documents/functions/move-document-to-folder.js';
+export { createDocument } from './documents/functions/create-document.js';
+export { createDocumentFromMarkdownFile } from './documents/functions/create-document-from-markdown-file.js';
 export { lockDocument } from "./documents/functions/lock-document.js";
 export { unlockDocument } from "./documents/functions/unlock-document.js";
 export { deleteDocument } from "./documents/functions/delete-document.js";
