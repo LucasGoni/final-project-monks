@@ -14,6 +14,7 @@ import 'package:monk_doc/shared/providers/firestore_provider.dart';
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 
+
 /// Explorador documental con carpetas + drag & drop + rename
 class DocumentsExplorerScreen extends ConsumerStatefulWidget {
   const DocumentsExplorerScreen({
@@ -27,9 +28,10 @@ class DocumentsExplorerScreen extends ConsumerStatefulWidget {
   ConsumerState<DocumentsExplorerScreen> createState() =>
       _DocumentsExplorerScreenState();
 }
-
+enum DocumentFilter { mine, shared }
 class _DocumentsExplorerScreenState
     extends ConsumerState<DocumentsExplorerScreen> {
+ DocumentFilter _filter = DocumentFilter.mine;
 
 /// Pila de carpetas (ruta completa)
 final List<DocumentNode> _folderStack = [];
@@ -111,7 +113,27 @@ String? get currentFolderName =>
     ),
   ),
 ),
+const SizedBox(height: 12),
 
+Row(
+  children: [
+    ChoiceChip(
+      label: const Text('Mis documentos'),
+      selected: _filter == DocumentFilter.mine,
+      onSelected: (_) {
+        setState(() => _filter = DocumentFilter.mine);
+      },
+    ),
+    const SizedBox(width: 8),
+    ChoiceChip(
+      label: const Text('Compartidos'),
+      selected: _filter == DocumentFilter.shared,
+      onSelected: (_) {
+        setState(() => _filter = DocumentFilter.shared);
+      },
+    ),
+  ],
+),
       const SizedBox(height: 16),
 
       /// LISTADO
@@ -129,8 +151,25 @@ String? get currentFolderName =>
     AsyncValue<List<DocumentNode>> listing,
   ) {
     return listing.when(
-      data: (items) {
-        if (items.isEmpty) {
+     
+data: (items) {
+  final currentUid =
+      ref.read(firebaseAuthProvider).currentUser?.uid;
+
+  final filteredItems = items.where((item) {
+    if (item.isFolder) return true;
+
+    final isMine = item.ownerId == currentUid;
+    final isPublished = item.status == 'Publicado';
+
+    if (_filter == DocumentFilter.mine) {
+      return isMine;
+    } else {
+      return isPublished;
+    }
+  }).toList();
+
+        if (filteredItems.isEmpty) {
           return const EmptyStateView(
             title: 'Sin contenido',
             message:
@@ -139,7 +178,7 @@ String? get currentFolderName =>
         }
 
         /// Carpetas primero
-        final sortedItems = [...items];
+        final sortedItems = [...filteredItems];
 
         sortedItems.sort((a, b) {
           if (a.isFolder && !b.isFolder) {
@@ -264,20 +303,40 @@ trailing: (!node.isFolder && node.isLockedValid)
     : null,
 
 
-  onTap: () {
-    if (node.isFolder) {
-      setState(() {
-        _folderStack.add(node);
-      });
-    } else {
-      context.goNamed(
-        AppRouteNames.documentDetail,
-        pathParameters: {
-          'documentId': node.id,
-        },
-      );
-    }
-  },
+
+onTap: () {
+  if (node.isFolder) {
+    setState(() {
+      _folderStack.add(node);
+    });
+  } else {
+    final currentUid =
+        ref.read(firebaseAuthProvider).currentUser?.uid;
+
+    final isMine = node.ownerId == currentUid;
+
+   
+if (isMine) {
+  // ✅ siempre editable
+  context.goNamed(
+    AppRouteNames.documentEditor,
+    pathParameters: {
+      'documentId': node.id,
+    },
+  );
+} else {
+  // ✅ siempre preview
+  context.goNamed(
+    AppRouteNames.documentDetail,
+    pathParameters: {
+      'documentId': node.id,
+    },
+    extra: false, // 👈 importante para modo preview
+  );
+}
+  }
+},
+
 );
 
     // 📄 Documento → Draggable

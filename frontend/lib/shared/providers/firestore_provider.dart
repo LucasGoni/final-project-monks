@@ -1,4 +1,3 @@
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:monk_doc/shared/models/document_node.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
@@ -27,13 +26,16 @@ final firestoreFoldersProvider =
             parentId: data['parentId'] as String?,
             path: title,
 
-            // ✅ Timestamp → String (la UI nunca ve Firestore)
             updatedAt: formatTimestamp(data['updatedAt']),
-
             createdBy: data['createdBy'] as String?,
+
+            // ✅ AGREGADO (aunque no se usa en carpetas, no rompe nada)
+            ownerId: data['ownerId'] as String?,
+            status: data['status'] as String?,
           );
         }).toList()
-          ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+          ..sort((a, b) =>
+              a.name.toLowerCase().compareTo(b.name.toLowerCase()));
       });
 });
 
@@ -41,7 +43,6 @@ final firestoreFoldersProvider =
 final firestoreDocumentsByParentProvider =
     StreamProvider.family<List<DocumentNode>, String>((ref, parentId) {
   final firestore = ref.read(firebaseFirestoreProvider);
-
   final currentUid = ref.read(firebaseAuthProvider).currentUser?.uid;
 
   return firestore
@@ -54,6 +55,7 @@ final firestoreDocumentsByParentProvider =
           final data = doc.data();
           final status = (data['status'] ?? '').toString();
           final ownerId = (data['ownerId'] ?? '').toString();
+
           return status == 'Publicado' || ownerId == currentUid;
         }).map((doc) {
           final data = doc.data();
@@ -65,17 +67,18 @@ final firestoreDocumentsByParentProvider =
             parentId: data['parentId'] as String?,
             path: (data['category'] ?? '') as String,
 
-            // ✅ Timestamp → String (la UI nunca ve Firestore)
             updatedAt: formatTimestamp(data['updatedAt']),
-
             createdBy: data['createdBy'] as String?,
-            
-// 🔒 BLOQUEO DE EDICIÓN (ESTO FALTABA)
-  isLocked: data['isLocked'] == true,
-  lockedByUserId: data['lockedByUserId'] as String?,
-  lockedByFullName: data['lockedByFullName'] as String?,
-  lockedAt: (data['lockedAt'] as Timestamp?)?.toDate(),
 
+            // ✅ ✅ CLAVE (ESTO SOLUCIONA TODO)
+            ownerId: data['ownerId'] as String?,
+            status: data['status'] as String?,
+
+            // 🔒 lock
+            isLocked: data['isLocked'] == true,
+            lockedByUserId: data['lockedByUserId'] as String?,
+            lockedByFullName: data['lockedByFullName'] as String?,
+            lockedAt: (data['lockedAt'] as Timestamp?)?.toDate(),
           );
         }).toList();
       });

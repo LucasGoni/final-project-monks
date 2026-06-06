@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+
 class DocumentNode {
   const DocumentNode({
     required this.id,
@@ -12,6 +13,10 @@ class DocumentNode {
     this.updatedAt,
     this.updatedAtRaw,
     this.createdBy,
+
+    // ✅ ✅ NUEVO (NO rompe nada)
+    this.ownerId,
+    this.status,
 
     // 🔒 lock raw
     this.isLocked = false,
@@ -35,6 +40,10 @@ class DocumentNode {
 
   final String? createdBy;
 
+  // ✅ ✅ NUEVO (para filtros y permisos)
+  final String? ownerId;
+  final String? status;
+
   /// 🔒 RAW STATE desde Firestore
   final bool isLocked;
   final String? lockedByUserId;
@@ -50,7 +59,6 @@ class DocumentNode {
     if (!isLocked || lockedAt == null) return false;
 
     final now = DateTime.now();
-
     return now.difference(lockedAt!) <= const Duration(hours: 1);
   }
 
@@ -59,7 +67,6 @@ class DocumentNode {
     if (!isLocked || lockedAt == null) return false;
 
     final now = DateTime.now();
-
     return now.difference(lockedAt!) > const Duration(hours: 1);
   }
 
@@ -78,5 +85,19 @@ class DocumentNode {
   String get updatedLabel {
     if (updatedAt == null || updatedAt!.isEmpty) return '';
     return updatedAt!;
+  }
+
+  // =======================================================
+  // ✅ 🔥 HELPERS NUEVOS (OPCIONAL PERO RECOMENDADO)
+  // =======================================================
+
+  /// 👤 es del usuario actual
+  bool isOwnedBy(String? userId) {
+    return ownerId != null && ownerId == userId;
+  }
+
+  /// 📄 está publicado (compartido)
+  bool get isPublished {
+    return status == 'Publicado';
   }
 }
