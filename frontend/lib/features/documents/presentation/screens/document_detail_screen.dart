@@ -11,6 +11,7 @@ import 'package:monk_doc/features/documents/presentation/widgets/document_markdo
 import 'package:monk_doc/features/documents/presentation/widgets/document_metadata_card.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/document_detail.dart';
+import 'package:monk_doc/shared/providers/document_access_policy_provider.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 
 class DocumentDetailScreen extends ConsumerWidget {
@@ -51,12 +52,10 @@ class _DocumentView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currentUser = ref.read(appSessionProvider).currentUser;
-
-    ////////////////////////////////////////////////////////////////////////////////////////////////////////
-    final session = ref.read(appSessionProvider.notifier);
-
-    final canEditNow = session.canEditNow(document);
-    final canUnlock = session.canUnlockDocument(document);
+    final policy = ref.read(documentAccessPolicyProvider);
+    final canEditNow = policy.canEditNow(document, currentUser);
+    final canUnlock = policy.canUnlockDocument(document, currentUser);
+    final isLockedByOther = policy.isLockedByOther(document, currentUser);
 
     final hasUnpublishedChanges =
         document.markdownContent.trim().isNotEmpty &&
@@ -82,7 +81,7 @@ class _DocumentView extends ConsumerWidget {
         ),
 
         // 🔒 Indicador de bloqueo
-        if (session.isLockedByOther(document))
+        if (isLockedByOther)
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Row(
@@ -191,7 +190,7 @@ class _DocumentView extends ConsumerWidget {
               width: 200,
               child: AppSecondaryButton(
                 label: 'Enviar a revisión',
-                onPressed: session.canSubmitReview(document)
+                onPressed: policy.canSubmitReview(document, currentUser)
                     ? () => _onSendToReview(context, ref, document)
                     : null,
               ),
@@ -221,7 +220,7 @@ class _DocumentView extends ConsumerWidget {
                   onTap: canEditNow
                       ? () => _confirmDelete(context, ref, document)
                       : null,
-                  splashColor: Colors.red.withOpacity(0.1),
+                  splashColor: Colors.red.withValues(alpha: 0.1),
                   child: Container(
                     alignment: Alignment.center,
                     padding: const EdgeInsets.symmetric(

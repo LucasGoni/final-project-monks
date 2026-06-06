@@ -15,6 +15,7 @@ import 'package:monk_doc/features/documents/presentation/widgets/document_metada
 
 import 'package:monk_doc/shared/models/document_detail.dart';
 import 'package:monk_doc/shared/models/document_node.dart';
+import 'package:monk_doc/shared/providers/document_access_policy_provider.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart' as providers;
 import 'package:monk_doc/shared/providers/firestore_provider.dart';
 
@@ -51,9 +52,10 @@ Widget build(BuildContext context) {
       data: (doc) {
         final currentUser =
             ref.read(providers.appSessionProvider).currentUser;
+        final policy = ref.read(documentAccessPolicyProvider);
 
         // bloquear entrada si lock válido (otro usuario)
-        if (doc.isLockedValid && doc.lockedByUserId != currentUser.id) {
+        if (policy.isLockedByOther(doc, currentUser)) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!context.mounted) return;
 
@@ -67,36 +69,29 @@ Widget build(BuildContext context) {
         }
 
         // LOCK AUTOMÁTICO AL ENTRAR
+        else if (!doc.isLockedValid && !_lockRequested) {
+          _lockRequested = true;
 
+          WidgetsBinding.instance.addPostFrameCallback((_) async {
+            try {
+              await ref.read(providers.appSessionProvider.notifier).lockDocument(
+                documentId: doc.id,
+              );
+            } catch (_) {
+              _lockRequested = false; // 👈 CLAVE
 
-else if (!doc.isLockedValid && !_lockRequested) {
-  _lockRequested = true;
+              if (!context.mounted) return;
 
-  WidgetsBinding.instance.addPostFrameCallback((_) async {
-    try {
-      await ref.read(providers.appSessionProvider.notifier).lockDocument(
-        documentId: doc.id,
-      );
-    }
-catch (_) {
-  _lockRequested = false; // 👈 CLAVE
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Documento en edición')),
+              );
 
-  if (!context.mounted) return;
+              context.pop();
+            }
+          });
+        }
 
-  ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(content: Text('Documento en edición')),
-  );
-
-  context.pop();
-}
-
-  });
-}
-
-
-
-
-return _EditorTabs(
+        return _EditorTabs(
   key: ValueKey(doc.id + doc.versionLabel),
   document: doc,
 );

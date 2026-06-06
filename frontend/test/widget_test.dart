@@ -2,12 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:monk_doc/main.dart';
+import 'package:monk_doc/shared/models/app_user.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 
 class _AuthenticatedSessionController extends AppSessionController {
   @override
   AppSessionState build() {
-    return AppSessionState.initial(isAuthenticated: true);
+    return AppSessionState.initial(isAuthenticated: true).copyWith(
+      currentUser: const AppUser(
+        id: 'user-1',
+        email: 'user@example.com',
+        fullName: 'Test User',
+        initials: 'TU',
+        role: 'editor',
+        memberSince: '2025',
+      ),
+    );
   }
 
   @override
@@ -64,7 +74,7 @@ void main() {
     await _bootApp(tester, authenticated: false);
 
     expect(find.byType(MaterialApp), findsOneWidget);
-    expect(find.text('Bienvenido de nuevo'), findsOneWidget);
+    expect(find.text('Bienvenido'), findsOneWidget);
   });
 
   testWidgets('authenticated app opens dashboard', (WidgetTester tester) async {
@@ -87,7 +97,7 @@ void main() {
   testWidgets('sidebar navigates to profile', (WidgetTester tester) async {
     await _bootApp(tester, authenticated: true);
 
-    await tester.tap(find.text('Perfil').first);
+    await tester.tap(find.byKey(const Key('profile_avatar_button')));
     await tester.pumpAndSettle();
 
     expect(find.text('Editar perfil'), findsOneWidget);
@@ -101,7 +111,7 @@ void main() {
     await tester.tap(find.widgetWithText(ElevatedButton, 'Cerrar sesión'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Bienvenido de nuevo'), findsOneWidget);
+    expect(find.text('Bienvenido'), findsOneWidget);
   });
 
   testWidgets(
@@ -113,7 +123,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Documentación'), findsWidgets);
 
-      await tester.tap(find.text('Perfil').first);
+      await tester.tap(find.byKey(const Key('profile_avatar_button')));
       await tester.pumpAndSettle();
       expect(find.text('Editar perfil'), findsOneWidget);
     },
@@ -127,14 +137,14 @@ void main() {
       await tester.tap(find.text('Mis documentos'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('+ Nuevo'));
+      await tester.tap(find.text('+ Documento'));
       await tester.pumpAndSettle();
       expect(find.text('Nuevo documento'), findsOneWidget);
 
       await tester.tap(find.widgetWithText(OutlinedButton, 'Cancelar'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('+ Nueva carpeta'));
+      await tester.tap(find.text('+ Carpeta'));
       await tester.pumpAndSettle();
       expect(find.text('Nueva carpeta'), findsWidgets);
     },
@@ -153,7 +163,7 @@ void main() {
       await tester.tap(find.widgetWithText(ElevatedButton, 'Cerrar sesión'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Bienvenido de nuevo'), findsOneWidget);
+      expect(find.text('Bienvenido'), findsOneWidget);
     },
   );
 }

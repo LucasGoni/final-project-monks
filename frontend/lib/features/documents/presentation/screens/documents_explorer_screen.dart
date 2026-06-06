@@ -10,7 +10,6 @@ import 'package:monk_doc/core/widgets/page_header.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/document_node.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
-import 'package:monk_doc/shared/providers/firestore_provider.dart';
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 
@@ -40,8 +39,66 @@ final List<DocumentNode> _folderStack = [];
 String get currentFolderId =>
     _folderStack.isEmpty ? '' : _folderStack.last.id;
 
-String? get currentFolderName =>
+  String? get currentFolderName =>
     _folderStack.isEmpty ? null : _folderStack.last.name;
+
+  List<DocumentNode> _filterItems(
+    List<DocumentNode> items,
+    String? currentUid,
+  ) {
+    return items.where((item) {
+      if (item.isFolder) return true;
+
+      if (_filter == DocumentFilter.mine) {
+        return item.isOwnedBy(currentUid);
+      }
+
+      return item.isPublished;
+    }).toList();
+  }
+
+  List<DocumentNode> _sortItems(List<DocumentNode> items) {
+    final sortedItems = [...items];
+    sortedItems.sort((a, b) {
+      if (a.isFolder && !b.isFolder) return -1;
+      if (!a.isFolder && b.isFolder) return 1;
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+    return sortedItems;
+  }
+
+  void _releaseLockIfNeeded(DocumentNode node) {
+    if (!node.isLockExpired) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(lockServiceProvider).releaseLockIfExpired(node);
+    });
+  }
+
+  void _openNode(BuildContext context, DocumentNode node) {
+    if (node.isFolder) {
+      setState(() {
+        _folderStack.add(node);
+      });
+      return;
+    }
+
+    final currentUid = ref.read(firebaseAuthProvider).currentUser?.uid;
+
+    if (node.isOwnedBy(currentUid)) {
+      context.goNamed(
+        AppRouteNames.documentEditor,
+        pathParameters: {'documentId': node.id},
+      );
+      return;
+    }
+
+    context.goNamed(
+      AppRouteNames.documentDetail,
+      pathParameters: {'documentId': node.id},
+      extra: false,
+    );
+  }
 
 
 
@@ -152,22 +209,11 @@ Row(
   ) {
     return listing.when(
      
-data: (items) {
+      data: (items) {
   final currentUid =
       ref.read(firebaseAuthProvider).currentUser?.uid;
 
-  final filteredItems = items.where((item) {
-    if (item.isFolder) return true;
-
-    final isMine = item.ownerId == currentUid;
-    final isPublished = item.status == 'Publicado';
-
-    if (_filter == DocumentFilter.mine) {
-      return isMine;
-    } else {
-      return isPublished;
-    }
-  }).toList();
+  final filteredItems = _filterItems(items, currentUid);
 
         if (filteredItems.isEmpty) {
           return const EmptyStateView(
@@ -178,23 +224,7 @@ data: (items) {
         }
 
         /// Carpetas primero
-        final sortedItems = [...filteredItems];
-
-        sortedItems.sort((a, b) {
-          if (a.isFolder && !b.isFolder) {
-            return -1;
-          }
-
-          if (!a.isFolder && b.isFolder) {
-            return 1;
-          }
-
-          return a.name
-              .toLowerCase()
-              .compareTo(
-                b.name.toLowerCase(),
-              );
-        });
+        final sortedItems = _sortItems(filteredItems);
 
   
 Widget listView = ListView.separated(
@@ -230,11 +260,11 @@ if (currentFolderId.isNotEmpty && index == 0) {
               ? Theme.of(context)
                   .colorScheme
                   .primary
-                  .withOpacity(0.12)
+                  .withValues(alpha: 0.12)
               : Theme.of(context)
                   .colorScheme
                   .surfaceContainerHighest
-                  .withOpacity(0.3),
+                  .withValues(alpha: 0.3),
           border: Border.all(
             color: Theme.of(context).colorScheme.primary,
             width: 2,
@@ -267,14 +297,9 @@ if (currentFolderId.isNotEmpty && index == 0) {
 
  
 final node = sortedItems[adjustedIndex];
-final updatedAtText =
-    (node.updatedAt ?? '').trim();
+final updatedAtText = (node.updatedAt ?? '').trim();
 
-if (node.isLockExpired) {
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    ref.read(lockServiceProvider).releaseLockIfExpired(node);
-  });
-}
+_releaseLockIfNeeded(node);
 
 Widget tile = ListTile(
   leading: Icon(
@@ -304,38 +329,7 @@ trailing: (!node.isFolder && node.isLockedValid)
 
 
 
-onTap: () {
-  if (node.isFolder) {
-    setState(() {
-      _folderStack.add(node);
-    });
-  } else {
-    final currentUid =
-        ref.read(firebaseAuthProvider).currentUser?.uid;
-
-    final isMine = node.ownerId == currentUid;
-
-   
-if (isMine) {
-  // ✅ siempre editable
-  context.goNamed(
-    AppRouteNames.documentEditor,
-    pathParameters: {
-      'documentId': node.id,
-    },
-  );
-} else {
-  // ✅ siempre preview
-  context.goNamed(
-    AppRouteNames.documentDetail,
-    pathParameters: {
-      'documentId': node.id,
-    },
-    extra: false, // 👈 importante para modo preview
-  );
-}
-  }
-},
+onTap: () => _openNode(context, node),
 
 );
 
@@ -431,7 +425,7 @@ if (isMine) {
                       color: Theme.of(context)
                           .colorScheme
                           .primary
-                          .withOpacity(0.08),
+                          .withValues(alpha: 0.08),
                       border: Border.all(
                         color: Theme.of(context)
                             .colorScheme

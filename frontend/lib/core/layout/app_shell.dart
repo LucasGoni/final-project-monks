@@ -107,6 +107,7 @@ class _TopBar extends ConsumerWidget {
           ),
           const Spacer(),
           InkWell(
+            key: const Key('profile_avatar_button'),
             onTap: () => context.goNamed(AppRouteNames.profile),
             child: Container(
               width: 42,
