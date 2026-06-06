@@ -116,18 +116,6 @@ class _TopBar extends ConsumerWidget {
             ),
           ),
           const Spacer(),
-          IconButton(
-            onPressed: () => showAppSnackBar(
-              context,
-              'No hay notificaciones nuevas en este MVP.',
-            ),
-            icon: const Icon(
-              Icons.notifications_none,
-              size: 18,
-              color: Colors.amber,
-            ),
-          ),
-          const SizedBox(width: 20),
           InkWell(
             onTap: () => context.goNamed(AppRouteNames.profile),
             child: Container(
