@@ -828,6 +828,7 @@ final firestoreDocumentListingProvider = StreamProvider<List<DocumentNode>>((
   ref,
 ) {
   final firestore = ref.read(firebaseFirestoreProvider);
+  final currentUid = ref.read(firebaseAuthProvider).currentUser?.uid;
 
   return firestore
       .collection('documents')
@@ -835,7 +836,12 @@ final firestoreDocumentListingProvider = StreamProvider<List<DocumentNode>>((
       .where('parentId', isEqualTo: '')
       .snapshots()
       .map((snapshot) {
-        return snapshot.docs.map((doc) {
+        return snapshot.docs.where((doc) {
+          final data = doc.data();
+          final status = (data['status'] ?? '').toString();
+          final ownerId = (data['ownerId'] ?? '').toString();
+          return status == 'Publicado' || ownerId == currentUid;
+        }).map((doc) {
           final data = doc.data();
 
           return DocumentNode(
@@ -908,6 +914,8 @@ final recentDocumentsFirestoreProvider = StreamProvider<List<DocumentNode>>((
 ) {
   final firestore = ref.read(firebaseFirestoreProvider);
 
+  final currentUid = ref.read(firebaseAuthProvider).currentUser?.uid;
+
   return firestore
       .collection('documents')
       .where('isDeleted', isEqualTo: false)
@@ -917,6 +925,11 @@ final recentDocumentsFirestoreProvider = StreamProvider<List<DocumentNode>>((
 
         for (final doc in snapshot.docs) {
           final data = doc.data();
+          final status = (data['status'] ?? '').toString();
+          final ownerId = (data['ownerId'] ?? '').toString();
+          if (status != 'Publicado' && ownerId != currentUid) {
+            continue;
+          }
 
           final String? updatedByUid = data['updatedByUid'];
           String updatedByName = '';
@@ -969,78 +982,43 @@ final recentDocumentsFirestoreProvider = StreamProvider<List<DocumentNode>>((
 
 final firestoreSearchProvider =
     FutureProvider.family<List<SearchResultItem>, String>((ref, query) async {
-      final firestore = ref.read(firebaseFirestoreProvider);
-
+      final functions = ref.read(firebaseFunctionsProvider);
       final normalizedQuery = query.trim().toLowerCase();
+
       if (normalizedQuery.isEmpty) {
         return [];
       }
 
-      final snap = await firestore
-          .collection('documents')
-          .where('isDeleted', isEqualTo: false)
-          .get();
+      final callable = functions.httpsCallable('searchDocuments');
+      final result = await callable.call(<String, dynamic>{
+        'query': normalizedQuery,
+      });
 
-      final Map<String, String> userCache = {};
+      final rawItems = (result.data as Map<String, dynamic>)['items'] as List<dynamic>?;
+      if (rawItems == null) {
+        return [];
+      }
 
-      return Future.wait(
-        snap.docs
-            .where((doc) {
-              final title = (doc.data()['title'] ?? '')
-                  .toString()
-                  .toLowerCase();
-              return title.contains(normalizedQuery);
-            })
-            .map((doc) async {
-              final data = doc.data();
+      return rawItems.map((item) {
+        final data = Map<String, dynamic>.from(item as Map<dynamic, dynamic>);
 
-              final String? updatedByUid = data['updatedByUid'];
-              String updatedByName = '';
-
-              if (updatedByUid != null && updatedByUid.isNotEmpty) {
-                if (userCache.containsKey(updatedByUid)) {
-                  updatedByName = userCache[updatedByUid]!;
-                } else {
-                  final userSnap = await firestore
-                      .collection('users')
-                      .doc(updatedByUid)
-                      .get();
-
-                  if (userSnap.exists) {
-                    updatedByName =
-                        userSnap.data()?['fullName'] as String? ?? '';
-                    userCache[updatedByUid] = updatedByName;
-                  }
-                }
-              }
-
-              final timestamp = data['updatedAt'] as Timestamp?;
-              final formattedDate = _formatTimestamp(timestamp);
-
-              final updatedLabel = updatedByName.isNotEmpty
-                  ? 'Actualizado el $formattedDate - por $updatedByName'
-                  : 'Actualizado el $formattedDate';
-
-              final lockedAt = (data['lockedAt'] as Timestamp?)?.toDate();
-
-              final documentNode = DocumentNode(
-                id: doc.id,
-                name: data['title'] ?? 'Sin título',
-                path: data['category'] != null
-                    ? 'En ${data['category']}'
-                    : 'Documentación',
-                isFolder: false,
-                updatedAt: updatedLabel,
-                updatedAtRaw: data['updatedAt'] as Timestamp?,
-                isLocked: data['isLocked'] ?? false,
-                lockedAt: lockedAt,
-                lockedByUserId: data['lockedByUserId'],
-                lockedByFullName: data['lockedByFullName'],
-              );
-
-              return SearchResultItem(doc: documentNode);
-            }),
-      );
+        return SearchResultItem(
+          doc: DocumentNode(
+            id: data['id'] as String? ?? '',
+            name: data['title'] as String? ?? 'Sin título',
+            path: data['category'] != null && (data['category'] as String).isNotEmpty
+                ? 'En ${data['category'] as String}'
+                : 'Documentación',
+            isFolder: false,
+            parentId: data['parentId'] as String?,
+            updatedAt: data['updatedAt'] as String? ?? '',
+            createdBy: data['updatedBy'] as String? ?? '',
+            isLocked: data['isLocked'] as bool? ?? false,
+            lockedByUserId: data['lockedByUserId'] as String?,
+            lockedByFullName: data['lockedByFullName'] as String?,
+          ),
+        );
+      }).toList();
     });
 
 final firestoreDocumentDetailProvider =

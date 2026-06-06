@@ -42,13 +42,20 @@ final firestoreDocumentsByParentProvider =
     StreamProvider.family<List<DocumentNode>, String>((ref, parentId) {
   final firestore = ref.read(firebaseFirestoreProvider);
 
+  final currentUid = ref.read(firebaseAuthProvider).currentUser?.uid;
+
   return firestore
       .collection('documents')
       .where('isDeleted', isEqualTo: false)
       .where('parentId', isEqualTo: parentId)
       .snapshots()
       .map((snapshot) {
-        return snapshot.docs.map((doc) {
+        return snapshot.docs.where((doc) {
+          final data = doc.data();
+          final status = (data['status'] ?? '').toString();
+          final ownerId = (data['ownerId'] ?? '').toString();
+          return status == 'Publicado' || ownerId == currentUid;
+        }).map((doc) {
           final data = doc.data();
 
           return DocumentNode(
