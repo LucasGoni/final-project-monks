@@ -44,6 +44,11 @@ class _ReviewDetailView extends ConsumerWidget {
 
   bool get _isPlaceholder => review.id == 'empty';
 
+  void _refreshReviewedDocument(WidgetRef ref) {
+    ref.invalidate(firestoreDocumentDetailStreamProvider(review.documentId));
+    ref.invalidate(firestoreDocumentVersionsProvider(review.documentId));
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final versions = ref.watch(
@@ -144,6 +149,7 @@ class _ReviewDetailView extends ConsumerWidget {
               onPressed: () async {
                 final controller = ref.read(appSessionProvider.notifier);
                 await controller.approveReview(review.id);
+                _refreshReviewedDocument(ref);
 
                 if (!context.mounted) return;
 
@@ -178,6 +184,7 @@ class _ReviewDetailView extends ConsumerWidget {
               onPressed: () async {
                 final controller = ref.read(appSessionProvider.notifier);
                 await controller.rejectReview(review.id);
+                _refreshReviewedDocument(ref);
 
                 if (!context.mounted) return;
 

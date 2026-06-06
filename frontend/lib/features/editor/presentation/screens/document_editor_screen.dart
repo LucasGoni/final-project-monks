@@ -18,7 +18,7 @@ import 'package:monk_doc/shared/models/document_node.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart' as providers;
 import 'package:monk_doc/shared/providers/firestore_provider.dart';
 
-/// ✅ Editor reactivo: usa StreamProvider para mantener sincronización en tiempo real
+/// Editor reactivo: usa StreamProvider para mantener sincronización en tiempo real
 class DocumentEditorScreen extends ConsumerStatefulWidget {
   const DocumentEditorScreen({
     required this.documentId,
@@ -52,7 +52,7 @@ Widget build(BuildContext context) {
         final currentUser =
             ref.read(providers.appSessionProvider).currentUser;
 
-        // ✅ bloquear entrada si lock válido (otro usuario)
+        // bloquear entrada si lock válido (otro usuario)
         if (doc.isLockedValid && doc.lockedByUserId != currentUser.id) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!context.mounted) return;
@@ -66,7 +66,7 @@ Widget build(BuildContext context) {
           return const SizedBox();
         }
 
-        // ✅ 🔒 LOCK AUTOMÁTICO AL ENTRAR
+        // LOCK AUTOMÁTICO AL ENTRAR
 
 
 else if (!doc.isLockedValid && !_lockRequested) {
@@ -164,6 +164,24 @@ class _EditorTabsState extends ConsumerState<_EditorTabs> {
   });
 }
 
+/// Si esta desbloqueado → bloquea. Si otro lo bloqueó → error.
+Future<void> _onEditorFocus() async {
+  final latestDoc = ref.read(
+    providers.firestoreDocumentDetailProvider(widget.document.id),
+  ).value;
+
+  if (latestDoc == null || latestDoc.isLockedValid) return;
+
+  try {
+    await ref.read(providers.appSessionProvider.notifier)
+        .lockDocument(documentId: latestDoc.id);
+  } catch (_) {
+    if (!mounted) return;
+    showAppSnackBar(context, 'Otro usuario edita este documento.');
+    context.pop();
+  }
+}
+
 @override
 void didUpdateWidget(covariant _EditorTabs oldWidget) {
   super.didUpdateWidget(oldWidget);
@@ -201,54 +219,49 @@ void dispose() {
       _controller.text.trim().isNotEmpty;
 
 
+/// Caundo Guarda cambios el back desbloquea el bloquedo de edicion. 
+/// Si usuario vuelve a editar → _onEditorFocus() lo bloquea.
 Future<void> _saveChanges() async {
   if (!_hasValidContent) {
-    showAppSnackBar(context, 'El contenido no puede estar vacío.');
+    showAppSnackBar(context, 'Contenido no puede estar vacío.');
     return;
   }
 
   if (!_hasChanges) {
-    showAppSnackBar(context, 'No hay cambios para guardar.');
+    showAppSnackBar(context, 'Sin cambios para guardar.');
     return;
   }
 
-final currentUser = ref.read(providers.appSessionProvider).currentUser;
+  final currentUser = ref.read(providers.appSessionProvider).currentUser;
 
-  // ✅ 🔒 VALIDACIÓN FINAL DE LOCK (lógica)
   if (widget.document.isLockedValid &&
       widget.document.lockedByUserId != currentUser.id) {
-    showAppSnackBar(context, 'Documento bloqueado');
+    showAppSnackBar(context, 'Documento bloqueado.');
     return;
   }
 
   setState(() => _isSaving = true);
 
   try {
+    final latestDoc = ref.read(
+      providers.firestoreDocumentDetailProvider(widget.document.id),
+    ).value;
 
-final latestDoc = ref.read(
-  providers.firestoreDocumentDetailProvider(widget.document.id),
-).value;
-
-await ProviderScope.containerOf(context, listen: false)
-    .read(providers.appSessionProvider.notifier)
-    .saveDocumentAndUnlock(
-      documentId: latestDoc!.id,
-      markdown: _controller.text,
-      category: _selectedCategory,
-      parentId: _selectedParentId,
-    );
+    // Cloud Function: guarda + desbloquea automático
+    await ProviderScope.containerOf(context, listen: false)
+        .read(providers.appSessionProvider.notifier)
+        .saveDocumentAndUnlock(
+          documentId: latestDoc!.id,
+          markdown: _controller.text,
+          category: _selectedCategory,
+          parentId: _selectedParentId,
+        );
 
 
     if (!mounted) return;
 
+    // Usuario sigue en editor 
     showAppSnackBar(context, 'Cambios guardados.');
-
-    // ✅ navegación segura
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        context.go('/documents');
-      }
-    });
 
 
 } catch (e) {
@@ -638,6 +651,7 @@ return FocusScope(
                         autofocus: false,
                         maxLines: null,
                         expands: true,
+                        onTap: _onEditorFocus,
                         decoration: const InputDecoration.collapsed(
                           hintText: 'Escribí el contenido del documento.',
                         ),

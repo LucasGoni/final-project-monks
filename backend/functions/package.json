@@ -20,6 +20,7 @@
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
+    "firebase-tools": "^15.19.1",
     "jest": "^30.3.0",
     "rimraf": "^6.0.1",
     "ts-jest": "^29.4.9",

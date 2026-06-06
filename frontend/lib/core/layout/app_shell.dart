@@ -65,16 +65,6 @@ class AppShell extends StatelessWidget {
         iconKey: 'review',
       ),
       _NavigationItem(
-        title: 'Perfil',
-        routeName: AppRouteNames.profile,
-        iconKey: 'user',
-      ),
-      _NavigationItem(
-        title: 'Roles',
-        routeName: AppRouteNames.rolesPermissions,
-        iconKey: 'user',
-      ),
-      _NavigationItem(
         title: 'Ajustes',
         routeName: AppRouteNames.settings,
         iconKey: 'settings',
@@ -116,18 +106,6 @@ class _TopBar extends ConsumerWidget {
             ),
           ),
           const Spacer(),
-          IconButton(
-            onPressed: () => showAppSnackBar(
-              context,
-              'No hay notificaciones nuevas en este MVP.',
-            ),
-            icon: const Icon(
-              Icons.notifications_none,
-              size: 18,
-              color: Colors.amber,
-            ),
-          ),
-          const SizedBox(width: 20),
           InkWell(
             onTap: () => context.goNamed(AppRouteNames.profile),
             child: Container(

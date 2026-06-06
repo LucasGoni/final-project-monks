@@ -31,10 +31,9 @@ class DocumentDetailScreen extends ConsumerWidget {
 
     return PageContainer(
       child: document.when(
-       
-data: (doc) {
-  return _DocumentView(document: doc);
-},
+        data: (doc) {
+          return _DocumentView(document: doc);
+        },
 
         error: (_, _) =>
             const ErrorStateView(message: 'No pudimos cargar el documento.'),
@@ -53,22 +52,22 @@ class _DocumentView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final currentUser = ref.read(appSessionProvider).currentUser;
 
-////////////////////////////////////////////////////////////////////////////////////////////////////////
-final session = ref.read(appSessionProvider.notifier);
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////
+    final session = ref.read(appSessionProvider.notifier);
 
-final canEditNow = session.canEditNow(document);
-final canUnlock = session.canUnlockDocument(document);
+    final canEditNow = session.canEditNow(document);
+    final canUnlock = session.canUnlockDocument(document);
 
-final hasUnpublishedChanges =
-    document.markdownContent.trim().isNotEmpty &&
-    document.markdownContent.trim() !=
-        document.publishedMarkdownContent.trim();
+    final hasUnpublishedChanges =
+        document.markdownContent.trim().isNotEmpty &&
+        document.markdownContent.trim() !=
+            document.publishedMarkdownContent.trim();
 
-final unpublishedChangesMessage = document.status == 'Rechazado'
-    ? 'Este documento tiene cambios rechazados. Revisá el feedback y corregilo antes de volver a enviarlo a revisión.'
-    : 'Este documento tiene cambios sin publicar. Enviá el documento a revisión para que puedan aprobarlos.';
+    final unpublishedChangesMessage = document.status == 'Rechazado'
+        ? 'Este documento tiene cambios rechazados. Revisá el feedback y corregilo antes de volver a enviarlo a revisión.'
+        : 'Este documento tiene cambios sin publicar. Enviá el documento a revisión para que puedan aprobarlos.';
 
-///////////////////////////////////////////////////////////////////////////////////////////////////////
+    ///////////////////////////////////////////////////////////////////////////////////////////////////////
 
     return ListView(
       children: [
@@ -83,9 +82,7 @@ final unpublishedChangesMessage = document.status == 'Rechazado'
         ),
 
         // 🔒 Indicador de bloqueo
-
-if (session.isLockedByOther(document))
-
+        if (session.isLockedByOther(document))
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Row(
@@ -104,42 +101,28 @@ if (session.isLockedByOther(document))
                 ),
               ],
             ),
-          ),
-          // 🚨 Banner visible de documento bloqueado
-if (document.isLockedValid)
-  Padding(
-    padding: const EdgeInsets.only(top: 16, bottom: 8),
-    child: Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 12,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.red.withOpacity(0.12),
-        border: Border.all(color: Colors.red),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.lock, color: Colors.red),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Documento bloqueado. Edición en curso...',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyLarge
-                  ?.copyWith(
-                    color: Colors.red,
-                    fontWeight: FontWeight.w600,
+          )
+        else if (document.isLockedValid)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Row(
+              children: [
+                const Icon(Icons.lock_outline, color: Colors.blueGrey),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    currentUser.id == document.lockedByUserId
+                        ? 'Estás editando este documento.'
+                        : 'Documento en edición.',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Colors.blueGrey,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
-    ),
-  ),
         const SizedBox(height: 20),
 
         DocumentMetadataCard(document: document),
@@ -182,11 +165,10 @@ if (document.isLockedValid)
               width: 150,
               child: AppPrimaryButton(
                 label: 'Editar',
-        
-onPressed: canEditNow
-  ? () => _onEditPressed(context, ref, document)
-  : null,
 
+                onPressed: canEditNow
+                    ? () => _onEditPressed(context, ref, document)
+                    : null,
               ),
             ),
 
@@ -205,15 +187,15 @@ onPressed: canEditNow
 
             const SizedBox(width: 12),
 
-SizedBox(
-  width: 200,
-  child: AppSecondaryButton(
-    label: 'Enviar a revisión',
-    onPressed: session.canSubmitReview(document)
-        ? () => _onSendToReview(context, ref, document)
-        : null,
-  ),
-),
+            SizedBox(
+              width: 200,
+              child: AppSecondaryButton(
+                label: 'Enviar a revisión',
+                onPressed: session.canSubmitReview(document)
+                    ? () => _onSendToReview(context, ref, document)
+                    : null,
+              ),
+            ),
 
             if (canUnlock) ...[
               const SizedBox(width: 12),
@@ -221,8 +203,7 @@ SizedBox(
                 width: 180,
                 child: AppSecondaryButton(
                   label: 'Desbloquear',
-                 onPressed: () => _onUnlockPressed(context, ref, document),
-
+                  onPressed: () => _onUnlockPressed(context, ref, document),
                 ),
               ),
             ],
@@ -290,7 +271,6 @@ Future<void> _onSendToReview(
 
     showAppSnackBar(context, 'Documento enviado a revisión.');
     context.goNamed(AppRouteNames.reviewRequests);
-
   } catch (error) {
     if (!context.mounted) return;
 
@@ -298,18 +278,19 @@ Future<void> _onSendToReview(
       await showInfoDialog(
         context: context,
         title: 'Revisión pendiente',
-        message: 'Este documento ya fue enviado a revisión y todavía está pendiente de aprobación o rechazo.',
+        message:
+            'Este documento ya fue enviado a revisión y todavía está pendiente de aprobación o rechazo.',
       );
     } else {
       await showInfoDialog(
         context: context,
         title: 'No pudimos enviar el documento',
-        message: 'No se pudo enviar el documento a revisión. Verificá que tenga cambios nuevos y que no exista una revisión pendiente.',
+        message:
+            'No se pudo enviar el documento a revisión. Verificá que tenga cambios nuevos y que no exista una revisión pendiente.',
       );
     }
   }
 }
-
 
 Future<void> _onUnlockPressed(
   BuildContext context,
@@ -317,13 +298,11 @@ Future<void> _onUnlockPressed(
   DocumentDetail document,
 ) async {
   try {
-    await ref.read(appSessionProvider.notifier)
-        .tryUnlockDocument(document);
+    await ref.read(appSessionProvider.notifier).tryUnlockDocument(document);
 
     if (!context.mounted) return;
 
     showAppSnackBar(context, 'Documento desbloqueado.');
-
   } catch (e) {
     if (!context.mounted) return;
     showAppSnackBar(context, e.toString());
@@ -360,29 +339,24 @@ Future<void> _confirmDelete(
 
   await _onDeletePressed(context, ref, document.id);
 }
+
 Future<void> _onDeletePressed(
   BuildContext context,
   WidgetRef ref,
   String documentId,
 ) async {
   try {
-    await ref
-        .read(appSessionProvider.notifier)
-        .tryDeleteDocument(documentId);
+    await ref.read(appSessionProvider.notifier).tryDeleteDocument(documentId);
 
     if (!context.mounted) return;
 
     showAppSnackBar(context, 'Documento eliminado correctamente');
     context.goNamed(AppRouteNames.documentsExplorer);
-
   } catch (e) {
     if (!context.mounted) return;
     showAppSnackBar(context, e.toString());
   }
 }
-
-
-
 
 Future<void> _onEditPressed(
   BuildContext context,
@@ -390,9 +364,9 @@ Future<void> _onEditPressed(
   DocumentDetail document,
 ) async {
   try {
-    await ref.read(appSessionProvider.notifier).tryEditDocument(
-      document: document,
-    );
+    await ref
+        .read(appSessionProvider.notifier)
+        .tryEditDocument(document: document);
 
     if (!context.mounted) return;
 
@@ -400,7 +374,6 @@ Future<void> _onEditPressed(
       AppRouteNames.documentEditor,
       pathParameters: {'documentId': document.id},
     );
-
   } catch (e) {
     if (!context.mounted) return;
     showAppSnackBar(context, e.toString());

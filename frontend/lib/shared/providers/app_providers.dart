@@ -146,101 +146,89 @@ class AppSessionController extends Notifier<AppSessionState> {
     return AppSessionState.initial(isAuthenticated: false);
   }
 
-
-
   bool canEditNow(DocumentDetail doc) {
-  final user = state.currentUser;
+    final user = state.currentUser;
 
-  final canEdit =
-      user.role.canEditDocuments || user.id == doc.ownerId;
+    final canEdit = user.role.canEditDocuments || user.id == doc.ownerId;
 
-  final notLocked =
-      !doc.isLockedValid || doc.lockedByUserId == user.id;
+    final notLocked = !doc.isLockedValid || doc.lockedByUserId == user.id;
 
-  return canEdit && notLocked;
-}
-/////////////////////////////////////////////////////////////////////////////////
-bool canUnlockDocument(DocumentDetail doc) {
-  final user = state.currentUser;
-
-  final isOwner = doc.lockedByUserId == user.id;
-  final isAdmin = user.role.isAdminRole;
-
-  return doc.isLockedValid && (isOwner || isAdmin);
-}
-/////////////////////////////////////////////////////////////////////////////////
-bool canSubmitReview(DocumentDetail doc) {
-  final user = state.currentUser;
-
-  return user.role.canEditDocuments || user.id == doc.ownerId;
-}
-/////////////////////////////////////////////////////////////
-bool isLockedByOther(DocumentDetail doc) {
-  final user = state.currentUser;
-
-  return doc.isLockedValid &&
-      doc.lockedByUserId != user.id;
-}
-
-Future<void> tryEditDocument({
-  required DocumentDetail document,
-}) async {
-  final user = _auth.currentUser;
-
-  if (user == null) {
-    throw Exception('Usuario no autenticado');
+    return canEdit && notLocked;
   }
 
+  /////////////////////////////////////////////////////////////////////////////////
+  bool canUnlockDocument(DocumentDetail doc) {
+    final user = state.currentUser;
 
-await lockDocument(
-  documentId: document.id,
-);
+    final isOwner = doc.lockedByUserId == user.id;
+    final isAdmin = user.role.isAdminRole;
 
-}
-
-Future<void> tryUnlockDocument(DocumentDetail document) async {
-  final user = _auth.currentUser;
-
-  if (user == null) {
-    throw Exception('Usuario no autenticado');
+    return doc.isLockedValid && (isOwner || isAdmin);
   }
 
-  if (!canUnlockDocument(document)) {
-    throw Exception('No tenés permisos para desbloquear.');
+  /////////////////////////////////////////////////////////////////////////////////
+  bool canSubmitReview(DocumentDetail doc) {
+    final user = state.currentUser;
+
+    return user.role.canEditDocuments || user.id == doc.ownerId;
   }
 
-  await unlockDocument(documentId: document.id);
-}
+  /////////////////////////////////////////////////////////////
+  bool isLockedByOther(DocumentDetail doc) {
+    final user = state.currentUser;
 
-Future<void> tryDeleteDocument(String documentId) async {
-  final user = _auth.currentUser;
-
-  if (user == null) {
-    throw Exception('Usuario no autenticado');
+    return doc.isLockedValid && doc.lockedByUserId != user.id;
   }
 
-  await deleteDocument(documentId);
-}
+  Future<void> tryEditDocument({required DocumentDetail document}) async {
+    final user = _auth.currentUser;
 
-
-
-Future<void> trySendDocumentToReview(
-  DocumentDetail document,
-) async {
-  try {
-    await sendDocumentToReview(document.id);
-  } catch (e) {
-    if (e is FirebaseFunctionsException) {
-      if (e.code == 'already-exists') {
-        throw Exception('El documento ya tiene una revisión pendiente.');
-      }
-      throw Exception(e.message ?? 'Error del servidor');
+    if (user == null) {
+      throw Exception('Usuario no autenticado');
     }
-    throw Exception('No pudimos enviar el documento a revisión.');
-  }
-}
 
-// Save document with all validations
+    await lockDocument(documentId: document.id);
+  }
+
+  Future<void> tryUnlockDocument(DocumentDetail document) async {
+    final user = _auth.currentUser;
+
+    if (user == null) {
+      throw Exception('Usuario no autenticado');
+    }
+
+    if (!canUnlockDocument(document)) {
+      throw Exception('No tenés permisos para desbloquear.');
+    }
+
+    await unlockDocument(documentId: document.id);
+  }
+
+  Future<void> tryDeleteDocument(String documentId) async {
+    final user = _auth.currentUser;
+
+    if (user == null) {
+      throw Exception('Usuario no autenticado');
+    }
+
+    await deleteDocument(documentId);
+  }
+
+  Future<void> trySendDocumentToReview(DocumentDetail document) async {
+    try {
+      await sendDocumentToReview(document.id);
+    } catch (e) {
+      if (e is FirebaseFunctionsException) {
+        if (e.code == 'already-exists') {
+          throw Exception('El documento ya tiene una revisión pendiente.');
+        }
+        throw Exception(e.message ?? 'Error del servidor');
+      }
+      throw Exception('No pudimos enviar el documento a revisión.');
+    }
+  }
+
+  // Save document with all validations
   ////////////////////////////////////////////////////////////////////////////////////////////////
 
   void _onAuthChanged(User? user) {
@@ -290,36 +278,30 @@ Future<void> trySendDocumentToReview(
     );
   }
 
-/////////////////////////////////////////////////////Cloud Functions para guardar documento (con unlock automático)
-Future<void> saveDocumentAndUnlock({
-  required String documentId,
-  required String markdown,
-  String? category,
-  String? parentId,
-}) async {
-  final callable = _functions.httpsCallable('saveDocument');
+  /////////////////////////////////////////////////////Cloud Functions para guardar documento (con unlock automático)
+  Future<void> saveDocumentAndUnlock({
+    required String documentId,
+    required String markdown,
+    String? category,
+    String? parentId,
+  }) async {
+    final callable = _functions.httpsCallable('saveDocument');
 
-  await callable.call({
-    "documentId": documentId,
-    "markdown": markdown,
-    "releaseLock": true,
-    if (category != null) "category": category,
-    if (parentId != null) "parentId": parentId,
-  });
-}
-/////////////////////////////////////////////////////////////////////////////////////Cloud Function para guardar documento (con unlock automático)
+    await callable.call({
+      "documentId": documentId,
+      "markdown": markdown,
+      "releaseLock": true,
+      if (category != null) "category": category,
+      if (parentId != null) "parentId": parentId,
+    });
+  }
+  /////////////////////////////////////////////////////////////////////////////////////Cloud Function para guardar documento (con unlock automático)
 
- 
-Future<void> unlockDocument({
-  required String documentId,
-}) async {
-  final callable = _functions.httpsCallable('unlockDocument');
+  Future<void> unlockDocument({required String documentId}) async {
+    final callable = _functions.httpsCallable('unlockDocument');
 
-  await callable.call({
-    "documentId": documentId,
-  });
-}
-
+    await callable.call({"documentId": documentId});
+  }
 
   Future<void> moveDocumentToFolder({
     required String documentId,
@@ -383,210 +365,186 @@ Future<void> unlockDocument({
     await _auth.signInWithEmailAndPassword(email: email, password: password);
   }
 
-Future<DocumentDetail> createDocument(
-  String name, {
-  String parentId = '',
-  String category = 'Documentación',
-}) async {
-  final user = _auth.currentUser;
-  if (user == null) {
-    throw Exception('Usuario no autenticado');
+  Future<DocumentDetail> createDocument(
+    String name, {
+    String parentId = '',
+    String category = 'Documentación',
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw Exception('Usuario no autenticado');
+    }
+
+    final now = Timestamp.now();
+    final docRef = FirebaseFirestore.instance.collection('documents').doc();
+
+    const initialVersionLabel = 'v1.0';
+
+    final detail = DocumentDetail(
+      id: docRef.id,
+      title: name,
+      category: category,
+      parentId: parentId,
+      markdownContent: '# $name\n\nEmpezá a escribir acá.',
+      versionLabel: initialVersionLabel,
+      createdAt: now,
+      createdBy: state.currentUser.fullName,
+      updatedAt: now,
+      updatedBy: state.currentUser.fullName,
+      status: 'Borrador',
+      ownerId: user.uid,
+      ownerName: state.currentUser.fullName,
+    );
+
+    final initialVersionRef = docRef.collection('versions').doc();
+    final batch = FirebaseFirestore.instance.batch();
+
+    // ✅ DOCUMENTO PRINCIPAL ALINEADO CON CLOUD FUNCTION
+    batch.set(docRef, {
+      ...detail.toFirestore(),
+
+      // ✅ versionado consistente
+      'versionNumber': 1,
+      'versionLabel': initialVersionLabel,
+      'currentVersionId': initialVersionRef.id,
+
+      // ✅ LOCK (CRÍTICO)
+      'isLocked': false,
+      'lockedByUserId': null,
+      'lockedByFullName': null,
+      'lockedAt': null,
+
+      // ✅ metadata
+      'createdByUid': user.uid,
+      'updatedByUid': user.uid,
+      'isDeleted': false,
+    });
+
+    // ✅ PRIMERA VERSION
+    batch.set(initialVersionRef, {
+      'id': initialVersionRef.id,
+      'versionNumber': 1,
+      'versionLabel': initialVersionLabel,
+      'markdownContent': detail.markdownContent,
+      'author': state.currentUser.fullName,
+      'authorUid': user.uid,
+      'createdAt': now,
+    });
+
+    await batch.commit();
+
+    state = state.copyWith(documents: {...state.documents, detail.id: detail});
+
+    return detail;
   }
 
-  final now = Timestamp.now();
-  final docRef = FirebaseFirestore.instance.collection('documents').doc();
+  Future<DocumentDetail> createDocumentFromMarkdownFile({
+    required String name,
+    required String markdownContent,
+    String parentId = '',
+    String category = 'Guías',
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) throw Exception('Usuario no autenticado');
 
-  const initialVersionLabel = 'v1.0';
+    final now = Timestamp.now();
+    final docRef = FirebaseFirestore.instance.collection('documents').doc();
 
-  final detail = DocumentDetail(
-    id: docRef.id,
-    title: name,
-    category: category,
-    parentId: parentId,
-    markdownContent: '# $name\n\nEmpezá a escribir acá.',
-    versionLabel: initialVersionLabel,
-    createdAt: now,
-    createdBy: state.currentUser.fullName,
-    updatedAt: now,
-    updatedBy: state.currentUser.fullName,
-    status: 'Borrador',
-    ownerId: user.uid,
-    ownerName: state.currentUser.fullName,
-  );
+    const initialVersionLabel = 'v1.0';
 
-  final initialVersionRef = docRef.collection('versions').doc();
-  final batch = FirebaseFirestore.instance.batch();
+    final detail = DocumentDetail(
+      id: docRef.id,
+      title: name,
+      category: category,
+      parentId: parentId,
+      markdownContent: markdownContent,
+      versionLabel: initialVersionLabel,
+      createdAt: now,
+      createdBy: state.currentUser.fullName,
+      updatedAt: now,
+      updatedBy: state.currentUser.fullName,
+      status: 'Borrador',
+      ownerId: user.uid,
+      ownerName: state.currentUser.fullName,
+    );
 
-  // ✅ DOCUMENTO PRINCIPAL ALINEADO CON CLOUD FUNCTION
-  batch.set(docRef, {
-    ...detail.toFirestore(),
+    final initialVersionRef = docRef.collection('versions').doc();
+    final batch = FirebaseFirestore.instance.batch();
 
-    // ✅ versionado consistente
-    'versionNumber': 1,
-    'versionLabel': initialVersionLabel,
-    'currentVersionId': initialVersionRef.id,
+    // ✅ DOCUMENTO PRINCIPAL
+    batch.set(docRef, {
+      ...detail.toFirestore(),
 
-    // ✅ LOCK (CRÍTICO)
-    'isLocked': false,
-    'lockedByUserId': null,
-    'lockedByFullName': null,
-    'lockedAt': null,
+      // ✅ versionado
+      'versionNumber': 1,
+      'versionLabel': initialVersionLabel,
+      'currentVersionId': initialVersionRef.id,
 
-    // ✅ metadata
-    'createdByUid': user.uid,
-    'updatedByUid': user.uid,
-    'isDeleted': false,
-  });
+      // ✅ LOCK (CRÍTICO)
+      'isLocked': false,
+      'lockedByUserId': null,
+      'lockedByFullName': null,
+      'lockedAt': null,
 
-  // ✅ PRIMERA VERSION
-  batch.set(initialVersionRef, {
-    'id': initialVersionRef.id,
-    'versionNumber': 1,
-    'versionLabel': initialVersionLabel,
-    'markdownContent': detail.markdownContent,
-    'author': state.currentUser.fullName,
-    'authorUid': user.uid,
-    'createdAt': now,
-  });
+      // ✅ metadata
+      'createdByUid': user.uid,
+      'updatedByUid': user.uid,
+      'isDeleted': false,
+    });
 
-  await batch.commit();
+    batch.set(initialVersionRef, {
+      'id': initialVersionRef.id,
+      'versionNumber': 1,
+      'versionLabel': initialVersionLabel,
+      'markdownContent': markdownContent,
+      'author': state.currentUser.fullName,
+      'authorUid': user.uid,
+      'createdAt': now,
+    });
 
-  state = state.copyWith(
-    documents: {
-      ...state.documents,
-      detail.id: detail,
-    },
-  );
+    await batch.commit();
 
-  return detail;
-}
+    state = state.copyWith(documents: {...state.documents, detail.id: detail});
 
-Future<DocumentDetail> createDocumentFromMarkdownFile({
-  required String name,
-  required String markdownContent,
-  String parentId = '',
-  String category = 'Guías',
-}) async {
-  final user = _auth.currentUser;
-  if (user == null) throw Exception('Usuario no autenticado');
+    return detail;
+  }
+  ////////////////////////////Cloud/////////////////////////////////////
+  ///
 
-  final now = Timestamp.now();
-  final docRef = FirebaseFirestore.instance.collection('documents').doc();
+  Future<void> saveDocument({
+    required String documentId,
+    required String markdown,
+  }) async {
+    final callable = _functions.httpsCallable('saveDocument');
 
-  const initialVersionLabel = 'v1.0';
+    await callable.call({
+      "documentId": documentId,
+      "markdown": markdown,
+      "releaseLock": false,
+    });
+  }
+  ////////////////////////Cloud/////////////////////////////////////////
 
-  final detail = DocumentDetail(
-    id: docRef.id,
-    title: name,
-    category: category,
-    parentId: parentId,
-    markdownContent: markdownContent,
-    versionLabel: initialVersionLabel,
-    createdAt: now,
-    createdBy: state.currentUser.fullName,
-    updatedAt: now,
-    updatedBy: state.currentUser.fullName,
-    status: 'Borrador',
-    ownerId: user.uid,
-    ownerName: state.currentUser.fullName,
-  );
+  Future<void> restoreDocumentVersion({
+    required String documentId,
+    required String versionId,
+  }) async {
+    final callable = _functions.httpsCallable('restoreDocumentVersion');
 
-  final initialVersionRef = docRef.collection('versions').doc();
-  final batch = FirebaseFirestore.instance.batch();
+    await callable.call({"documentId": documentId, "versionId": versionId});
+  }
 
-  // ✅ DOCUMENTO PRINCIPAL
-  batch.set(docRef, {
-    ...detail.toFirestore(),
+  Future<void> lockDocument({required String documentId}) async {
+    final callable = _functions.httpsCallable('lockDocument');
 
-    // ✅ versionado
-    'versionNumber': 1,
-    'versionLabel': initialVersionLabel,
-    'currentVersionId': initialVersionRef.id,
+    await callable.call({"documentId": documentId});
+  }
 
-    // ✅ LOCK (CRÍTICO)
-    'isLocked': false,
-    'lockedByUserId': null,
-    'lockedByFullName': null,
-    'lockedAt': null,
+  Future<void> deleteDocument(String documentId) async {
+    final callable = _functions.httpsCallable('deleteDocument');
 
-    // ✅ metadata
-    'createdByUid': user.uid,
-    'updatedByUid': user.uid,
-    'isDeleted': false,
-  });
-
-  batch.set(initialVersionRef, {
-    'id': initialVersionRef.id,
-    'versionNumber': 1,
-    'versionLabel': initialVersionLabel,
-    'markdownContent': markdownContent,
-    'author': state.currentUser.fullName,
-    'authorUid': user.uid,
-    'createdAt': now,
-  });
-
-  await batch.commit();
-
-  state = state.copyWith(
-    documents: {
-      ...state.documents,
-      detail.id: detail,
-    },
-  );
-
-  return detail;
-}
-////////////////////////////Cloud/////////////////////////////////////
-///
- 
-Future<void> saveDocument({
-  required String documentId,
-  required String markdown,
-}) async {
-  final callable = _functions.httpsCallable('saveDocument');
-
-  await callable.call({
-    "documentId": documentId,
-    "markdown": markdown,
-    "releaseLock": false,
-  });
-}
-////////////////////////Cloud/////////////////////////////////////////
-
-Future<void> restoreDocumentVersion({
-  required String documentId,
-  required String versionId,
-}) async {
-  final callable = _functions.httpsCallable('restoreDocumentVersion');
-
-  await callable.call({
-    "documentId": documentId,
-    "versionId": versionId,
-  });
-}
-
-
- 
-Future<void> lockDocument({
-  required String documentId,
-}) async {
-  final callable = _functions.httpsCallable('lockDocument');
-
-  await callable.call({
-    "documentId": documentId,
-  });
-}
-
-
- 
-Future<void> deleteDocument(String documentId) async {
-  final callable = _functions.httpsCallable('deleteDocument');
-
-  await callable.call({
-    "documentId": documentId,
-  });
-}
-
+    await callable.call({"documentId": documentId});
+  }
 
   Future<void> approveReview(String reviewId) async {
     final callable = _functions.httpsCallable('approveReviewRequest');
@@ -607,9 +565,12 @@ Future<void> deleteDocument(String documentId) async {
   }
 
   Exception _mapReviewException(FirebaseFunctionsException e) {
-    if (e.code == 'failed-precondition') return const ReviewAlreadyPendingException();
-    if (e.code == 'permission-denied') return Exception('No tenés permisos para esta acción.');
-    if (e.code == 'not-found') return Exception('La review o el documento ya no existen.');
+    if (e.code == 'failed-precondition')
+      return const ReviewAlreadyPendingException();
+    if (e.code == 'permission-denied')
+      return Exception('No tenés permisos para esta acción.');
+    if (e.code == 'not-found')
+      return Exception('La review o el documento ya no existen.');
     return Exception(e.message ?? 'No pudimos completar la acción.');
   }
 
@@ -618,14 +579,11 @@ Future<void> deleteDocument(String documentId) async {
     state = AppSessionState.initial(isAuthenticated: false);
   }
 
+  Future<void> sendDocumentToReview(String documentId) async {
+    final callable = _functions.httpsCallable('sendDocumentToReview');
 
-Future<void> sendDocumentToReview(String documentId) async {
-  final callable = _functions.httpsCallable('sendDocumentToReview');
-
-  await callable.call({
-    "documentId": documentId,
-  });
-}
+    await callable.call({"documentId": documentId});
+  }
 
   bool get isCurrentUserAdmin => state.currentUser.role.isAdminRole;
 
@@ -712,27 +670,28 @@ final versionsProvider =
     });
 
 final reviewDetailProvider =
-    Provider.family<AsyncValue<ReviewRequest>, ({String id, UiStateVariant variant})>(
-      (ref, args) {
-        final async = ref.watch(firestoreReviewsStreamProvider);
-        return async.whenData((all) {
-          return all.firstWhere(
-            (r) => r.id == args.id,
-            orElse: () => const ReviewRequest(
-              id: 'empty',
-              documentId: 'empty',
-              documentName: 'Documento no disponible',
-              requestedBy: '-',
-              timeLabel: '',
-              status: '',
-            ),
-          );
-        });
-      },
-    );
-    ////////////////////////////////////////////////////////////////////
-    ///
-    /////////////////////////////////////////////////////////////////
+    Provider.family<
+      AsyncValue<ReviewRequest>,
+      ({String id, UiStateVariant variant})
+    >((ref, args) {
+      final async = ref.watch(firestoreReviewsStreamProvider);
+      return async.whenData((all) {
+        return all.firstWhere(
+          (r) => r.id == args.id,
+          orElse: () => const ReviewRequest(
+            id: 'empty',
+            documentId: 'empty',
+            documentName: 'Documento no disponible',
+            requestedBy: '-',
+            timeLabel: '',
+            status: '',
+          ),
+        );
+      });
+    });
+////////////////////////////////////////////////////////////////////
+///
+/////////////////////////////////////////////////////////////////
 
 final settingsItemsProvider =
     FutureProvider.family<List<SettingsItem>, UiStateVariant>((ref, variant) {
@@ -746,37 +705,45 @@ final settingsItemsProvider =
 
 final pendingReviewProvider =
     Provider.family<AsyncValue<List<ReviewRequest>>, UiStateVariant>((ref, _) {
-      return ref.watch(firestoreReviewsStreamProvider).whenData(
-        (all) => all.where((r) => r.status == 'Pendiente').toList(),
-      );
+      return ref
+          .watch(firestoreReviewsStreamProvider)
+          .whenData(
+            (all) => all.where((r) => r.status == 'Pendiente').toList(),
+          );
     });
 
 final approvedReviewProvider =
     Provider.family<AsyncValue<List<ReviewRequest>>, UiStateVariant>((ref, _) {
-      return ref.watch(firestoreReviewsStreamProvider).whenData(
-        (all) => all.where((r) => r.status == 'Aprobada').toList(),
-      );
+      return ref
+          .watch(firestoreReviewsStreamProvider)
+          .whenData((all) => all.where((r) => r.status == 'Aprobada').toList());
     });
 
 final rejectedReviewProvider =
     Provider.family<AsyncValue<List<ReviewRequest>>, UiStateVariant>((ref, _) {
-      return ref.watch(firestoreReviewsStreamProvider).whenData(
-        (all) => all.where((r) => r.status == 'Rechazada').toList(),
-      );
+      return ref
+          .watch(firestoreReviewsStreamProvider)
+          .whenData(
+            (all) => all.where((r) => r.status == 'Rechazada').toList(),
+          );
     });
 
 final submittedReviewProvider =
     Provider.family<AsyncValue<List<ReviewRequest>>, UiStateVariant>((ref, _) {
-      return ref.watch(firestoreReviewsStreamProvider).whenData(
-        (all) => all.where((r) => r.status == 'Pendiente').toList(),
-      );
+      return ref
+          .watch(firestoreReviewsStreamProvider)
+          .whenData(
+            (all) => all.where((r) => r.status == 'Pendiente').toList(),
+          );
     });
 
 final completedReviewProvider =
     Provider.family<AsyncValue<List<ReviewRequest>>, UiStateVariant>((ref, _) {
-      return ref.watch(firestoreReviewsStreamProvider).whenData(
-        (all) => all.where((r) => r.status != 'Pendiente').toList(),
-      );
+      return ref
+          .watch(firestoreReviewsStreamProvider)
+          .whenData(
+            (all) => all.where((r) => r.status != 'Pendiente').toList(),
+          );
     });
 
 final rolesProvider =
@@ -788,8 +755,6 @@ final rolesProvider =
         empty: () => const [],
       );
     });
-
-
 
 final usersProvider = StreamProvider<List<AppUser>>((ref) {
   final firestore = ref.read(firebaseFirestoreProvider);
@@ -863,6 +828,7 @@ final firestoreDocumentListingProvider = StreamProvider<List<DocumentNode>>((
   ref,
 ) {
   final firestore = ref.read(firebaseFirestoreProvider);
+  final currentUid = ref.read(firebaseAuthProvider).currentUser?.uid;
 
   return firestore
       .collection('documents')
@@ -870,7 +836,12 @@ final firestoreDocumentListingProvider = StreamProvider<List<DocumentNode>>((
       .where('parentId', isEqualTo: '')
       .snapshots()
       .map((snapshot) {
-        return snapshot.docs.map((doc) {
+        return snapshot.docs.where((doc) {
+          final data = doc.data();
+          final status = (data['status'] ?? '').toString();
+          final ownerId = (data['ownerId'] ?? '').toString();
+          return status == 'Publicado' || ownerId == currentUid;
+        }).map((doc) {
           final data = doc.data();
 
           return DocumentNode(
@@ -898,7 +869,7 @@ final firestoreDocumentDetailStreamProvider =
         }
         return DocumentDetail.fromFirestore(docSnap);
       });
-});
+    });
 
 ReviewRequest _reviewFromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
   final data = doc.data();
@@ -938,9 +909,12 @@ String _formatTimestamp(Timestamp? timestamp) {
   return '$day/$month/$year $hour:$minute';
 }
 
-final recentDocumentsFirestoreProvider =
-    StreamProvider<List<DocumentNode>>((ref) {
+final recentDocumentsFirestoreProvider = StreamProvider<List<DocumentNode>>((
+  ref,
+) {
   final firestore = ref.read(firebaseFirestoreProvider);
+
+  final currentUid = ref.read(firebaseAuthProvider).currentUser?.uid;
 
   return firestore
       .collection('documents')
@@ -951,6 +925,11 @@ final recentDocumentsFirestoreProvider =
 
         for (final doc in snapshot.docs) {
           final data = doc.data();
+          final status = (data['status'] ?? '').toString();
+          final ownerId = (data['ownerId'] ?? '').toString();
+          if (status != 'Publicado' && ownerId != currentUid) {
+            continue;
+          }
 
           final String? updatedByUid = data['updatedByUid'];
           String updatedByName = '';
@@ -1003,79 +982,44 @@ final recentDocumentsFirestoreProvider =
 
 final firestoreSearchProvider =
     FutureProvider.family<List<SearchResultItem>, String>((ref, query) async {
-      final firestore = ref.read(firebaseFirestoreProvider);
-
+      final functions = ref.read(firebaseFunctionsProvider);
       final normalizedQuery = query.trim().toLowerCase();
+
       if (normalizedQuery.isEmpty) {
         return [];
       }
 
-      final snap = await firestore
-          .collection('documents')
-          .where('isDeleted', isEqualTo: false)
-          .get();
+      final callable = functions.httpsCallable('searchDocuments');
+      final result = await callable.call(<String, dynamic>{
+        'query': normalizedQuery,
+      });
 
-  final Map<String, String> userCache = {};
-
-  return Future.wait(
-    snap.docs.where((doc) {
-      final title =
-          (doc.data()['title'] ?? '').toString().toLowerCase();
-      return title.contains(normalizedQuery);
-    }).map((doc) async {
-      final data = doc.data();
-
-      final String? updatedByUid = data['updatedByUid'];
-      String updatedByName = '';
-
-      if (updatedByUid != null && updatedByUid.isNotEmpty) {
-        if (userCache.containsKey(updatedByUid)) {
-          updatedByName = userCache[updatedByUid]!;
-        } else {
-          final userSnap = await firestore
-              .collection('users')
-              .doc(updatedByUid)
-              .get();
-
-          if (userSnap.exists) {
-            updatedByName =
-                userSnap.data()?['fullName'] as String? ?? '';
-            userCache[updatedByUid] = updatedByName;
-          }
-        }
+      final rawItems = (result.data as Map<String, dynamic>)['items'] as List<dynamic>?;
+      if (rawItems == null) {
+        return [];
       }
 
-      final timestamp = data['updatedAt'] as Timestamp?;
-      final formattedDate = _formatTimestamp(timestamp);
+      return rawItems.map((item) {
+        final data = Map<String, dynamic>.from(item as Map<dynamic, dynamic>);
 
-      final updatedLabel = updatedByName.isNotEmpty
-          ? 'Actualizado el $formattedDate - por $updatedByName'
-          : 'Actualizado el $formattedDate';
-
-      final lockedAt =
-          (data['lockedAt'] as Timestamp?)?.toDate();
-
-      final documentNode = DocumentNode(
-        id: doc.id,
-        name: data['title'] ?? 'Sin título',
-        path: data['category'] != null
-            ? 'En ${data['category']}'
-            : 'Documentación',
-        isFolder: false,
-        updatedAt: updatedLabel,
-        updatedAtRaw: data['updatedAt'] as Timestamp?,
-        isLocked: data['isLocked'] ?? false,
-        lockedAt: lockedAt,
-        lockedByUserId: data['lockedByUserId'],
-        lockedByFullName: data['lockedByFullName'],
-      );
-
-      return SearchResultItem(
-        doc: documentNode,
-      );
-    }),
-  );
-});
+        return SearchResultItem(
+          doc: DocumentNode(
+            id: data['id'] as String? ?? '',
+            name: data['title'] as String? ?? 'Sin título',
+            path: data['category'] != null && (data['category'] as String).isNotEmpty
+                ? 'En ${data['category'] as String}'
+                : 'Documentación',
+            isFolder: false,
+            parentId: data['parentId'] as String?,
+            updatedAt: data['updatedAt'] as String? ?? '',
+            createdBy: data['updatedBy'] as String? ?? '',
+            isLocked: data['isLocked'] as bool? ?? false,
+            lockedByUserId: data['lockedByUserId'] as String?,
+            lockedByFullName: data['lockedByFullName'] as String?,
+          ),
+        );
+      }).toList();
+    });
 
 final firestoreDocumentDetailProvider =
     FutureProvider.family<DocumentDetail, String>((ref, documentId) async {
@@ -1128,39 +1072,26 @@ final firestoreDocumentVersionsProvider =
     });
 
 final firestoreDocumentVersionProvider =
-    FutureProvider.family<
-      DocumentVersion,
+    Provider.family<
+      AsyncValue<DocumentVersion>,
       ({String documentId, String versionId})
-    >((ref, args) async {
-      final firestore = ref.read(firebaseFirestoreProvider);
+    >((ref, args) {
+      final versionsAsync = ref.watch(
+        firestoreDocumentVersionsProvider(args.documentId),
+      );
 
-      final documentSnap = await firestore
-          .collection('documents')
-          .doc(args.documentId)
-          .get();
-      if (!documentSnap.exists) {
-        throw Exception('Documento no encontrado');
-      }
+      return versionsAsync.whenData((versions) {
+        final matches = versions
+            .where((version) => version.id == args.versionId)
+            .toList();
 
-      final currentVersionId =
-          documentSnap.data()?['currentVersionId'] as String?;
+        if (matches.isEmpty) {
+          throw Exception('Versión no encontrada');
+        }
 
-      final versionSnap = await firestore
-          .collection('documents')
-          .doc(args.documentId)
-          .collection('versions')
-          .doc(args.versionId)
-          .get();
-
-      if (!versionSnap.exists) {
-        throw Exception('Versión no encontrada');
-      }
-
-  return DocumentVersion.fromFirestore(
-    versionSnap,
-    isCurrent: versionSnap.id == currentVersionId,
-  );
-});
+        return matches.first;
+      });
+    });
 
 final lockServiceProvider = Provider<LockService>((ref) {
   final firestore = ref.read(firebaseFirestoreProvider);
