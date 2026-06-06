@@ -230,14 +230,14 @@ class _GitDiffPreview extends StatelessWidget {
               final newLine = index < newLines.length ? newLines[index] : '';
               final changed = oldLine != newLine;
 
-              return _DiffLine(
-                prefix: changed ? '-' : ' ',
-                text: oldLine,
-                backgroundColor: changed
-                    ? AppColors.danger.withOpacity(0.12)
-                    : null,
-              );
-            }),
+                return _DiffLine(
+                  prefix: changed ? '-' : ' ',
+                  text: oldLine,
+                  backgroundColor: changed
+                      ? AppColors.danger.withValues(alpha: 0.12)
+                      : null,
+                );
+              }),
           ),
         ),
         const SizedBox(width: 16),
@@ -249,14 +249,14 @@ class _GitDiffPreview extends StatelessWidget {
               final newLine = index < newLines.length ? newLines[index] : '';
               final changed = oldLine != newLine;
 
-              return _DiffLine(
-                prefix: changed ? '+' : ' ',
-                text: newLine,
-                backgroundColor: changed
-                    ? AppColors.success.withOpacity(0.12)
-                    : null,
-              );
-            }),
+                return _DiffLine(
+                  prefix: changed ? '+' : ' ',
+                  text: newLine,
+                  backgroundColor: changed
+                      ? AppColors.success.withValues(alpha: 0.12)
+                      : null,
+                );
+              }),
           ),
         ),
       ],

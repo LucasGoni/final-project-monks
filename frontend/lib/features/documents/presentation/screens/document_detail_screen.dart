@@ -11,6 +11,7 @@ import 'package:monk_doc/features/documents/presentation/widgets/document_markdo
 import 'package:monk_doc/features/documents/presentation/widgets/document_metadata_card.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/document_detail.dart';
+import 'package:monk_doc/shared/errors/review_already_pending_exception.dart';
 import 'package:monk_doc/shared/providers/document_access_policy_provider.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 
@@ -335,6 +336,7 @@ Future<void> _confirmDelete(
   );
 
   if (confirmed != true) return;
+  if (!context.mounted) return;
 
   await _onDeletePressed(context, ref, document.id);
 }

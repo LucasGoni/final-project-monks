@@ -49,7 +49,9 @@ class _RestoreVersionScreenState extends ConsumerState<RestoreVersionScreen> {
           version: item,
         ),
         loading: () => const LoadingStateView(),
-        error: (_, __) {
+        error: (error, stackTrace) {
+          debugPrint('No pudimos cargar la versión por id: $error');
+          debugPrintStack(stackTrace: stackTrace);
           return versionsList.when(
             data: (list) {
               final found = _resolveVersionFromHistory(list);
@@ -67,9 +69,13 @@ class _RestoreVersionScreenState extends ConsumerState<RestoreVersionScreen> {
               );
             },
             loading: () => const LoadingStateView(),
-            error: (_, __) => const ErrorStateView(
-              message: 'No pudimos cargar la versión a restaurar.',
-            ),
+            error: (error, stackTrace) {
+              debugPrint('No pudimos cargar el historial: $error');
+              debugPrintStack(stackTrace: stackTrace);
+              return const ErrorStateView(
+                message: 'No pudimos cargar la versión a restaurar.',
+              );
+            },
           );
         },
       ),

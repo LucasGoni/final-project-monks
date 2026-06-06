@@ -73,8 +73,8 @@ class VersionHistoryScreen extends ConsumerWidget {
 /// Vista interna del historial de versiones.
 ///
 /// Recibe:
-/// - DocumentDetail → para breadcrumb y contexto
-/// - List<DocumentVersion> → para renderizar el listado
+/// - `DocumentDetail` para breadcrumb y contexto
+/// - `List<DocumentVersion>` para renderizar el listado
 /// ---------------------------------------------------------------------------
 class _HistoryView extends StatelessWidget {
   const _HistoryView({

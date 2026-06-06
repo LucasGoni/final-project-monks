@@ -1,13 +1,12 @@
 import 'dart:async';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_functions/cloud_functions.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:monk_doc/shared/domain/document_access_policy.dart';
 import 'package:monk_doc/core/utils/mock_async.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/mocks/mock_data.dart';
+import 'package:monk_doc/features/auth/data/services/session_auth_service.dart';
+import 'package:monk_doc/features/auth/data/services/user_admin_service.dart';
 import 'package:monk_doc/shared/models/app_user.dart';
 import 'package:monk_doc/shared/models/dashboard_item.dart';
 import 'package:monk_doc/shared/models/document_detail.dart';
@@ -17,14 +16,12 @@ import 'package:monk_doc/shared/models/review_request.dart';
 import 'package:monk_doc/shared/models/role_permission.dart';
 import 'package:monk_doc/shared/models/settings_item.dart';
 import 'package:monk_doc/shared/models/user_role.dart';
+import 'package:monk_doc/features/documents/data/services/documents_mutation_service.dart';
+import 'package:monk_doc/features/review/data/services/review_mutation_service.dart';
 import 'package:monk_doc/shared/providers/firebase_client_providers.dart';
 
 export 'firebase_client_providers.dart';
 export 'firestore_provider.dart';
-
-String _normalizeStoredRole(dynamic value) {
-  return UserRole.normalizeStoredValue((value ?? '').toString());
-}
 
 String _buildInitials(String fullName) {
   final parts = fullName.trim().split(' ');
@@ -33,10 +30,6 @@ String _buildInitials(String fullName) {
     return parts.first[0].toUpperCase();
   }
   return (parts[0][0] + parts[1][0]).toUpperCase();
-}
-
-class ReviewAlreadyPendingException implements Exception {
-  const ReviewAlreadyPendingException();
 }
 
 class AppSessionState {
@@ -123,7 +116,6 @@ class AppSessionState {
 
 class AppSessionController extends Notifier<AppSessionState> {
   FirebaseAuth get _auth => ref.read(firebaseAuthProvider);
-  FirebaseFunctions get _functions => ref.read(firebaseFunctionsProvider);
   DocumentAccessPolicy get _documentAccessPolicy =>
       const DocumentAccessPolicy();
 
@@ -166,7 +158,9 @@ class AppSessionController extends Notifier<AppSessionState> {
       throw Exception('Usuario no autenticado');
     }
 
-    await lockDocument(documentId: document.id);
+    await ref
+        .read(documentsMutationServiceProvider)
+        .lockDocument(documentId: document.id);
   }
 
   Future<void> tryUnlockDocument(DocumentDetail document) async {
@@ -180,7 +174,9 @@ class AppSessionController extends Notifier<AppSessionState> {
       throw Exception('No tenés permisos para desbloquear.');
     }
 
-    await unlockDocument(documentId: document.id);
+    await ref
+        .read(documentsMutationServiceProvider)
+        .unlockDocument(documentId: document.id);
   }
 
   Future<void> tryDeleteDocument(String documentId) async {
@@ -190,21 +186,13 @@ class AppSessionController extends Notifier<AppSessionState> {
       throw Exception('Usuario no autenticado');
     }
 
-    await deleteDocument(documentId);
+    await ref.read(documentsMutationServiceProvider).deleteDocument(documentId);
   }
 
   Future<void> trySendDocumentToReview(DocumentDetail document) async {
-    try {
-      await sendDocumentToReview(document.id);
-    } catch (e) {
-      if (e is FirebaseFunctionsException) {
-        if (e.code == 'already-exists') {
-          throw Exception('El documento ya tiene una revisión pendiente.');
-        }
-        throw Exception(e.message ?? 'Error del servidor');
-      }
-      throw Exception('No pudimos enviar el documento a revisión.');
-    }
+    await ref
+        .read(reviewMutationServiceProvider)
+        .sendDocumentToReview(document.id);
   }
 
   // Save document with all validations
@@ -228,33 +216,18 @@ class AppSessionController extends Notifier<AppSessionState> {
       ),
     );
 
-    _loadUserFromFirestoreByUid(user.uid);
+    _syncUserProfile(user.uid);
   }
 
-  Future<void> _loadUserFromFirestoreByUid(String uid) async {
-    final firestore = ref.read(firebaseFirestoreProvider);
-
-    final doc = await firestore.collection('users').doc(uid).get();
-
-    if (!doc.exists) {
+  Future<void> _syncUserProfile(String uid) async {
+    final profile = await ref
+        .read(sessionAuthServiceProvider)
+        .loadUserProfile(uid);
+    if (profile == null) {
       return;
     }
 
-    final data = doc.data()!;
-
-    final fullName = data['fullName'] ?? '';
-    final initials = data['initials'] ?? _buildInitials(fullName);
-
-    state = state.copyWith(
-      currentUser: AppUser(
-        id: doc.id,
-        email: data['email'] ?? '',
-        fullName: fullName,
-        initials: initials,
-        role: _normalizeStoredRole(data['role']),
-        memberSince: data['memberSince'] ?? '',
-      ),
-    );
+    state = state.copyWith(currentUser: profile);
   }
 
   /////////////////////////////////////////////////////Cloud Functions para guardar documento (con unlock automático)
@@ -264,22 +237,21 @@ class AppSessionController extends Notifier<AppSessionState> {
     String? category,
     String? parentId,
   }) async {
-    final callable = _functions.httpsCallable('saveDocument');
-
-    await callable.call({
-      "documentId": documentId,
-      "markdown": markdown,
-      "releaseLock": true,
-      if (category != null) "category": category,
-      if (parentId != null) "parentId": parentId,
-    });
+    await ref
+        .read(documentsMutationServiceProvider)
+        .saveDocumentAndUnlock(
+          documentId: documentId,
+          markdown: markdown,
+          category: category,
+          parentId: parentId,
+        );
   }
   /////////////////////////////////////////////////////////////////////////////////////Cloud Function para guardar documento (con unlock automático)
 
   Future<void> unlockDocument({required String documentId}) async {
-    final callable = _functions.httpsCallable('unlockDocument');
-
-    await callable.call({"documentId": documentId});
+    await ref
+        .read(documentsMutationServiceProvider)
+        .unlockDocument(documentId: documentId);
   }
 
   Future<void> moveDocumentToFolder({
@@ -287,40 +259,36 @@ class AppSessionController extends Notifier<AppSessionState> {
     required String folderId,
     required String category,
   }) async {
-    final firestore = ref.read(firebaseFirestoreProvider);
-    await firestore.collection('documents').doc(documentId).update({
-      'parentId': folderId,
-      'category': category,
-    });
+    await ref
+        .read(documentsMutationServiceProvider)
+        .moveDocumentToFolder(
+          documentId: documentId,
+          folderId: folderId,
+          category: category,
+        );
   }
 
   Future<void> createFolder({
     required String name,
     required String parentId,
   }) async {
-    final firestore = ref.read(firebaseFirestoreProvider);
     final user = _auth.currentUser;
-
-    await firestore.collection('documents').add({
-      'title': name,
-      'isFolder': true,
-      'parentId': parentId,
-      'isDeleted': false,
-      'createdBy': user?.uid ?? '',
-      'createdAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
+    await ref
+        .read(documentsMutationServiceProvider)
+        .createFolder(
+          name: name,
+          parentId: parentId,
+          createdByUid: user?.uid ?? '',
+        );
   }
 
   Future<void> renameFolder({
     required String folderId,
     required String newName,
   }) async {
-    final firestore = ref.read(firebaseFirestoreProvider);
-    await firestore.collection('documents').doc(folderId).update({
-      'title': newName,
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
+    await ref
+        .read(documentsMutationServiceProvider)
+        .renameFolder(folderId: folderId, newName: newName);
   }
 
   Future<void> updateProfile({
@@ -341,7 +309,9 @@ class AppSessionController extends Notifier<AppSessionState> {
     required String email,
     required String password,
   }) async {
-    await _auth.signInWithEmailAndPassword(email: email, password: password);
+    await ref
+        .read(sessionAuthServiceProvider)
+        .signInWithPassword(email: email, password: password);
   }
 
   Future<DocumentDetail> createDocument(
@@ -354,66 +324,17 @@ class AppSessionController extends Notifier<AppSessionState> {
       throw Exception('Usuario no autenticado');
     }
 
-    final now = Timestamp.now();
-    final docRef = FirebaseFirestore.instance.collection('documents').doc();
-
-    const initialVersionLabel = 'v1.0';
-
-    final detail = DocumentDetail(
-      id: docRef.id,
-      title: name,
-      category: category,
-      parentId: parentId,
-      markdownContent: '# $name\n\nEmpezá a escribir acá.',
-      versionLabel: initialVersionLabel,
-      createdAt: now,
-      createdBy: state.currentUser.fullName,
-      updatedAt: now,
-      updatedBy: state.currentUser.fullName,
-      status: 'Borrador',
-      ownerId: user.uid,
-      ownerName: state.currentUser.fullName,
-    );
-
-    final initialVersionRef = docRef.collection('versions').doc();
-    final batch = FirebaseFirestore.instance.batch();
-
-    // ✅ DOCUMENTO PRINCIPAL ALINEADO CON CLOUD FUNCTION
-    batch.set(docRef, {
-      ...detail.toFirestore(),
-
-      // ✅ versionado consistente
-      'versionNumber': 1,
-      'versionLabel': initialVersionLabel,
-      'currentVersionId': initialVersionRef.id,
-
-      // ✅ LOCK (CRÍTICO)
-      'isLocked': false,
-      'lockedByUserId': null,
-      'lockedByFullName': null,
-      'lockedAt': null,
-
-      // ✅ metadata
-      'createdByUid': user.uid,
-      'updatedByUid': user.uid,
-      'isDeleted': false,
-    });
-
-    // ✅ PRIMERA VERSION
-    batch.set(initialVersionRef, {
-      'id': initialVersionRef.id,
-      'versionNumber': 1,
-      'versionLabel': initialVersionLabel,
-      'markdownContent': detail.markdownContent,
-      'author': state.currentUser.fullName,
-      'authorUid': user.uid,
-      'createdAt': now,
-    });
-
-    await batch.commit();
+    final detail = await ref
+        .read(documentsMutationServiceProvider)
+        .createDocument(
+          name: name,
+          ownerId: user.uid,
+          ownerName: state.currentUser.fullName,
+          parentId: parentId,
+          category: category,
+        );
 
     state = state.copyWith(documents: {...state.documents, detail.id: detail});
-
     return detail;
   }
 
@@ -426,65 +347,18 @@ class AppSessionController extends Notifier<AppSessionState> {
     final user = _auth.currentUser;
     if (user == null) throw Exception('Usuario no autenticado');
 
-    final now = Timestamp.now();
-    final docRef = FirebaseFirestore.instance.collection('documents').doc();
-
-    const initialVersionLabel = 'v1.0';
-
-    final detail = DocumentDetail(
-      id: docRef.id,
-      title: name,
-      category: category,
-      parentId: parentId,
-      markdownContent: markdownContent,
-      versionLabel: initialVersionLabel,
-      createdAt: now,
-      createdBy: state.currentUser.fullName,
-      updatedAt: now,
-      updatedBy: state.currentUser.fullName,
-      status: 'Borrador',
-      ownerId: user.uid,
-      ownerName: state.currentUser.fullName,
-    );
-
-    final initialVersionRef = docRef.collection('versions').doc();
-    final batch = FirebaseFirestore.instance.batch();
-
-    // ✅ DOCUMENTO PRINCIPAL
-    batch.set(docRef, {
-      ...detail.toFirestore(),
-
-      // ✅ versionado
-      'versionNumber': 1,
-      'versionLabel': initialVersionLabel,
-      'currentVersionId': initialVersionRef.id,
-
-      // ✅ LOCK (CRÍTICO)
-      'isLocked': false,
-      'lockedByUserId': null,
-      'lockedByFullName': null,
-      'lockedAt': null,
-
-      // ✅ metadata
-      'createdByUid': user.uid,
-      'updatedByUid': user.uid,
-      'isDeleted': false,
-    });
-
-    batch.set(initialVersionRef, {
-      'id': initialVersionRef.id,
-      'versionNumber': 1,
-      'versionLabel': initialVersionLabel,
-      'markdownContent': markdownContent,
-      'author': state.currentUser.fullName,
-      'authorUid': user.uid,
-      'createdAt': now,
-    });
-
-    await batch.commit();
+    final detail = await ref
+        .read(documentsMutationServiceProvider)
+        .createDocumentFromMarkdownFile(
+          name: name,
+          markdownContent: markdownContent,
+          ownerId: user.uid,
+          ownerName: state.currentUser.fullName,
+          parentId: parentId,
+          category: category,
+        );
 
     state = state.copyWith(documents: {...state.documents, detail.id: detail});
-
     return detail;
   }
   ////////////////////////////Cloud/////////////////////////////////////
@@ -494,13 +368,9 @@ class AppSessionController extends Notifier<AppSessionState> {
     required String documentId,
     required String markdown,
   }) async {
-    final callable = _functions.httpsCallable('saveDocument');
-
-    await callable.call({
-      "documentId": documentId,
-      "markdown": markdown,
-      "releaseLock": false,
-    });
+    await ref
+        .read(documentsMutationServiceProvider)
+        .saveDocument(documentId: documentId, markdown: markdown);
   }
   ////////////////////////Cloud/////////////////////////////////////////
 
@@ -508,60 +378,38 @@ class AppSessionController extends Notifier<AppSessionState> {
     required String documentId,
     required String versionId,
   }) async {
-    final callable = _functions.httpsCallable('restoreDocumentVersion');
-
-    await callable.call({"documentId": documentId, "versionId": versionId});
+    await ref
+        .read(documentsMutationServiceProvider)
+        .restoreDocumentVersion(documentId: documentId, versionId: versionId);
   }
 
   Future<void> lockDocument({required String documentId}) async {
-    final callable = _functions.httpsCallable('lockDocument');
-
-    await callable.call({"documentId": documentId});
+    await ref
+        .read(documentsMutationServiceProvider)
+        .lockDocument(documentId: documentId);
   }
 
   Future<void> deleteDocument(String documentId) async {
-    final callable = _functions.httpsCallable('deleteDocument');
-
-    await callable.call({"documentId": documentId});
+    await ref.read(documentsMutationServiceProvider).deleteDocument(documentId);
   }
 
   Future<void> approveReview(String reviewId) async {
-    final callable = _functions.httpsCallable('approveReviewRequest');
-    try {
-      await callable.call(<String, dynamic>{'reviewId': reviewId});
-    } on FirebaseFunctionsException catch (e) {
-      throw _mapReviewException(e);
-    }
+    await ref.read(reviewMutationServiceProvider).approveReview(reviewId);
   }
 
   Future<void> rejectReview(String reviewId) async {
-    final callable = _functions.httpsCallable('rejectReviewRequest');
-    try {
-      await callable.call(<String, dynamic>{'reviewId': reviewId});
-    } on FirebaseFunctionsException catch (e) {
-      throw _mapReviewException(e);
-    }
-  }
-
-  Exception _mapReviewException(FirebaseFunctionsException e) {
-    if (e.code == 'failed-precondition')
-      return const ReviewAlreadyPendingException();
-    if (e.code == 'permission-denied')
-      return Exception('No tenés permisos para esta acción.');
-    if (e.code == 'not-found')
-      return Exception('La review o el documento ya no existen.');
-    return Exception(e.message ?? 'No pudimos completar la acción.');
+    await ref.read(reviewMutationServiceProvider).rejectReview(reviewId);
   }
 
   Future<void> logout() async {
-    await _auth.signOut();
+    await ref.read(sessionAuthServiceProvider).logout();
     state = AppSessionState.initial(isAuthenticated: false);
   }
 
   Future<void> sendDocumentToReview(String documentId) async {
-    final callable = _functions.httpsCallable('sendDocumentToReview');
-
-    await callable.call({"documentId": documentId});
+    await ref
+        .read(reviewMutationServiceProvider)
+        .sendDocumentToReview(documentId);
   }
 
   bool get isCurrentUserAdmin => state.currentUser.role.isAdminRole;
@@ -579,22 +427,9 @@ class AppSessionController extends Notifier<AppSessionState> {
       throw Exception('Usuario no autenticado.');
     }
 
-    final callable = _functions.httpsCallable('setUserRole');
-
-    try {
-      await callable.call(<String, dynamic>{'uid': userId, 'role': role.value});
-    } on FirebaseFunctionsException catch (error, stackTrace) {
-      debugPrint(
-        'setUserRole failed '
-        'code=${error.code} message=${error.message} details=${error.details}',
-      );
-      debugPrintStack(stackTrace: stackTrace);
-      rethrow;
-    } catch (error, stackTrace) {
-      debugPrint('setUserRole failed error=$error');
-      debugPrintStack(stackTrace: stackTrace);
-      rethrow;
-    }
+    await ref
+        .read(userAdminServiceProvider)
+        .assignUserRole(userId: userId, role: role);
 
     if (state.currentUser.id == userId) {
       state = state.copyWith(
