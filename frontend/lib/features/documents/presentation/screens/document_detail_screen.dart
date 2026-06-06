@@ -68,6 +68,10 @@ class _DocumentView extends ConsumerWidget {
         : 'Este documento tiene cambios sin publicar. Enviá el documento a revisión para que puedan aprobarlos.';
 
     ///////////////////////////////////////////////////////////////////////////////////////////////////////
+final contentToShow = document.status == 'Publicado'
+    ? document.publishedMarkdownContent
+    : document.markdownContent;
+
 
     return ListView(
       children: [
@@ -251,7 +255,15 @@ class _DocumentView extends ConsumerWidget {
         const SizedBox(height: 8),
         const Divider(thickness: 2),
 
-        DocumentMarkdownCard(markdown: document.markdownContent),
+        
+
+
+DocumentMarkdownCard(
+  markdown: contentToShow,
+),
+
+
+
       ],
     );
   }
