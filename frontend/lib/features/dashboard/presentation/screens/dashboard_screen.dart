@@ -6,6 +6,7 @@ import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
 import 'package:monk_doc/core/widgets/page_header.dart';
 import 'package:monk_doc/features/dashboard/presentation/widgets/dashboard_action_card.dart';
+import 'package:monk_doc/features/dashboard/presentation/widgets/recent_document_card.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/dashboard_item.dart';
 import 'package:monk_doc/shared/models/document_node.dart';
@@ -143,19 +144,8 @@ class DashboardScreen extends ConsumerWidget {
               .map(
                 (doc) => Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: DashboardActionCard(
-                    item: DashboardItem(
-                      id: doc.id,
-                      title: doc.name,                     
-                        
-description: doc.isLockedValid && doc.lockedByFullName != null
-    ? '${doc.updatedLabel}\n🔒 En edición por ${doc.lockedByFullName}'
-    : doc.updatedLabel,
-
-iconKey: doc.isLockedValid ? 'lock' : 'document',
-
-
-                    ),
+                  child: RecentDocumentCard(
+                    document: doc,
                     onTap: () => context.goNamed(
                       AppRouteNames.documentDetail,
                       pathParameters: <String, String>{

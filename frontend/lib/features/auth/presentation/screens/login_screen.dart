@@ -108,7 +108,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         setState(() => _loading = true);
                         await _signInWithGoogle();
                       } catch (_) {
-                        if (!mounted) return;
+                        if (!context.mounted) return;
                         showAppSnackBar(
                           context,
                           'No pudimos iniciar sesión con Google.',
@@ -160,9 +160,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       } else {
                         message = 'No pudimos iniciar sesión. Intentá de nuevo.';
                       }
+                      if (!context.mounted) return;
                       showAppSnackBar(context, message);
                     } catch (_) {
-                      if (!mounted) return;
+                      if (!context.mounted) return;
                       showAppSnackBar(
                         context,
                         'No pudimos iniciar sesión. Intentá de nuevo.',

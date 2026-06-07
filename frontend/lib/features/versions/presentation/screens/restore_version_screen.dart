@@ -30,26 +30,66 @@ class _RestoreVersionScreenState extends ConsumerState<RestoreVersionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final version = ref.watch(
-      firestoreDocumentVersionProvider(
-        (documentId: widget.documentId, versionId: widget.versionId),
-      ),
+    final versionById = ref.watch(
+      firestoreDocumentVersionProvider((
+        documentId: widget.documentId,
+        versionId: widget.versionId,
+      )),
+    );
+    final versionsList = ref.watch(
+      firestoreDocumentVersionsProvider(widget.documentId),
     );
 
     return PageContainer(
-      child: version.when(
+      child: versionById.when(
         data: (item) => _RestoreView(
           documentId: widget.documentId,
           isRestoring: _isRestoring,
           onRestore: () => _restoreVersion(item),
           version: item,
         ),
-        error: (_, _) => const ErrorStateView(
-          message: 'No pudimos cargar la versión a restaurar.',
-        ),
         loading: () => const LoadingStateView(),
+        error: (error, stackTrace) {
+          debugPrint('No pudimos cargar la versión por id: $error');
+          debugPrintStack(stackTrace: stackTrace);
+          return versionsList.when(
+            data: (list) {
+              final found = _resolveVersionFromHistory(list);
+              if (found == null) {
+                return const ErrorStateView(
+                  message: 'No pudimos cargar la versión a restaurar.',
+                );
+              }
+
+              return _RestoreView(
+                documentId: widget.documentId,
+                isRestoring: _isRestoring,
+                onRestore: () => _restoreVersion(found),
+                version: found,
+              );
+            },
+            loading: () => const LoadingStateView(),
+            error: (error, stackTrace) {
+              debugPrint('No pudimos cargar el historial: $error');
+              debugPrintStack(stackTrace: stackTrace);
+              return const ErrorStateView(
+                message: 'No pudimos cargar la versión a restaurar.',
+              );
+            },
+          );
+        },
       ),
     );
+  }
+
+  DocumentVersion? _resolveVersionFromHistory(List<DocumentVersion> versions) {
+    for (final version in versions) {
+      if (version.id == widget.versionId ||
+          version.versionLabel == widget.versionId) {
+        return version;
+      }
+    }
+    return null;
   }
 
   Future<void> _restoreVersion(DocumentVersion version) async {
@@ -60,9 +100,11 @@ class _RestoreVersionScreenState extends ConsumerState<RestoreVersionScreen> {
 
     setState(() => _isRestoring = true);
     try {
-      await ref.read(appSessionProvider.notifier).restoreDocumentVersion(
+      await ref
+          .read(appSessionProvider.notifier)
+          .restoreDocumentVersion(
             documentId: widget.documentId,
-            versionId: widget.versionId,
+            versionId: version.id,
           );
 
       if (!mounted) {
@@ -74,17 +116,14 @@ class _RestoreVersionScreenState extends ConsumerState<RestoreVersionScreen> {
         'Se restauró ${version.versionLabel} como nueva versión actual.',
       );
       context.goNamed(
-        AppRouteNames.versionsHistory,
+        AppRouteNames.documentDetail,
         pathParameters: <String, String>{'documentId': widget.documentId},
       );
     } catch (_) {
       if (!mounted) {
         return;
       }
-      showAppSnackBar(
-        context,
-        'No pudimos restaurar la versión seleccionada.',
-      );
+      showAppSnackBar(context, 'No pudimos restaurar la versión seleccionada.');
     } finally {
       if (mounted) {
         setState(() => _isRestoring = false);

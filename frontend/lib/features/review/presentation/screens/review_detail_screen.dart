@@ -44,6 +44,11 @@ class _ReviewDetailView extends ConsumerWidget {
 
   bool get _isPlaceholder => review.id == 'empty';
 
+  void _refreshReviewedDocument(WidgetRef ref) {
+    ref.invalidate(firestoreDocumentDetailStreamProvider(review.documentId));
+    ref.invalidate(firestoreDocumentVersionsProvider(review.documentId));
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final versions = ref.watch(
@@ -144,6 +149,7 @@ class _ReviewDetailView extends ConsumerWidget {
               onPressed: () async {
                 final controller = ref.read(appSessionProvider.notifier);
                 await controller.approveReview(review.id);
+                _refreshReviewedDocument(ref);
 
                 if (!context.mounted) return;
 
@@ -178,6 +184,7 @@ class _ReviewDetailView extends ConsumerWidget {
               onPressed: () async {
                 final controller = ref.read(appSessionProvider.notifier);
                 await controller.rejectReview(review.id);
+                _refreshReviewedDocument(ref);
 
                 if (!context.mounted) return;
 
@@ -223,14 +230,14 @@ class _GitDiffPreview extends StatelessWidget {
               final newLine = index < newLines.length ? newLines[index] : '';
               final changed = oldLine != newLine;
 
-              return _DiffLine(
-                prefix: changed ? '-' : ' ',
-                text: oldLine,
-                backgroundColor: changed
-                    ? AppColors.danger.withOpacity(0.12)
-                    : null,
-              );
-            }),
+                return _DiffLine(
+                  prefix: changed ? '-' : ' ',
+                  text: oldLine,
+                  backgroundColor: changed
+                      ? AppColors.danger.withValues(alpha: 0.12)
+                      : null,
+                );
+              }),
           ),
         ),
         const SizedBox(width: 16),
@@ -242,14 +249,14 @@ class _GitDiffPreview extends StatelessWidget {
               final newLine = index < newLines.length ? newLines[index] : '';
               final changed = oldLine != newLine;
 
-              return _DiffLine(
-                prefix: changed ? '+' : ' ',
-                text: newLine,
-                backgroundColor: changed
-                    ? AppColors.success.withOpacity(0.12)
-                    : null,
-              );
-            }),
+                return _DiffLine(
+                  prefix: changed ? '+' : ' ',
+                  text: newLine,
+                  backgroundColor: changed
+                      ? AppColors.success.withValues(alpha: 0.12)
+                      : null,
+                );
+              }),
           ),
         ),
       ],
