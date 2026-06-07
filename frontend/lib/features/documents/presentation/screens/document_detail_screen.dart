@@ -71,12 +71,11 @@ class _DocumentView extends ConsumerWidget {
 
     ///////////////////////////////////////////////////////////////////////////////////////////////////////
 final isSharedView = !document.isOwnedBy(currentUser.id);
+
 final contentToShow =
     isSharedView
-        // ignore: dead_null_aware_expression
         ? (document.publishedMarkdownContent ?? '')
         : document.status == 'Publicado'
-            // ignore: dead_null_aware_expression
             ? (document.publishedMarkdownContent ?? '')
             : document.markdownContent;
 
