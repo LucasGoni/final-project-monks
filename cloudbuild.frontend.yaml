@@ -1,0 +1,46 @@
+# Cloud Build — Frontend pipeline
+#
+# Triggers on push to `main` when files under frontend/ change.
+# Steps (sequential):
+#   1. flutter pub get + flutter build web --release
+#   2. gcloud app deploy → App Engine Standard
+#
+# Required roles on the Cloud Build SA (<project-number>@cloudbuild.gserviceaccount.com):
+#   roles/appengine.deployer
+#   roles/appengine.appAdmin
+#   roles/cloudbuild.builds.builder
+#
+# Result URL: https://monkdoc-17a9f.uc.r.appspot.com/
+
+steps:
+  # ── Step 1: Build Flutter web app ────────────────────────────────────────────
+  # Uses the official cirruslabs Flutter image (stable channel).
+  # Pin to a specific tag (e.g. ghcr.io/cirruslabs/flutter:3.x.y) for
+  # fully reproducible builds once the Flutter version is confirmed.
+  - name: 'ghcr.io/cirruslabs/flutter:stable'
+    id: 'flutter-build'
+    dir: 'frontend'
+    entrypoint: bash
+    args:
+      - '-c'
+      - 'flutter pub get && flutter build web --release'
+
+  # ── Step 2: Deploy to App Engine Standard ────────────────────────────────────
+  # app.yaml lives in frontend/ and references build/web/ (relative to frontend/).
+  # gcloud app deploy uses the directory containing app.yaml as the app root.
+  # Hash routing: all deep-links fall through to index.html (see frontend/app.yaml).
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    id: 'deploy-frontend'
+    entrypoint: gcloud
+    args:
+      - app
+      - deploy
+      - frontend/app.yaml
+      - --project=$PROJECT_ID
+      - --quiet
+    waitFor: ['flutter-build']
+
+timeout: '1800s'
+
+options:
+  logging: CLOUD_LOGGING_ONLY

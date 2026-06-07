@@ -1,0 +1,110 @@
+# Cloud Build — Backend pipeline
+#
+# Triggers on push to `main` when files under backend/ change
+# (firestore.rules now lives at backend/firestore.rules).
+# Steps (sequential):
+#   1. GATE  — npm ci + tsc build + Jest tests   (abort on failure)
+#   2. Gen1  — onAuthUserCreated, onAuthUserDeleted  (Firebase Auth triggers)
+#   3. Gen2  — 17 HTTPS callables (gcloud --gen2)
+#   4. Rules — Firestore security rules via firebase-tools
+#
+# Required roles on the Cloud Build SA (<project-number>@cloudbuild.gserviceaccount.com):
+#   roles/cloudfunctions.admin
+#   roles/appengine.deployer / roles/appengine.appAdmin
+#   roles/firebaserules.admin
+#   roles/iam.serviceAccountUser
+#   roles/run.admin
+#   roles/cloudbuild.builds.builder
+
+steps:
+  # ── Step 1: GATE ─────────────────────────────────────────────────────────────
+  # Install dependencies, compile TypeScript, and run the Jest test suite.
+  # If any of these fail the pipeline aborts here — functions are NOT deployed.
+  - name: 'node:20'
+    id: 'test-gate'
+    dir: 'backend/functions'
+    entrypoint: bash
+    args:
+      - '-c'
+      - 'npm ci && npm run build && npm test'
+
+  # ── Step 2: Deploy Gen1 auth triggers ────────────────────────────────────────
+  # v1 triggers are required for Firebase Auth background events.
+  # Cloud Functions v2 does not support auth background triggers without
+  # enabling Identity Platform (GCIP), which we intentionally avoid.
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    id: 'deploy-gen1'
+    dir: 'backend/functions'
+    entrypoint: bash
+    args:
+      - '-c'
+      - |
+        set -e
+        echo "==> Deploying onAuthUserCreated (Gen1) ..."
+        gcloud functions deploy onAuthUserCreated \
+          --runtime=nodejs20 --region=us-central1 \
+          --source=. --entry-point=onAuthUserCreated \
+          --trigger-event=providers/firebase.auth/eventTypes/user.create \
+          --trigger-resource=$PROJECT_ID --project=$PROJECT_ID
+
+        echo "==> Deploying onAuthUserDeleted (Gen1) ..."
+        gcloud functions deploy onAuthUserDeleted \
+          --runtime=nodejs20 --region=us-central1 \
+          --source=. --entry-point=onAuthUserDeleted \
+          --trigger-event=providers/firebase.auth/eventTypes/user.delete \
+          --trigger-resource=$PROJECT_ID --project=$PROJECT_ID
+    waitFor: ['test-gate']
+
+  # ── Step 3: Deploy Gen2 HTTPS callables (17 functions, serial) ───────────────
+  # --allow-unauthenticated is required: the Firebase SDK validates the ID token
+  # inside the handler (not via IAM). Without this the frontend receives 403
+  # before reaching the function code.
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    id: 'deploy-gen2'
+    dir: 'backend/functions'
+    entrypoint: bash
+    args:
+      - '-c'
+      - |
+        set -e
+        for fn in \
+          bootstrapUserSession setUserRole setUserStatus \
+          saveDocument searchDocuments \
+          createFolder renameFolder moveDocumentToFolder \
+          createDocument createDocumentFromMarkdownFile \
+          lockDocument unlockDocument deleteDocument restoreDocumentVersion \
+          sendDocumentToReview approveReviewRequest rejectReviewRequest
+        do
+          echo "==> Deploying $$fn (Gen2) ..."
+          gcloud functions deploy "$$fn" \
+            --gen2 --runtime=nodejs20 --region=us-central1 \
+            --source=. --entry-point="$$fn" \
+            --trigger-http --allow-unauthenticated \
+            --project=$PROJECT_ID
+        done
+    waitFor: ['deploy-gen1']
+
+  # ── Step 4: Publish Firestore security rules ──────────────────────────────────
+  # Reuses firebase-tools installed by npm ci in step 1.
+  # backend/firebase.json references firestore.rules (inside backend/, so it is
+  # within the Firebase project dir — firebase-tools v15 rejects rules outside it).
+  - name: 'node:20'
+    id: 'deploy-rules'
+    dir: 'backend'
+    entrypoint: bash
+    args:
+      - '-c'
+      - >-
+        functions/node_modules/.bin/firebase deploy
+        --only firestore:rules
+        --project $PROJECT_ID
+        --non-interactive
+    waitFor: ['deploy-gen2']
+
+# Gen2 callables: ~20-30 min total (serial by design — simpler, no concurrency issues).
+# To re-deploy a single function faster, use scripts/deploy-backend.ps1 or the
+# one-liner in DEPLOY.md §7.
+timeout: '2400s'
+
+options:
+  logging: CLOUD_LOGGING_ONLY

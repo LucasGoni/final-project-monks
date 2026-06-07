@@ -1,0 +1,20 @@
+runtime: python311
+
+handlers:
+  # Assets concretos por extensión
+  - url: /(.+\.(js|css|json|png|jpg|jpeg|gif|svg|ico|woff|woff2|ttf|eot|wasm|map))$
+    static_files: build/web/\1
+    upload: build/web/.+\.(js|css|json|png|jpg|jpeg|gif|svg|ico|woff|woff2|ttf|eot|wasm|map)$
+    secure: always
+
+  # Carpetas de assets (Flutter web genera assets/, canvaskit/, icons/)
+  - url: /(assets|canvaskit|icons)/(.*)$
+    static_files: build/web/\1/\2
+    upload: build/web/(assets|canvaskit|icons)/.*
+    secure: always
+
+  # Fallback → index.html (cubre `/` y deep-links con hash routing)
+  - url: /.*
+    static_files: build/web/index.html
+    upload: build/web/index\.html
+    secure: always
