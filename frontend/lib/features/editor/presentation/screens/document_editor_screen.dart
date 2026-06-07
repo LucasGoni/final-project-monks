@@ -8,10 +8,8 @@ import 'package:monk_doc/core/widgets/app_feedback.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/breadcrumbs.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
-
 import 'package:monk_doc/features/documents/presentation/widgets/document_markdown_card.dart';
 import 'package:monk_doc/features/documents/presentation/widgets/document_metadata_card.dart';
-
 import 'package:monk_doc/shared/models/document_detail.dart';
 import 'package:monk_doc/shared/models/document_node.dart';
 import 'package:monk_doc/shared/providers/document_access_policy_provider.dart';
@@ -35,7 +33,7 @@ class _DocumentEditorScreenState extends ConsumerState<DocumentEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final docAsync = ref.watch(
-      providers.firestoreDocumentDetailProvider(widget.documentId),
+        providers.firestoreDocumentDetailStreamProvider(widget.documentId),
     );
 
     return PageContainer(
@@ -189,10 +187,16 @@ class _EditorTabsState extends ConsumerState<_EditorTabs> {
     super.dispose();
   }
 
-  bool get _hasChanges =>
-      _controller.text != widget.document.markdownContent ||
+ 
+bool get _hasChanges {
+  final current = _normalize(_controller.text);
+  final original = _normalize(widget.document.markdownContent);
+
+  return current != original ||
       _selectedCategory != widget.document.category ||
       _selectedParentId != widget.document.parentId;
+}
+
 
   bool get _hasValidContent => _controller.text.trim().isNotEmpty;
 
@@ -717,4 +721,13 @@ class _EditorTabsState extends ConsumerState<_EditorTabs> {
       ),
     );
   }
+
+  
+String _normalize(String text) {
+  return text
+      .trim()
+      .replaceAll('\r\n', '\n')
+      .replaceAll(RegExp(r'\n{3,}'), '\n\n');
+}
+
 }

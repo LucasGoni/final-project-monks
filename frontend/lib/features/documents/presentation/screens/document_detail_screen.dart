@@ -1,3 +1,5 @@
+// ignore_for_file: dead_code
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -68,9 +70,15 @@ class _DocumentView extends ConsumerWidget {
         : 'Este documento tiene cambios sin publicar. Enviá el documento a revisión para que puedan aprobarlos.';
 
     ///////////////////////////////////////////////////////////////////////////////////////////////////////
-final contentToShow = document.status == 'Publicado'
-    ? document.publishedMarkdownContent
-    : document.markdownContent;
+final isSharedView = !document.isOwnedBy(currentUser.id);
+final contentToShow =
+    isSharedView
+        // ignore: dead_null_aware_expression
+        ? (document.publishedMarkdownContent ?? '')
+        : document.status == 'Publicado'
+            // ignore: dead_null_aware_expression
+            ? (document.publishedMarkdownContent ?? '')
+            : document.markdownContent;
 
 
     return ListView(
