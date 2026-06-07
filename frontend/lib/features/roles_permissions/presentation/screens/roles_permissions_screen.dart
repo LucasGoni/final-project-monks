@@ -64,8 +64,13 @@ class _UsersRoleTable extends ConsumerWidget {
               .toList(),
         );
       },
-      error: (_, __) =>
-          const ErrorStateView(message: 'No pudimos cargar los usuarios.'),
+      error: (error, stackTrace) {
+        debugPrint('Error al cargar usuarios: $error');
+        debugPrintStack(stackTrace: stackTrace);
+        return const ErrorStateView(
+          message: 'No pudimos cargar los usuarios.',
+        );
+      },
       loading: () => const LoadingStateView(),
     );
   }

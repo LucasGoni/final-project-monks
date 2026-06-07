@@ -154,7 +154,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             name: AppRouteNames.versionsRestore,
             builder: (context, state) => RestoreVersionScreen(
               documentId: state.pathParameters['documentId']!,
-              versionId: state.uri.queryParameters['version'] ?? 'v3',
+              versionId: state.uri.queryParameters['version'] ?? '',
             ),
           ),
           GoRoute(

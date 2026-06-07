@@ -1,6 +1,6 @@
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:monk_doc/shared/providers/app_providers.dart';
+import 'package:monk_doc/shared/errors/review_already_pending_exception.dart';
 
 String mapAppErrorTitle(Object error) {
   if (error is FirebaseAuthException) {
@@ -34,8 +34,8 @@ String mapAppErrorMessage(Object error) {
 String _mapFirebaseAuthError(FirebaseAuthException error) {
   return switch (error.code) {
     'user-not-found' => 'No existe una cuenta con ese email.',
-    'wrong-password' || 'invalid-credential' =>
-      'Email o contraseña incorrectos.',
+    'wrong-password' ||
+    'invalid-credential' => 'Email o contraseña incorrectos.',
     'invalid-email' => 'El email ingresado no es válido.',
     'email-already-in-use' => 'Ya existe una cuenta con ese email.',
     'weak-password' => 'La contraseña es demasiado débil.',
@@ -47,7 +47,8 @@ String _mapFirebaseAuthError(FirebaseAuthException error) {
 String _mapFirebaseFunctionsError(FirebaseFunctionsException error) {
   return switch (error.code) {
     'unauthenticated' => 'Tu sesión expiró. Volvé a iniciar sesión.',
-    'permission-denied' => error.message ?? 'No tenés permisos para esta acción.',
+    'permission-denied' =>
+      error.message ?? 'No tenés permisos para esta acción.',
     'not-found' => error.message ?? 'El recurso ya no existe.',
     'failed-precondition' => error.message ?? 'La acción no está disponible.',
     'already-exists' => error.message ?? 'El recurso ya existe.',

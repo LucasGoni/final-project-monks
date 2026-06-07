@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:monk_doc/core/notifications/app_notifications.dart';
 import 'package:monk_doc/core/router/app_route_names.dart';
+import 'package:monk_doc/core/widgets/app_buttons.dart';
 import 'package:monk_doc/core/theme/app_colors.dart';
 import 'package:monk_doc/core/widgets/app_feedback.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
@@ -27,13 +28,28 @@ class SettingsScreen extends ConsumerWidget {
           children: <Widget>[
             Text('Ajustes', style: Theme.of(context).textTheme.headlineMedium),
             const SizedBox(height: 24),
-            if (items.isEmpty)
-              const EmptyStateView(
-                title: 'Sin ajustes',
-                message: 'No hay opciones configuradas por ahora.',
-              )
-            else
-              ...items.map((item) => _SettingsTile(item)),
+            Text(
+              'Accesos rápidos',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                AppSecondaryButton(
+                  label: 'Perfil',
+                  onPressed: () => context.goNamed(AppRouteNames.profile),
+                ),
+                const SizedBox(height: 12),
+                AppSecondaryButton(
+                  label: 'Roles',
+                  onPressed: () =>
+                      context.goNamed(AppRouteNames.rolesPermissions),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            ...items.map((item) => _SettingsTile(item)),
             const SizedBox(height: 24),
             TextButton(
               onPressed: () => showLogoutDialog(context),

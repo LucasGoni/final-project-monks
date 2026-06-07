@@ -187,6 +187,7 @@ class DocumentDetail {
 
     return 'En edición por $lockedByFullName';
   }
-
+ // Helper: ¿el documento pertenece al usuario?
+  bool isOwnedBy(String userId) => ownerId == userId;
 }
 
