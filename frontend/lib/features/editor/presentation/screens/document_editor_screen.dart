@@ -35,7 +35,7 @@ class _DocumentEditorScreenState extends ConsumerState<DocumentEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final docAsync = ref.watch(
-      providers.firestoreDocumentDetailProvider(widget.documentId),
+      providers.firestoreDocumentDetailStreamProvider(widget.documentId),
     );
 
     return PageContainer(
