@@ -13,7 +13,6 @@ import 'package:monk_doc/shared/providers/app_providers.dart';
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 
-/// Explorador documental con carpetas + drag & drop + rename
 class DocumentsExplorerScreen extends ConsumerStatefulWidget {
   const DocumentsExplorerScreen({required this.variant, super.key});
 
@@ -30,10 +29,8 @@ class _DocumentsExplorerScreenState
     extends ConsumerState<DocumentsExplorerScreen> {
   DocumentFilter _filter = DocumentFilter.mine;
 
-  /// Pila de carpetas (ruta completa)
   final List<DocumentNode> _folderStack = [];
 
-  /// Carpeta actual ('' == raíz)
   String get currentFolderId =>
       _folderStack.isEmpty ? '' : _folderStack.last.id;
 
@@ -81,20 +78,9 @@ class _DocumentsExplorerScreenState
       return;
     }
 
-    final currentUid = ref.read(firebaseAuthProvider).currentUser?.uid;
-
-    if (node.isOwnedBy(currentUid)) {
-      context.goNamed(
-        AppRouteNames.documentEditor,
-        pathParameters: {'documentId': node.id},
-      );
-      return;
-    }
-
     context.goNamed(
       AppRouteNames.documentDetail,
       pathParameters: {'documentId': node.id},
-      extra: false,
     );
   }
 
@@ -108,16 +94,12 @@ class _DocumentsExplorerScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          /// HEADER
           PageHeader(
             title: currentFolderName ?? 'Documentación',
-
-            /// ACCIONES
             action: SizedBox(
               width: 540,
               child: Row(
                 children: [
-                  // ✏️ Renombrar carpeta (solo si estamos dentro de una)
                   if (currentFolderId.isNotEmpty &&
                       currentFolderName != null) ...[
                     IconButton(
@@ -130,7 +112,6 @@ class _DocumentsExplorerScreenState
                     const SizedBox(width: 12),
                   ],
 
-                  // ➕ Nueva carpeta
                   Expanded(
                     child: AppSecondaryButton(
                       label: '+ Carpeta',
@@ -140,7 +121,6 @@ class _DocumentsExplorerScreenState
 
                   const SizedBox(width: 12),
 
-                  // ➕ Nuevo documento
                   Expanded(
                     child: AppPrimaryButton(
                       label: '+ Documento',
@@ -150,7 +130,6 @@ class _DocumentsExplorerScreenState
 
                   const SizedBox(width: 12),
 
-                  // ⬆️ Subir archivo markdown
                   Expanded(
                     child: AppSecondaryButton(
                       label: 'Subir .md',
@@ -190,16 +169,12 @@ Row(
 ),
           const SizedBox(height: 16),
 
-          /// LISTADO
           Expanded(child: _buildListing(listing)),
         ],
       ),
     );
   }
 
-  /// ------------------------------------------------------------------
-  /// Listado
-  /// ------------------------------------------------------------------
   Widget _buildListing(AsyncValue<List<DocumentNode>> listing) {
     return listing.when(
       data: (items) {
@@ -214,15 +189,12 @@ Row(
           );
         }
 
-        /// Carpetas primero
         final sortedItems = _sortItems(filteredItems);
 
         Widget listView = ListView.separated(
           itemCount: sortedItems.length + (currentFolderId.isNotEmpty ? 1 : 0),
           separatorBuilder: (_, _) => const SizedBox(height: 12),
           itemBuilder: (context, index) {
-            // ──────────────── CARPETA CONTENEDORA (PRIMER ITEM) ────────────────
-
             if (currentFolderId.isNotEmpty && index == 0) {
               return DragTarget<String>(
                 onWillAcceptWithDetails: (_) => true,
@@ -231,12 +203,12 @@ Row(
                       .read(appSessionProvider.notifier)
                       .moveDocumentToFolder(
                         documentId: details.data,
-                        folderId: '', // raíz
+                        folderId: '',
                         category: 'Documentación',
                       );
 
                   setState(() {
-                    _folderStack.clear(); // ✅ ir a raíz
+                    _folderStack.clear();
                   });
                 },
                 builder: (context, candidateData, _) {
@@ -259,7 +231,7 @@ Row(
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: ListTile(
-                      leading: const Icon(Icons.home), // raíz
+                      leading: const Icon(Icons.home),
                       title: const Text(
                         'Documentación',
                         style: TextStyle(fontWeight: FontWeight.bold),
@@ -267,7 +239,7 @@ Row(
                       subtitle: const Text('Carpeta raíz'),
                       onTap: () {
                         setState(() {
-                          _folderStack.clear(); // ✅ ir a raíz
+                          _folderStack.clear();
                         });
                       },
                     ),
@@ -276,7 +248,6 @@ Row(
               );
             }
 
-            // ──────────────── ITEMS NORMALES ────────────────
             final adjustedIndex = currentFolderId.isNotEmpty
                 ? index - 1
                 : index;
@@ -315,7 +286,6 @@ Row(
               onTap: () => _openNode(context, node),
             );
 
-            // 📄 Documento → Draggable
             if (!node.isFolder) {
               return Draggable<String>(
                 data: node.id,
@@ -328,7 +298,6 @@ Row(
               );
             }
 
-            // 📁 Carpeta → DragTarget
             return DragTarget<String>(
               onWillAcceptWithDetails: (_) => true,
               onAcceptWithDetails: (details) async {
@@ -358,7 +327,6 @@ Row(
           },
         );
 
-        /// Drag a raíz
         if (currentFolderId.isNotEmpty) {
           return Column(
             children: [
@@ -417,9 +385,6 @@ Row(
     );
   }
 
-  /// ------------------------------------------------------------------
-  /// Rename carpeta
-  /// ------------------------------------------------------------------
   Future<void> _showRenameFolderDialog(
     BuildContext context,
     DocumentNode folder,
@@ -450,13 +415,10 @@ Row(
                   return;
                 }
 
-                // ✅ 1. Actualiza en Firestore
                 await ref
                     .read(appSessionProvider.notifier)
                     .renameFolder(folderId: folder.id, newName: newName);
 
-                // ✅ 2. Sincroniza el stack si la carpeta renombrada
-                // es la carpeta actual
                 if (_folderStack.isNotEmpty &&
                     _folderStack.last.id == folder.id) {
                   setState(() {
@@ -467,8 +429,6 @@ Row(
                       name: newName,
                       isFolder: current.isFolder,
                       path: current.path,
-                      // agregá acá cualquier otro campo
-                      // que tenga DocumentNode en tu modelo
                     );
                   });
                 }
@@ -487,9 +447,6 @@ Row(
     );
   }
 
-  /// ------------------------------------------------------------------
-  /// Crear carpeta
-  /// ------------------------------------------------------------------
   Future<void> _showCreateFolderDialog(BuildContext context) {
     final controller = TextEditingController();
 
@@ -551,9 +508,6 @@ Row(
     );
   }
 
-  /// ------------------------------------------------------------------
-  /// Crear documento
-  /// ------------------------------------------------------------------
   Future<void> _showCreateDocumentDialog(BuildContext context) {
     final controller = TextEditingController();
 
@@ -605,8 +559,9 @@ Row(
                       Navigator.of(dialogContext).pop();
 
                       context.goNamed(
-                        AppRouteNames.documentEditor,
+                        AppRouteNames.documentDetail,
                         pathParameters: {'documentId': detail.id},
+                        queryParameters: {'edit': 'true'},
                       );
                     } catch (_) {
                       if (!dialogContext.mounted) {
@@ -669,8 +624,9 @@ Row(
       if (!context.mounted) return;
 
       context.goNamed(
-        AppRouteNames.documentEditor,
+        AppRouteNames.documentDetail,
         pathParameters: {'documentId': detail.id},
+        queryParameters: {'edit': 'true'},
       );
     } catch (e) {
       if (!context.mounted) return;
