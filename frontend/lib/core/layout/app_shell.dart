@@ -56,11 +56,6 @@ class AppShell extends StatelessWidget {
         iconKey: 'folder',
       ),
       _NavigationItem(
-        title: 'Búsqueda',
-        routeName: AppRouteNames.search,
-        iconKey: 'search',
-      ),
-      _NavigationItem(
         title: 'Revisión',
         routeName: AppRouteNames.reviewRequests,
         iconKey: 'review',

@@ -7,6 +7,8 @@ import 'package:monk_doc/core/widgets/app_buttons.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
 import 'package:monk_doc/core/widgets/page_header.dart';
+import 'package:monk_doc/core/widgets/app_text_field.dart';
+import 'package:monk_doc/features/search/presentation/widgets/search_result_card.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/document_node.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
@@ -29,6 +31,7 @@ enum DocumentFilter { mine, shared }
 class _DocumentsExplorerScreenState
     extends ConsumerState<DocumentsExplorerScreen> {
   DocumentFilter _filter = DocumentFilter.mine;
+  String _query = '';
 
   /// Pila de carpetas (ruta completa)
   final List<DocumentNode> _folderStack = [];
@@ -161,7 +164,17 @@ class _DocumentsExplorerScreenState
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 20),
+
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: AppTextField(
+              hintText: 'Buscar documentación...',
+              onChanged: (value) {
+                setState(() => _query = value.toLowerCase().trim());
+              },
+            ),
+          ),
 
           Row(
             children: [
@@ -191,7 +204,40 @@ class _DocumentsExplorerScreenState
           const SizedBox(height: 16),
 
           /// LISTADO
-          Expanded(child: _buildListing(listing)),
+          if (_query.isNotEmpty)
+            Expanded(
+              child: ref.watch(firestoreSearchProvider(_query)).when(
+                loading: () => const LoadingStateView(),
+                error: (_, __) => const ErrorStateView(
+                  message: 'No pudimos ejecutar la búsqueda.',
+                ),
+                data: (items) {
+                  if (items.isEmpty) {
+                    return const EmptyStateView(
+                      title: 'Sin resultados',
+                      message: 'Probá con otra palabra clave.',
+                    );
+                  }
+
+                  return ListView.separated(
+                    itemCount: items.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final result = items[index];
+                      return SearchResultCard(
+                        result: result,
+                        onTap: () => context.goNamed(
+                          AppRouteNames.documentDetail,
+                          pathParameters: {'documentId': result.doc.id},
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            )
+          else
+            Expanded(child: _buildListing(listing)),
         ],
       ),
     );
