@@ -3,6 +3,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:monk_doc/core/notifications/app_notifications.dart';
 import 'package:monk_doc/core/router/app_route_names.dart';
 import 'package:monk_doc/core/widgets/app_buttons.dart';
 import 'package:monk_doc/core/widgets/app_feedback.dart';
@@ -90,7 +91,7 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
       setState(() => _mode = _DocMode.edit);
     } catch (e) {
       if (!mounted) return;
-      showAppSnackBar(context, e.toString());
+      showAppError(context, e);
     }
   }
 
@@ -537,18 +538,18 @@ class _EditBodyState extends ConsumerState<_EditBody> {
 
   Future<void> _saveChanges() async {
     if (!_hasValidContent) {
-      showAppSnackBar(context, 'Contenido no puede estar vacío.');
+      showAppWarning(context, 'Contenido no puede estar vacío.');
       return;
     }
     if (!_hasChanges) {
-      showAppSnackBar(context, 'Sin cambios para guardar.');
+      showAppInfo(context, 'Sin cambios para guardar.');
       return;
     }
 
     final currentUser = ref.read(appSessionProvider).currentUser;
     if (widget.document.isLockedValid &&
         widget.document.lockedByUserId != currentUser.id) {
-      showAppSnackBar(context, 'Documento bloqueado.');
+      showAppWarning(context, 'Documento bloqueado.');
       return;
     }
 
@@ -569,14 +570,14 @@ class _EditBodyState extends ConsumerState<_EditBody> {
           );
 
       if (!mounted) return;
-      showAppSnackBar(context, 'Cambios guardados.');
+      showAppSuccess(context, 'Cambios guardados.');
       widget.onSaved();
     } catch (e) {
       if (!mounted) return;
       if (e is FirebaseFunctionsException) {
-        showAppSnackBar(context, e.message ?? 'Error del servidor');
+        showAppErrorMessage(context, e.message ?? 'Error del servidor');
       } else {
-        showAppSnackBar(context, 'No pudimos guardar los cambios.');
+        showAppErrorMessage(context, 'No pudimos guardar los cambios.');
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -887,7 +888,7 @@ Future<void> _onSendToReview(
 
     if (!context.mounted) return;
 
-    showAppSnackBar(context, 'Documento enviado a revisión.');
+    showAppSuccess(context, 'Documento enviado a revisión.');
     context.goNamed(AppRouteNames.reviewRequests);
   } catch (error) {
     if (!context.mounted) return;
@@ -920,10 +921,10 @@ Future<void> _onUnlockPressed(
 
     if (!context.mounted) return;
 
-    showAppSnackBar(context, 'Documento desbloqueado.');
+    showAppSuccess(context, 'Documento desbloqueado.');
   } catch (e) {
     if (!context.mounted) return;
-    showAppSnackBar(context, e.toString());
+    showAppError(context, e);
   }
 }
 
@@ -969,10 +970,10 @@ Future<void> _onDeletePressed(
 
     if (!context.mounted) return;
 
-    showAppSnackBar(context, 'Documento eliminado correctamente');
+    showAppSuccess(context, 'Documento eliminado correctamente');
     context.goNamed(AppRouteNames.documentsExplorer);
   } catch (e) {
     if (!context.mounted) return;
-    showAppSnackBar(context, e.toString());
+    showAppError(context, e);
   }
 }

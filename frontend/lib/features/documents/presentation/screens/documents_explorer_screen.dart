@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:monk_doc/core/notifications/app_notifications.dart';
 import 'package:monk_doc/core/router/app_route_names.dart';
 import 'package:monk_doc/core/widgets/app_buttons.dart';
-import 'package:monk_doc/core/widgets/app_feedback.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
 import 'package:monk_doc/core/widgets/page_header.dart';
+import 'package:monk_doc/core/widgets/app_text_field.dart';
+import 'package:monk_doc/features/search/presentation/widgets/search_result_card.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/document_node.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
@@ -28,6 +30,7 @@ enum DocumentFilter { mine, shared }
 class _DocumentsExplorerScreenState
     extends ConsumerState<DocumentsExplorerScreen> {
   DocumentFilter _filter = DocumentFilter.mine;
+  String _query = '';
 
   final List<DocumentNode> _folderStack = [];
 
@@ -140,36 +143,79 @@ class _DocumentsExplorerScreenState
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 20),
 
-Row(
-  children: [
-    Tooltip(
-      message: 'Documentos propios aprobados o en borrador.',
-      child: ChoiceChip(
-        label: const Text('Mis documentos'),
-        selected: _filter == DocumentFilter.mine,
-        onSelected: (_) {
-          setState(() => _filter = DocumentFilter.mine);
-        },
-      ),
-    ),
-    const SizedBox(width: 8),
-    Tooltip(
-      message: 'Documentos aprobados del equipo.',
-      child: ChoiceChip(
-        label: const Text('Compartidos'),
-        selected: _filter == DocumentFilter.shared,
-        onSelected: (_) {
-          setState(() => _filter = DocumentFilter.shared);
-        },
-      ),
-    ),
-  ],
-),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: AppTextField(
+              hintText: 'Buscar documentación...',
+              onChanged: (value) {
+                setState(() => _query = value.toLowerCase().trim());
+              },
+            ),
+          ),
+
+          Row(
+            children: [
+              Tooltip(
+                message: 'Documentos propios aprobados o en borrador.',
+                child: ChoiceChip(
+                  label: const Text('Mis documentos'),
+                  selected: _filter == DocumentFilter.mine,
+                  onSelected: (_) {
+                    setState(() => _filter = DocumentFilter.mine);
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Tooltip(
+                message: 'Documentos aprobados del equipo.',
+                child: ChoiceChip(
+                  label: const Text('Compartidos'),
+                  selected: _filter == DocumentFilter.shared,
+                  onSelected: (_) {
+                    setState(() => _filter = DocumentFilter.shared);
+                  },
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 16),
 
-          Expanded(child: _buildListing(listing)),
+          if (_query.isNotEmpty)
+            Expanded(
+              child: ref.watch(firestoreSearchProvider(_query)).when(
+                loading: () => const LoadingStateView(),
+                error: (_, __) => const ErrorStateView(
+                  message: 'No pudimos ejecutar la búsqueda.',
+                ),
+                data: (items) {
+                  if (items.isEmpty) {
+                    return const EmptyStateView(
+                      title: 'Sin resultados',
+                      message: 'Probá con otra palabra clave.',
+                    );
+                  }
+
+                  return ListView.separated(
+                    itemCount: items.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final result = items[index];
+                      return SearchResultCard(
+                        result: result,
+                        onTap: () => context.goNamed(
+                          AppRouteNames.documentDetail,
+                          pathParameters: {'documentId': result.doc.id},
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            )
+          else
+            Expanded(child: _buildListing(listing)),
         ],
       ),
     );
@@ -526,16 +572,13 @@ Row(
                   style: Theme.of(context).textTheme.headlineMedium,
                 ),
                 const SizedBox(height: 12),
-
                 TextField(
                   controller: controller,
                   decoration: const InputDecoration(
                     hintText: 'Nombre del documento',
                   ),
                 ),
-
                 const SizedBox(height: 24),
-
                 AppPrimaryButton(
                   label: 'Crear y abrir',
                   onPressed: () async {
@@ -563,20 +606,16 @@ Row(
                         pathParameters: {'documentId': detail.id},
                         queryParameters: {'edit': 'true'},
                       );
-                    } catch (_) {
+                    } catch (error) {
                       if (!dialogContext.mounted) {
                         return;
                       }
-                      showAppSnackBar(
-                        dialogContext,
-                        'No pudimos crear el documento.',
-                      );
+
+                      showAppError(dialogContext, error);
                     }
                   },
                 ),
-
                 const SizedBox(height: 12),
-
                 AppSecondaryButton(
                   label: 'Cancelar',
                   onPressed: () => Navigator.of(dialogContext).pop(),
@@ -603,7 +642,7 @@ Row(
 
       if (file.bytes == null) {
         if (!context.mounted) return;
-        showAppSnackBar(context, 'No pudimos leer el archivo.');
+        showAppErrorMessage(context, 'No pudimos leer el archivo.');
         return;
       }
 
@@ -630,7 +669,7 @@ Row(
       );
     } catch (e) {
       if (!context.mounted) return;
-      showAppSnackBar(context, 'Error al subir archivo Markdown.');
+      showAppError(context, e);
     }
   }
 }

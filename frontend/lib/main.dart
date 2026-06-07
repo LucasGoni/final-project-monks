@@ -2,6 +2,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:monk_doc/firebase_options.dart';
+import 'package:monk_doc/core/notifications/app_notification_host.dart';
 import 'package:monk_doc/core/router/app_router.dart';
 import 'package:monk_doc/core/theme/app_theme.dart';
 
@@ -23,6 +24,9 @@ class MonkDocApp extends ConsumerWidget {
       title: 'MonkDoc',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark(),
+      builder: (context, child) {
+        return AppNotificationHost(child: child ?? const SizedBox.shrink());
+      },
       routerConfig: router,
     );
   }
