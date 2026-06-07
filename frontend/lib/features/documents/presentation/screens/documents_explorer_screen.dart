@@ -163,25 +163,31 @@ class _DocumentsExplorerScreenState
           ),
           const SizedBox(height: 12),
 
-          Row(
-            children: [
-              ChoiceChip(
-                label: const Text('Mis documentos'),
-                selected: _filter == DocumentFilter.mine,
-                onSelected: (_) {
-                  setState(() => _filter = DocumentFilter.mine);
-                },
-              ),
-              const SizedBox(width: 8),
-              ChoiceChip(
-                label: const Text('Compartidos'),
-                selected: _filter == DocumentFilter.shared,
-                onSelected: (_) {
-                  setState(() => _filter = DocumentFilter.shared);
-                },
-              ),
-            ],
-          ),
+Row(
+  children: [
+    Tooltip(
+      message: 'Documentos propios aprobados o en borrador.',
+      child: ChoiceChip(
+        label: const Text('Mis documentos'),
+        selected: _filter == DocumentFilter.mine,
+        onSelected: (_) {
+          setState(() => _filter = DocumentFilter.mine);
+        },
+      ),
+    ),
+    const SizedBox(width: 8),
+    Tooltip(
+      message: 'Documentos aprobados del equipo.',
+      child: ChoiceChip(
+        label: const Text('Compartidos'),
+        selected: _filter == DocumentFilter.shared,
+        onSelected: (_) {
+          setState(() => _filter = DocumentFilter.shared);
+        },
+      ),
+    ),
+  ],
+),
           const SizedBox(height: 16),
 
           /// LISTADO
