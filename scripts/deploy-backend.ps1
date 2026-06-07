@@ -29,7 +29,7 @@ try {
     --trigger-resource=$project --project=$project
   if ($LASTEXITCODE -ne 0) { throw 'onAuthUserDeleted deploy failed' }
 
-  # --- Gen 2 callables (11 funciones) ---
+  # --- Gen 2 callables (17 funciones) ---
   # --allow-unauthenticated es OBLIGATORIO: el SDK Firebase valida el ID token
   # dentro del handler (no via IAM). Sin esto, el frontend recibe 403 antes de
   # entrar al código.
@@ -40,6 +40,12 @@ try {
     'setUserStatus',
     # Documents
     'saveDocument',
+    'searchDocuments',
+    'createFolder',
+    'renameFolder',
+    'moveDocumentToFolder',
+    'createDocument',
+    'createDocumentFromMarkdownFile',
     'lockDocument',
     'unlockDocument',
     'deleteDocument',
@@ -61,7 +67,7 @@ try {
   }
 
   Write-Host ""
-  Write-Host "==> Backend deploy completo. 13 funciones deployadas." -ForegroundColor Green
+  Write-Host "==> Backend deploy completo. 19 funciones deployadas (2 Gen1 + 17 Gen2)." -ForegroundColor Green
   Write-Host "    Verificar: gcloud functions list --regions=$region --project=$project"
 }
 finally { Pop-Location }
