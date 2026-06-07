@@ -68,9 +68,14 @@ class _DocumentView extends ConsumerWidget {
         : 'Este documento tiene cambios sin publicar. Enviá el documento a revisión para que puedan aprobarlos.';
 
     ///////////////////////////////////////////////////////////////////////////////////////////////////////
-final contentToShow = document.status == 'Publicado'
-    ? document.publishedMarkdownContent
-    : document.markdownContent;
+final isSharedView = !document.isOwnedBy(currentUser.id);
+
+final contentToShow =
+    isSharedView
+        ? (document.publishedMarkdownContent ?? '')
+        : document.status == 'Publicado'
+            ? (document.publishedMarkdownContent ?? '')
+            : document.markdownContent;
 
 
     return ListView(
