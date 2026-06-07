@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:monk_doc/core/notifications/app_notifications.dart';
 import 'package:monk_doc/core/router/app_route_names.dart';
 import 'package:monk_doc/core/widgets/app_buttons.dart';
-import 'package:monk_doc/core/widgets/app_feedback.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
 import 'package:monk_doc/core/widgets/page_header.dart';
@@ -163,31 +163,31 @@ class _DocumentsExplorerScreenState
           ),
           const SizedBox(height: 12),
 
-Row(
-  children: [
-    Tooltip(
-      message: 'Documentos propios aprobados o en borrador.',
-      child: ChoiceChip(
-        label: const Text('Mis documentos'),
-        selected: _filter == DocumentFilter.mine,
-        onSelected: (_) {
-          setState(() => _filter = DocumentFilter.mine);
-        },
-      ),
-    ),
-    const SizedBox(width: 8),
-    Tooltip(
-      message: 'Documentos aprobados del equipo.',
-      child: ChoiceChip(
-        label: const Text('Compartidos'),
-        selected: _filter == DocumentFilter.shared,
-        onSelected: (_) {
-          setState(() => _filter = DocumentFilter.shared);
-        },
-      ),
-    ),
-  ],
-),
+          Row(
+            children: [
+              Tooltip(
+                message: 'Documentos propios aprobados o en borrador.',
+                child: ChoiceChip(
+                  label: const Text('Mis documentos'),
+                  selected: _filter == DocumentFilter.mine,
+                  onSelected: (_) {
+                    setState(() => _filter = DocumentFilter.mine);
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Tooltip(
+                message: 'Documentos aprobados del equipo.',
+                child: ChoiceChip(
+                  label: const Text('Compartidos'),
+                  selected: _filter == DocumentFilter.shared,
+                  onSelected: (_) {
+                    setState(() => _filter = DocumentFilter.shared);
+                  },
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 16),
 
           /// LISTADO
@@ -572,16 +572,13 @@ Row(
                   style: Theme.of(context).textTheme.headlineMedium,
                 ),
                 const SizedBox(height: 12),
-
                 TextField(
                   controller: controller,
                   decoration: const InputDecoration(
                     hintText: 'Nombre del documento',
                   ),
                 ),
-
                 const SizedBox(height: 24),
-
                 AppPrimaryButton(
                   label: 'Crear y abrir',
                   onPressed: () async {
@@ -608,20 +605,16 @@ Row(
                         AppRouteNames.documentEditor,
                         pathParameters: {'documentId': detail.id},
                       );
-                    } catch (_) {
+                    } catch (error) {
                       if (!dialogContext.mounted) {
                         return;
                       }
-                      showAppSnackBar(
-                        dialogContext,
-                        'No pudimos crear el documento.',
-                      );
+
+                      showAppError(dialogContext, error);
                     }
                   },
                 ),
-
                 const SizedBox(height: 12),
-
                 AppSecondaryButton(
                   label: 'Cancelar',
                   onPressed: () => Navigator.of(dialogContext).pop(),
@@ -648,7 +641,7 @@ Row(
 
       if (file.bytes == null) {
         if (!context.mounted) return;
-        showAppSnackBar(context, 'No pudimos leer el archivo.');
+        showAppErrorMessage(context, 'No pudimos leer el archivo.');
         return;
       }
 
@@ -674,7 +667,7 @@ Row(
       );
     } catch (e) {
       if (!context.mounted) return;
-      showAppSnackBar(context, 'Error al subir archivo Markdown.');
+      showAppError(context, e);
     }
   }
 }

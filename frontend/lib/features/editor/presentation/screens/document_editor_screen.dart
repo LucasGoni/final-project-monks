@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:monk_doc/core/notifications/app_notifications.dart';
 import 'package:monk_doc/core/widgets/app_buttons.dart';
-import 'package:monk_doc/core/widgets/app_feedback.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/breadcrumbs.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
@@ -33,7 +33,7 @@ class _DocumentEditorScreenState extends ConsumerState<DocumentEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final docAsync = ref.watch(
-        providers.firestoreDocumentDetailStreamProvider(widget.documentId),
+      providers.firestoreDocumentDetailStreamProvider(widget.documentId),
     );
 
     return PageContainer(
@@ -52,11 +52,7 @@ class _DocumentEditorScreenState extends ConsumerState<DocumentEditorScreen> {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!context.mounted) return;
 
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(doc.lockLabel ?? 'Documento en edición'),
-                ),
-              );
+              showAppWarning(context, doc.lockLabel ?? 'Documento en edición');
 
               context.pop();
             });
@@ -76,9 +72,7 @@ class _DocumentEditorScreenState extends ConsumerState<DocumentEditorScreen> {
 
                 if (!context.mounted) return;
 
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Documento en edición')),
-                );
+                showAppWarning(context, 'Documento en edición');
 
                 context.pop();
               }
@@ -155,7 +149,7 @@ class _EditorTabsState extends ConsumerState<_EditorTabs> {
           .lockDocument(documentId: latestDoc.id);
     } catch (_) {
       if (!mounted) return;
-      showAppSnackBar(context, 'Otro usuario edita este documento.');
+      showAppWarning(context, 'Otro usuario edita este documento.');
       context.pop();
     }
   }
@@ -187,16 +181,14 @@ class _EditorTabsState extends ConsumerState<_EditorTabs> {
     super.dispose();
   }
 
- 
-bool get _hasChanges {
-  final current = _normalize(_controller.text);
-  final original = _normalize(widget.document.markdownContent);
+  bool get _hasChanges {
+    final current = _normalize(_controller.text);
+    final original = _normalize(widget.document.markdownContent);
 
-  return current != original ||
-      _selectedCategory != widget.document.category ||
-      _selectedParentId != widget.document.parentId;
-}
-
+    return current != original ||
+        _selectedCategory != widget.document.category ||
+        _selectedParentId != widget.document.parentId;
+  }
 
   bool get _hasValidContent => _controller.text.trim().isNotEmpty;
 
@@ -204,12 +196,12 @@ bool get _hasChanges {
   /// Si usuario vuelve a editar → _onEditorFocus() lo bloquea.
   Future<void> _saveChanges() async {
     if (!_hasValidContent) {
-      showAppSnackBar(context, 'Contenido no puede estar vacío.');
+      showAppWarning(context, 'Contenido no puede estar vacío.');
       return;
     }
 
     if (!_hasChanges) {
-      showAppSnackBar(context, 'Sin cambios para guardar.');
+      showAppInfo(context, 'Sin cambios para guardar.');
       return;
     }
 
@@ -217,7 +209,7 @@ bool get _hasChanges {
 
     if (widget.document.isLockedValid &&
         widget.document.lockedByUserId != currentUser.id) {
-      showAppSnackBar(context, 'Documento bloqueado.');
+      showAppWarning(context, 'Documento bloqueado.');
       return;
     }
 
@@ -241,14 +233,14 @@ bool get _hasChanges {
       if (!mounted) return;
 
       // Usuario sigue en editor
-      showAppSnackBar(context, 'Cambios guardados.');
+      showAppSuccess(context, 'Cambios guardados.');
     } catch (e) {
       if (!mounted) return;
 
       if (e is FirebaseFunctionsException) {
-        showAppSnackBar(context, e.message ?? 'Error del servidor');
+        showAppError(context, e);
       } else {
-        showAppSnackBar(context, 'No pudimos guardar los cambios.');
+        showAppErrorMessage(context, 'No pudimos guardar los cambios.');
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -722,12 +714,10 @@ bool get _hasChanges {
     );
   }
 
-  
-String _normalize(String text) {
-  return text
-      .trim()
-      .replaceAll('\r\n', '\n')
-      .replaceAll(RegExp(r'\n{3,}'), '\n\n');
-}
-
+  String _normalize(String text) {
+    return text
+        .trim()
+        .replaceAll('\r\n', '\n')
+        .replaceAll(RegExp(r'\n{3,}'), '\n\n');
+  }
 }

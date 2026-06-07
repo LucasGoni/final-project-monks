@@ -53,7 +53,7 @@ class SearchResultCard extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: _getStatusColor(doc.status).withOpacity(0.15),
+                    color: _getStatusColor(doc.status).withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
@@ -84,19 +84,13 @@ class SearchResultCard extends StatelessWidget {
             /// ⏱️ última actualización
             Text(
               doc.updatedLabel,
-              style: const TextStyle(
-                fontSize: 12,
-                color: Colors.grey,
-              ),
+              style: const TextStyle(fontSize: 12, color: Colors.grey),
             ),
 
             const SizedBox(height: 6),
 
             /// 📁 path
-            Text(
-              doc.path,
-              style: const TextStyle(fontSize: 12),
-            ),
+            Text(doc.path, style: const TextStyle(fontSize: 12)),
 
             /// 🔒 detalle de lock
             if (doc.lockLabel != null)
@@ -104,10 +98,7 @@ class SearchResultCard extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
                   doc.lockLabel!,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Colors.red,
-                  ),
+                  style: const TextStyle(fontSize: 12, color: Colors.red),
                 ),
               ),
           ],
