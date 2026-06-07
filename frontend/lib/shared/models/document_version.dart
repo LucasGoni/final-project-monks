@@ -12,6 +12,7 @@ class DocumentVersion {
     this.versionNumber,
     this.markdownContent,
     this.createdAt,
+    this.baseVersionId,
   });
 
   final String id;
@@ -22,6 +23,7 @@ class DocumentVersion {
   final int? versionNumber;
   final String? markdownContent;
   final Timestamp? createdAt;
+  final String? baseVersionId;
 
   factory DocumentVersion.fromFirestore(
     DocumentSnapshot<Map<String, dynamic>> snapshot, {
@@ -39,6 +41,7 @@ class DocumentVersion {
       versionNumber: data['versionNumber'] as int?,
       markdownContent: data['markdownContent'] as String?,
       createdAt: createdAt,
+      baseVersionId: data['baseVersionId'] as String?,
     );
   }
 
@@ -52,6 +55,7 @@ class DocumentVersion {
     int? versionNumber,
     String? markdownContent,
     Timestamp? createdAt,
+    String? baseVersionId,
   }) {
     return DocumentVersion(
       id: id ?? this.id,
@@ -62,6 +66,7 @@ class DocumentVersion {
       versionNumber: versionNumber ?? this.versionNumber,
       markdownContent: markdownContent ?? this.markdownContent,
       createdAt: createdAt ?? this.createdAt,
+      baseVersionId: baseVersionId ?? this.baseVersionId,
     );
   }
 }

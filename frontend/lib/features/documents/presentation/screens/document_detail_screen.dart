@@ -72,9 +72,9 @@ final isSharedView = !document.isOwnedBy(currentUser.id);
 
 final contentToShow =
     isSharedView
-        ? (document.publishedMarkdownContent ?? '')
+        ? document.publishedMarkdownContent
         : document.status == 'Publicado'
-            ? (document.publishedMarkdownContent ?? '')
+            ? document.publishedMarkdownContent
             : document.markdownContent;
 
 
@@ -299,11 +299,14 @@ Future<void> _onSendToReview(
             'Este documento ya fue enviado a revisión y todavía está pendiente de aprobación o rechazo.',
       );
     } else {
+      final rawMessage = error.toString();
+      final message = rawMessage.startsWith('Exception: ')
+          ? rawMessage.substring('Exception: '.length)
+          : 'No se pudo enviar el documento a revisión. Verificá que tenga cambios nuevos y que no exista una revisión pendiente.';
       await showInfoDialog(
         context: context,
         title: 'No pudimos enviar el documento',
-        message:
-            'No se pudo enviar el documento a revisión. Verificá que tenga cambios nuevos y que no exista una revisión pendiente.',
+        message: message,
       );
     }
   }

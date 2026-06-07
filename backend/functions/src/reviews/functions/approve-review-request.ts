@@ -35,7 +35,37 @@ export async function approveReviewRequestLogic(request: CallableRequest): Promi
     if (!docSnap.exists) {
       throw new AppError('not-found', 'Documento no encontrado');
     }
-    const markdownContent: string = docSnap.data()!.markdownContent ?? '';
+    const reviewedVersionId =
+      typeof review.reviewedVersionId === 'string' && review.reviewedVersionId.trim() !== ''
+        ? review.reviewedVersionId
+        : null;
+    if (!reviewedVersionId) {
+      throw new AppError(
+        'failed-precondition',
+        'La solicitud de revisión no tiene una versión asociada. Reenviá el documento a revisión.',
+      );
+    }
+
+    const reviewedVersionRef = docRef.collection('versions').doc(reviewedVersionId);
+    const reviewedVersionSnap = await tx.get(reviewedVersionRef);
+    if (!reviewedVersionSnap.exists) {
+      throw new AppError(
+        'failed-precondition',
+        'La versión asociada a la revisión no existe. Reenviá el documento a revisión.',
+      );
+    }
+
+    const reviewedVersion = reviewedVersionSnap.data() ?? {};
+    const markdownContent =
+      typeof reviewedVersion.markdownContent === 'string'
+        ? reviewedVersion.markdownContent
+        : '';
+    if (!markdownContent.trim()) {
+      throw new AppError(
+        'failed-precondition',
+        'La versión asociada a la revisión no tiene contenido publicable.',
+      );
+    }
 
     // --- writes after all reads ---
     tx.update(reviewRef, {
@@ -45,6 +75,7 @@ export async function approveReviewRequestLogic(request: CallableRequest): Promi
     tx.update(docRef, {
       status: 'Publicado',
       publishedMarkdownContent: markdownContent,
+      publishedVersionId: reviewedVersionId,
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     });
   });

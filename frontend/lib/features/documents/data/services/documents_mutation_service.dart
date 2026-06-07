@@ -145,6 +145,7 @@ class DocumentsMutationService {
       'versionNumber': 1,
       'versionLabel': initialVersionLabel,
       'currentVersionId': initialVersionRef.id,
+      'publishedVersionId': null,
       'isLocked': false,
       'lockedByUserId': null,
       'lockedByFullName': null,
@@ -161,6 +162,7 @@ class DocumentsMutationService {
       'markdownContent': detail.markdownContent,
       'author': ownerName,
       'authorUid': ownerId,
+      'baseVersionId': null,
       'createdAt': now,
     });
 
@@ -204,6 +206,7 @@ class DocumentsMutationService {
       'versionNumber': 1,
       'versionLabel': initialVersionLabel,
       'currentVersionId': initialVersionRef.id,
+      'publishedVersionId': null,
       'isLocked': false,
       'lockedByUserId': null,
       'lockedByFullName': null,
@@ -220,6 +223,7 @@ class DocumentsMutationService {
       'markdownContent': markdownContent,
       'author': ownerName,
       'authorUid': ownerId,
+      'baseVersionId': null,
       'createdAt': now,
     });
 

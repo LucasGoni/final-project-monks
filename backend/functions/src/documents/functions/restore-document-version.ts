@@ -3,10 +3,12 @@ import * as admin from "firebase-admin";
 import { getAdminFirestore } from "../../core/firebase/admin-app.js";
 import { assertAuthenticated } from "../../shared/auth/assert-authenticated.js";
 import { AppError, toHttpsError } from "../../shared/errors/app-error.js";
+import { getUserFullName } from "../../shared/users/get-user-full-name.js";
 
 export async function restoreDocumentVersionLogic(request: CallableRequest): Promise<{ success: boolean }> {
   const auth = assertAuthenticated(request);
   const db = getAdminFirestore();
+  const userName = await getUserFullName(db, auth.uid);
 
   const { documentId, versionId } = request.data as { documentId?: string; versionId?: string };
   if (!documentId || !versionId) {
@@ -50,6 +52,10 @@ export async function restoreDocumentVersionLogic(request: CallableRequest): Pro
 
     const newVersionRef = docRef.collection("versions").doc();
     const nextVersionNumber = (doc.versionNumber ?? 1) + 1;
+    const baseVersionId =
+      typeof doc.publishedVersionId === "string" && doc.publishedVersionId.trim() !== ""
+        ? doc.publishedVersionId
+        : null;
 
     tx.set(newVersionRef, {
       id: newVersionRef.id,
@@ -57,6 +63,8 @@ export async function restoreDocumentVersionLogic(request: CallableRequest): Pro
       versionLabel: `v${nextVersionNumber}.0`,
       markdownContent: markdown,
       authorUid: auth.uid,
+      author: userName,
+      baseVersionId,
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
     });
 

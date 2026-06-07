@@ -17,10 +17,13 @@ const makeRequest = (data: object, uid = 'uid-1') =>
 describe('sendDocumentToReviewLogic', () => {
   let mockTx: { get: jest.Mock; set: jest.Mock };
   let mockReviewRef: { id: string };
+  let mockReviewedVersionRef: { id: string };
+  let mockDocumentRef: { collection: jest.Mock };
 
   beforeEach(() => {
     jest.clearAllMocks();
     mockReviewRef = { id: 'new-rev-id' };
+    mockReviewedVersionRef = { id: 'ver-2' };
     mockTx = { get: jest.fn(), set: jest.fn() };
 
     const mockRunTransaction = jest.fn().mockImplementation(async (cb: Function) => cb(mockTx));
@@ -33,8 +36,13 @@ describe('sendDocumentToReviewLogic', () => {
         }),
       }),
     };
+    mockDocumentRef = {
+      collection: jest.fn().mockReturnValue({
+        doc: jest.fn().mockReturnValue(mockReviewedVersionRef),
+      }),
+    };
     const mockDocumentsCollection = {
-      doc: jest.fn().mockReturnValue({}),
+      doc: jest.fn().mockReturnValue(mockDocumentRef),
     };
 
     (getAdminFirestore as jest.Mock).mockReturnValue({
@@ -48,7 +56,20 @@ describe('sendDocumentToReviewLogic', () => {
 
   it('returns success when document exists and conditions are met', async () => {
     mockTx.get
-      .mockResolvedValueOnce({ exists: true, data: () => ({ title: 'Doc A', ownerId: 'uid-1', isDeleted: false }) })
+      .mockResolvedValueOnce({
+        exists: true,
+        data: () => ({
+          title: 'Doc A',
+          ownerId: 'uid-1',
+          isDeleted: false,
+          currentVersionId: 'ver-2',
+          publishedVersionId: 'ver-1',
+        }),
+      })
+      .mockResolvedValueOnce({
+        exists: true,
+        data: () => ({ baseVersionId: 'ver-1' }),
+      })
       .mockResolvedValueOnce({ empty: true });
 
     const result = await sendDocumentToReviewLogic(makeRequest({ documentId: 'doc-1' }));
@@ -60,8 +81,9 @@ describe('sendDocumentToReviewLogic', () => {
         documentId: 'doc-1',
         requestedById: 'uid-1',
         requestedByFullName: 'Juan Pérez',
+        reviewedVersionId: 'ver-2',
         status: 'Pendiente',
-      })
+      }),
     );
   });
 
@@ -89,9 +111,43 @@ describe('sendDocumentToReviewLogic', () => {
 
   it('throws failed-precondition when a pending review already exists', async () => {
     mockTx.get
-      .mockResolvedValueOnce({ exists: true, data: () => ({ title: 'Doc A', ownerId: 'uid-1', isDeleted: false }) })
+      .mockResolvedValueOnce({
+        exists: true,
+        data: () => ({
+          title: 'Doc A',
+          ownerId: 'uid-1',
+          isDeleted: false,
+          currentVersionId: 'ver-2',
+        }),
+      })
+      .mockResolvedValueOnce({
+        exists: true,
+        data: () => ({ baseVersionId: null }),
+      })
       .mockResolvedValueOnce({ empty: false });
 
     await expect(sendDocumentToReviewLogic(makeRequest({ documentId: 'doc-1' }))).rejects.toThrow('Ya existe una revisión pendiente');
+  });
+
+  it('throws failed-precondition when reviewed version was created over an older published version', async () => {
+    mockTx.get
+      .mockResolvedValueOnce({
+        exists: true,
+        data: () => ({
+          title: 'Doc A',
+          ownerId: 'uid-1',
+          isDeleted: false,
+          currentVersionId: 'ver-4',
+          publishedVersionId: 'ver-3',
+        }),
+      })
+      .mockResolvedValueOnce({
+        exists: true,
+        data: () => ({ baseVersionId: 'ver-2' }),
+      });
+
+    await expect(
+      sendDocumentToReviewLogic(makeRequest({ documentId: 'doc-1' })),
+    ).rejects.toThrow('Esta versión fue creada sobre una publicación anterior');
   });
 });

@@ -59,6 +59,10 @@ export async function saveDocumentLogic(request: CallableRequest): Promise<{ suc
 
     const nextVersion = currentVersion + 1;
     const versionLabel = `v${nextVersion}.0`;
+    const baseVersionId =
+      typeof doc.publishedVersionId === "string" && doc.publishedVersionId.trim() !== ""
+        ? doc.publishedVersionId
+        : null;
 
     tx.set(versionRef, {
       id: versionRef.id,
@@ -67,6 +71,7 @@ export async function saveDocumentLogic(request: CallableRequest): Promise<{ suc
       markdownContent: markdown,
       authorUid: auth.uid,
       author: userName,
+      baseVersionId,
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
     });
 

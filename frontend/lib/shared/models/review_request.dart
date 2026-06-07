@@ -8,6 +8,7 @@ class ReviewRequest {
     required this.requestedBy,
     required this.timeLabel,
     required this.status,
+    this.reviewedVersionId,
     this.comments = const <ReviewComment>[],
   });
 
@@ -17,6 +18,7 @@ class ReviewRequest {
   final String requestedBy;
   final String timeLabel;
   final String status;
+  final String? reviewedVersionId;
   final List<ReviewComment> comments;
 
   ReviewRequest copyWith({
@@ -26,6 +28,7 @@ class ReviewRequest {
     String? requestedBy,
     String? timeLabel,
     String? status,
+    String? reviewedVersionId,
     List<ReviewComment>? comments,
   }) {
     return ReviewRequest(
@@ -35,6 +38,7 @@ class ReviewRequest {
       requestedBy: requestedBy ?? this.requestedBy,
       timeLabel: timeLabel ?? this.timeLabel,
       status: status ?? this.status,
+      reviewedVersionId: reviewedVersionId ?? this.reviewedVersionId,
       comments: comments ?? this.comments,
     );
   }

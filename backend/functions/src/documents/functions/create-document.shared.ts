@@ -21,6 +21,7 @@ export type DocumentResponsePayload = {
   isLocked: boolean;
   lockedByUserId: string | null;
   lockedByFullName: string | null;
+  publishedVersionId: string | null;
   currentVersionId: string;
   versionNumber: number;
 };
@@ -69,6 +70,7 @@ function buildDocumentResponse(
       ownerId: options.ownerUid,
       ownerName: displayName,
       publishedMarkdownContent: '',
+      publishedVersionId: null,
       isLocked: false,
       lockedByUserId: null,
       lockedByFullName: null,
@@ -154,6 +156,7 @@ export async function createDocumentRecord(
       ownerId: options.ownerUid,
       ownerName: options.ownerName.trim() || options.ownerUid,
       publishedMarkdownContent: '',
+      publishedVersionId: null,
       isLocked: false,
       lockedByUserId: null,
       lockedByFullName: null,
@@ -168,6 +171,7 @@ export async function createDocumentRecord(
       markdownContent,
       author: options.ownerName.trim() || options.ownerUid,
       authorUid: options.ownerUid,
+      baseVersionId: null,
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
     });
 
