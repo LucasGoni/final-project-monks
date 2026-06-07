@@ -12,6 +12,10 @@ import 'package:monk_doc/shared/models/document_node.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
+import 'package:monk_doc/core/widgets/app_text_field.dart';
+import 'package:monk_doc/features/search/presentation/widgets/search_result_card.dart';
+import 'package:monk_doc/shared/models/search_result_item.dart';
+import 'package:monk_doc/shared/providers/firestore_provider.dart' as searchProviders;
 
 /// Explorador documental con carpetas + drag & drop + rename
 class DocumentsExplorerScreen extends ConsumerStatefulWidget {
@@ -29,6 +33,8 @@ enum DocumentFilter { mine, shared }
 class _DocumentsExplorerScreenState
     extends ConsumerState<DocumentsExplorerScreen> {
   DocumentFilter _filter = DocumentFilter.mine;
+
+  String _searchQuery = '';
 
   /// Pila de carpetas (ruta completa)
   final List<DocumentNode> _folderStack = [];
@@ -104,6 +110,8 @@ class _DocumentsExplorerScreenState
       firestoreDocumentsByParentProvider(currentFolderId),
     );
 
+    final searchResults = ref.watch(searchProviders.firestoreSearchProvider(_searchQuery));
+
     return PageContainer(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -163,6 +171,17 @@ class _DocumentsExplorerScreenState
           ),
           const SizedBox(height: 12),
 
+          AppTextField(
+            hintText: 'Buscar documentación...',
+            onChanged: (value) {
+              setState(() {
+                _searchQuery = value.toLowerCase().trim();
+              });
+            },
+          ),
+
+          const SizedBox(height: 12),
+
           Row(
             children: [
               ChoiceChip(
@@ -185,9 +204,45 @@ class _DocumentsExplorerScreenState
           const SizedBox(height: 16),
 
           /// LISTADO
-          Expanded(child: _buildListing(listing)),
+          Expanded(
+            child: _searchQuery.isNotEmpty
+                ? _buildSearchResults(searchResults)
+                : _buildListing(listing),
+          ),
         ],
       ),
+    );
+  }
+
+  Widget _buildSearchResults(AsyncValue<List<SearchResultItem>> results) {
+    return results.when(
+      loading: () => const LoadingStateView(),
+      error: (_, __) => const ErrorStateView(message: 'No pudimos ejecutar la búsqueda.'),
+      data: (items) {
+        if (items.isEmpty) {
+          return const EmptyStateView(
+            title: 'Sin resultados',
+            message: 'Probá con otra palabra clave.',
+          );
+        }
+
+        return ListView.separated(
+          itemCount: items.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 12),
+          itemBuilder: (context, index) {
+            final result = items[index];
+            return SearchResultCard(
+              result: result,
+              onTap: () => context.goNamed(
+                AppRouteNames.documentDetail,
+                pathParameters: <String, String>{
+                  'documentId': result.doc.id,
+                },
+              ),
+            );
+          },
+        );
+      },
     );
   }
 

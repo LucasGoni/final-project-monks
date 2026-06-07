@@ -5,33 +5,46 @@ import 'package:monk_doc/core/router/app_route_names.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
 import 'package:monk_doc/core/widgets/page_header.dart';
+import 'package:monk_doc/core/widgets/app_text_field.dart';
 import 'package:monk_doc/features/dashboard/presentation/widgets/dashboard_action_card.dart';
 import 'package:monk_doc/features/dashboard/presentation/widgets/recent_document_card.dart';
+import 'package:monk_doc/features/search/presentation/widgets/search_result_card.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/dashboard_item.dart';
 import 'package:monk_doc/shared/models/document_node.dart';
-import 'package:monk_doc/shared/providers/app_providers.dart';
+import 'package:monk_doc/shared/models/search_result_item.dart';
+import 'package:monk_doc/shared/providers/app_providers.dart' as providers;
 
 
 /// Home principal del producto.
 /// - Acciones rápidas
 /// - Bienvenida con nombre real
 /// - Documentos recientes desde Firestore
-class DashboardScreen extends ConsumerWidget {
+class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({required this.variant, super.key});
 
   final UiStateVariant variant;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
     // Acciones rápidas (mock por ahora, no afecta)
-    final actions = ref.watch(dashboardActionsProvider(variant));
+    final actions = ref.watch(providers.dashboardActionsProvider(widget.variant));
 
     // ✅ DOCUMENTOS RECIENTES REALES DESDE FIRESTORE
-    final recentDocs = ref.watch(recentDocumentsFirestoreProvider);
+    final recentDocs = ref.watch(providers.recentDocumentsFirestoreProvider);
 
     // ✅ Perfil real (fullName desde colección `users`)
-    final profile = ref.watch(profileProvider(variant));
+    final profile = ref.watch(providers.profileProvider(widget.variant));
+
+    final AsyncValue<List<SearchResultItem>> results =
+        ref.watch(providers.firestoreSearchProvider(_query));
 
     return PageContainer(
       child: ListView(
@@ -65,6 +78,57 @@ class DashboardScreen extends ConsumerWidget {
           const SizedBox(height: 24),
 
           _buildActions(context, actions),
+
+          const SizedBox(height: 32),
+
+          // Barra de búsqueda (reutiliza el provider existente)
+          AppTextField(
+            hintText: 'Buscar documentación...',
+            onChanged: (value) {
+              setState(() {
+                _query = value.toLowerCase().trim();
+              });
+            },
+          ),
+
+          if (_query.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            const Text('Resultados'),
+            const SizedBox(height: 16),
+            results.when(
+              loading: () => const LoadingStateView(),
+              error: (_, __) => const ErrorStateView(
+                message: 'No pudimos ejecutar la búsqueda.',
+              ),
+              data: (items) {
+                if (items.isEmpty) {
+                  return const EmptyStateView(
+                    title: 'Sin resultados',
+                    message: 'Probá con otra palabra clave.',
+                  );
+                }
+
+                return Column(
+                  children: items
+                      .map(
+                        (result) => Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: SearchResultCard(
+                            result: result,
+                            onTap: () => context.goNamed(
+                              AppRouteNames.documentDetail,
+                              pathParameters: <String, String>{
+                                'documentId': result.doc.id,
+                              },
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                );
+              },
+            ),
+          ],
 
           const SizedBox(height: 32),
 
