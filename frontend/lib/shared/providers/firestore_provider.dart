@@ -32,6 +32,7 @@ final firestoreCurrentUserProvider = StreamProvider<AppUser?>((ref) {
     final data = doc.data() ?? <String, dynamic>{};
     final fullName = (data['fullName'] ?? '').toString();
 
+
 final createdAt = data['createdAt'];
 
 return AppUser(
@@ -40,10 +41,11 @@ return AppUser(
   fullName: fullName,
   initials: (data['initials'] ?? _buildInitials(fullName)).toString(),
   role: UserRole.normalizeStoredValue((data['role'] ?? '').toString()),
-  memberSince: createdAt != null
-      ? formatTimestamp(createdAt)
+  memberSince: createdAt is Timestamp
+      ? formatTimestamp(createdAt.toDate())
       : '',
 );
+
 
   });
 });
@@ -163,19 +165,20 @@ final usersProvider = StreamProvider<List<AppUser>>((ref) {
           if (status != 'active' || email.isEmpty || fullName.isEmpty) {
             return null;
           }
-          final createdAt = data['createdAt'];  
-          return AppUser(
-            id: doc.id,
-            email: email,
-            fullName: fullName,
-            initials: (data['initials'] ?? _buildInitials(fullName)).toString(),
-            role: _normalizeStoredRole(data['role']),
-          
-            memberSince: createdAt != null
-                ? formatTimestamp(createdAt)
-                : '',
+       
+final createdAt = data['createdAt'];
 
-          );
+return AppUser(
+  id: doc.id,
+  email: (data['email'] ?? '').toString(),
+  fullName: fullName,
+  initials: (data['initials'] ?? _buildInitials(fullName)).toString(),
+  role: UserRole.normalizeStoredValue((data['role'] ?? '').toString()),
+  memberSince: createdAt is Timestamp
+      ? formatTimestamp(createdAt.toDate())
+      : '',
+);
+
         })
         .whereType<AppUser>()
         .toList()
