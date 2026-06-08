@@ -193,6 +193,33 @@ class DocumentDetail {
 
     return 'En edición por $lockedByFullName';
   }
+
+  /// 📝 estado visible cuando el documento se abre para editarlo.
+  String get editorStatusLabel {
+    if (isCurrentContentPublished) {
+      return 'Publicado';
+    }
+
+    if (status == 'Publicado') {
+      return 'En edición';
+    }
+
+    return status;
+  }
+
+  bool get isCurrentContentPublished {
+    if (status != 'Publicado') {
+      return false;
+    }
+
+    final publishedContent = publishedMarkdownContent.trim();
+    if (publishedContent.isEmpty) {
+      return true;
+    }
+
+    return markdownContent.trim() == publishedContent;
+  }
+
  // Helper: ¿el documento pertenece al usuario?
   bool isOwnedBy(String userId) => ownerId == userId;
 }

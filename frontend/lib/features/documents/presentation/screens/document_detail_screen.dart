@@ -198,7 +198,10 @@ final contentToShow =
           ),
         const SizedBox(height: 20),
 
-        DocumentMetadataCard(document: document),
+        DocumentMetadataCard(
+          document: document,
+          statusLabel: document.editorStatusLabel,
+        ),
 
         if (hasUnpublishedChanges) ...[
           const SizedBox(height: 16),
@@ -737,6 +740,7 @@ class _EditBodyState extends ConsumerState<_EditBody> {
               category: _selectedCategory,
               parentId: _selectedParentId,
             ),
+            statusLabel: widget.document.editorStatusLabel,
           ),
           const SizedBox(height: 12),
           _buildCategorySelector(),
