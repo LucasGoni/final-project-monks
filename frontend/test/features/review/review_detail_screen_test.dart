@@ -6,6 +6,7 @@ import 'package:monk_doc/features/review/presentation/screens/review_detail_scre
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/app_user.dart';
 import 'package:monk_doc/shared/models/document_detail.dart';
+import 'package:monk_doc/shared/models/document_version.dart';
 import 'package:monk_doc/shared/models/review_request.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 
@@ -35,6 +36,7 @@ DocumentDetail _makeDocument({
   required String status,
   required String markdownContent,
   required String publishedMarkdownContent,
+  String? publishedVersionId,
 }) {
   final now = Timestamp.fromDate(DateTime(2025, 1, 1));
 
@@ -53,10 +55,29 @@ DocumentDetail _makeDocument({
     status: status,
     ownerId: 'owner-1',
     ownerName: 'Owner',
+    publishedVersionId: publishedVersionId,
   );
 }
 
-ReviewRequest _makeReview(String status) {
+DocumentVersion _makeVersion({
+  required String id,
+  required String markdownContent,
+  bool isCurrent = true,
+}) {
+  return DocumentVersion(
+    id: id,
+    versionLabel: 'v1.0',
+    author: 'Owner',
+    createdAtLabel: 'Hace un momento',
+    isCurrent: isCurrent,
+    markdownContent: markdownContent,
+  );
+}
+
+ReviewRequest _makeReview(
+  String status, {
+  String reviewedVersionId = 'ver-1',
+}) {
   return ReviewRequest(
     id: _reviewId,
     documentId: _documentId,
@@ -65,7 +86,7 @@ ReviewRequest _makeReview(String status) {
     requestedBy: 'Owner',
     timeLabel: 'Hace un momento',
     status: status,
-    reviewedVersionId: 'ver-1',
+    reviewedVersionId: reviewedVersionId,
   );
 }
 
@@ -101,6 +122,14 @@ Future<void> _pumpScreen(
         firestoreDocumentDetailStreamProvider(_documentId).overrideWith(
           (ref) => Stream.value(document),
         ),
+        firestoreDocumentVersionsProvider(_documentId).overrideWith(
+          (ref) => Stream.value([
+            _makeVersion(
+              id: review.reviewedVersionId ?? 'ver-1',
+              markdownContent: document.markdownContent,
+            ),
+          ]),
+        ),
       ],
       child: const MaterialApp(
         home: Scaffold(
@@ -118,6 +147,27 @@ Future<void> _pumpScreen(
 }
 
 void main() {
+  testWidgets(
+    'pending first review does not show a version comparison when there is no published version yet',
+    (WidgetTester tester) async {
+      await _pumpScreen(
+        tester,
+        review: _makeReview('Pendiente'),
+        document: _makeDocument(
+          status: 'Borrador',
+          markdownContent: 'Contenido enviado a revisión',
+          publishedMarkdownContent: '',
+          publishedVersionId: null,
+        ),
+      );
+
+      expect(find.text('Aprobar'), findsOneWidget);
+      expect(find.text('Rechazar'), findsOneWidget);
+      expect(find.text('Versión base'), findsNothing);
+      expect(find.text('Versión anterior'), findsNothing);
+    },
+  );
+
   testWidgets(
     'closed reviews hide approval actions and show the final document only',
     (WidgetTester tester) async {
