@@ -11,6 +11,7 @@ import 'package:monk_doc/core/widgets/app_text_field.dart';
 import 'package:monk_doc/features/search/presentation/widgets/search_result_card.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/document_node.dart';
+import 'package:monk_doc/shared/models/user_role.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
@@ -45,7 +46,12 @@ class _DocumentsExplorerScreenState
     String? currentUid,
   ) {
     return items.where((item) {
-      if (item.isFolder) return true;
+      if (item.isFolder) {
+        if (_filter == DocumentFilter.mine) {
+          return item.isPersonalFolder && item.isOwnedBy(currentUid);
+        }
+        return item.isSharedFolder;
+      }
 
       if (_filter == DocumentFilter.mine) {
         return item.isOwnedBy(currentUid);
@@ -53,6 +59,13 @@ class _DocumentsExplorerScreenState
 
       return item.isPublished;
     }).toList();
+  }
+
+  bool _canManageCurrentFolder(bool isAdmin) {
+    if (_folderStack.isEmpty) return false;
+    final folder = _folderStack.last;
+    if (folder.isSharedFolder) return isAdmin;
+    return true;
   }
 
   List<DocumentNode> _sortItems(List<DocumentNode> items) {
@@ -95,6 +108,14 @@ class _DocumentsExplorerScreenState
     final listing = ref.watch(
       firestoreDocumentsByParentProvider(currentFolderId),
     );
+    final currentUser = ref.watch(firestoreCurrentUserProvider).valueOrNull;
+    final isAdmin = currentUser?.role.isAdminRole ?? false;
+    final canEditDocuments = currentUser?.role.canEditDocuments ?? false;
+    final isSharedTab = _filter == DocumentFilter.shared;
+    final showCreateFolder = !isSharedTab || isAdmin;
+    final showCreateDocument = !isSharedTab && canEditDocuments;
+    final showUploadMarkdown = !isSharedTab && canEditDocuments;
+    final canManageFolder = _canManageCurrentFolder(isAdmin);
 
     return PageContainer(
       child: Column(
@@ -107,7 +128,8 @@ class _DocumentsExplorerScreenState
               child: Row(
                 children: [
                   if (currentFolderId.isNotEmpty &&
-                      currentFolderName != null) ...[
+                      currentFolderName != null &&
+                      canManageFolder) ...[
                     IconButton(
                       tooltip: 'Renombrar carpeta',
                       icon: const Icon(Icons.edit),
@@ -115,33 +137,47 @@ class _DocumentsExplorerScreenState
                         _showRenameFolderDialog(context, _folderStack.last);
                       },
                     ),
+                    IconButton(
+                      tooltip: 'Eliminar carpeta vacía',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: listing.maybeWhen(
+                        data: (items) => items.isEmpty
+                            ? () => _showDeleteFolderDialog(context)
+                            : null,
+                        orElse: () => null,
+                      ),
+                    ),
                     const SizedBox(width: 12),
                   ],
 
-                  Expanded(
-                    child: AppSecondaryButton(
-                      label: '+ Carpeta',
-                      onPressed: () => _showCreateFolderDialog(context),
+                  if (showCreateFolder) ...[
+                    Expanded(
+                      child: AppSecondaryButton(
+                        label: '+ Carpeta',
+                        onPressed: () => _showCreateFolderDialog(context),
+                      ),
                     ),
-                  ),
+                    if (showCreateDocument || showUploadMarkdown)
+                      const SizedBox(width: 12),
+                  ],
 
-                  const SizedBox(width: 12),
-
-                  Expanded(
-                    child: AppPrimaryButton(
-                      label: '+ Documento',
-                      onPressed: () => _showCreateDocumentDialog(context),
+                  if (showCreateDocument) ...[
+                    Expanded(
+                      child: AppPrimaryButton(
+                        label: '+ Documento',
+                        onPressed: () => _showCreateDocumentDialog(context),
+                      ),
                     ),
-                  ),
+                    if (showUploadMarkdown) const SizedBox(width: 12),
+                  ],
 
-                  const SizedBox(width: 12),
-
-                  Expanded(
-                    child: AppSecondaryButton(
-                      label: 'Subir .md',
-                      onPressed: () => _uploadMarkdownFile(context),
+                  if (showUploadMarkdown)
+                    Expanded(
+                      child: AppSecondaryButton(
+                        label: 'Subir .md',
+                        onPressed: () => _uploadMarkdownFile(context),
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -166,7 +202,10 @@ class _DocumentsExplorerScreenState
                   label: const Text('Mis documentos'),
                   selected: _filter == DocumentFilter.mine,
                   onSelected: (_) {
-                    setState(() => _filter = DocumentFilter.mine);
+                    setState(() {
+                      _filter = DocumentFilter.mine;
+                      _folderStack.clear();
+                    });
                   },
                 ),
               ),
@@ -177,7 +216,10 @@ class _DocumentsExplorerScreenState
                   label: const Text('Compartidos'),
                   selected: _filter == DocumentFilter.shared,
                   onSelected: (_) {
-                    setState(() => _filter = DocumentFilter.shared);
+                    setState(() {
+                      _filter = DocumentFilter.shared;
+                      _folderStack.clear();
+                    });
                   },
                 ),
               ),
@@ -434,6 +476,51 @@ class _DocumentsExplorerScreenState
     );
   }
 
+  Future<void> _showDeleteFolderDialog(BuildContext context) async {
+    if (_folderStack.isEmpty) return;
+    final folder = _folderStack.last;
+
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Eliminar carpeta'),
+          content: Text(
+            '¿Eliminar la carpeta "${folder.name}"? Solo se puede borrar si está vacía.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                try {
+                  await ref
+                      .read(appSessionProvider.notifier)
+                      .deleteFolder(folderId: folder.id);
+
+                  if (!mounted) return;
+
+                  setState(() {
+                    _folderStack.removeLast();
+                  });
+
+                  if (!dialogContext.mounted) return;
+                  Navigator.of(dialogContext).pop();
+                } catch (error) {
+                  if (!dialogContext.mounted) return;
+                  showAppError(dialogContext, error);
+                }
+              },
+              child: const Text('Eliminar'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   Future<void> _showRenameFolderDialog(
     BuildContext context,
     DocumentNode folder,
@@ -533,7 +620,13 @@ class _DocumentsExplorerScreenState
 
                     await ref
                         .read(appSessionProvider.notifier)
-                        .createFolder(name: name, parentId: currentFolderId);
+                        .createFolder(
+                          name: name,
+                          parentId: currentFolderId,
+                          folderScope: _filter == DocumentFilter.shared
+                              ? 'shared'
+                              : 'personal',
+                        );
 
                     if (!dialogContext.mounted) {
                       return;

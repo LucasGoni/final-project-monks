@@ -8,6 +8,7 @@ export { saveDocument } from './documents/functions/save-document.js';
 export { searchDocuments } from './documents/functions/search-documents.js';
 export { createFolder } from './documents/functions/create-folder.js';
 export { renameFolder } from './documents/functions/rename-folder.js';
+export { deleteFolder } from './documents/functions/delete-folder.js';
 export { moveDocumentToFolder } from './documents/functions/move-document-to-folder.js';
 export { createDocument } from './documents/functions/create-document.js';
 export { createDocumentFromMarkdownFile } from './documents/functions/create-document-from-markdown-file.js';

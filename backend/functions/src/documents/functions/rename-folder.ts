@@ -5,7 +5,8 @@ import { assertAuthenticated } from '../../shared/auth/assert-authenticated.js';
 import { AppError, toHttpsError } from '../../shared/errors/app-error.js';
 import { getUserFullName } from '../../shared/users/get-user-full-name.js';
 import { canManageAnyDocument } from '../../shared/auth/user-role.js';
-import { assertCanMutateNode, assertFolderNode } from './document-mutation-guards.js';
+import { normalizeUserRole } from '../../users/domain/user-profile.js';
+import { assertCanMutateNode, assertFolderNode, resolveFolderScope } from './document-mutation-guards.js';
 
 export async function renameFolderLogic(request: CallableRequest): Promise<{ success: boolean }> {
   const auth = assertAuthenticated(request);
@@ -40,9 +41,17 @@ export async function renameFolderLogic(request: CallableRequest): Promise<{ suc
 
     const userSnap = await tx.get(db.collection('users').doc(auth.uid));
     const userRole = userSnap.data()?.role ?? '';
-    const canBypassOwnership = canManageAnyDocument(userRole);
+    const isAdmin = normalizeUserRole(userRole) === 'admin';
+    const scope = resolveFolderScope(folder);
 
-    assertCanMutateNode(folder, auth.uid, canBypassOwnership, 'No tenés permisos para renombrar esta carpeta');
+    if (scope === 'shared') {
+      if (!isAdmin) {
+        throw new AppError('permission-denied', 'Solo un administrador puede renombrar carpetas compartidas');
+      }
+    } else {
+      const canBypassOwnership = canManageAnyDocument(userRole);
+      assertCanMutateNode(folder, auth.uid, canBypassOwnership, 'No tenés permisos para renombrar esta carpeta');
+    }
 
     if ((folder.title ?? '') === normalizedName) {
       return;

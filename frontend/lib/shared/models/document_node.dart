@@ -17,6 +17,7 @@ class DocumentNode {
     // ✅ ✅ NUEVO (NO rompe nada)
     this.ownerId,
     this.status,
+    this.folderScope,
 
     // 🔒 lock raw
     this.isLocked = false,
@@ -43,6 +44,7 @@ class DocumentNode {
   // ✅ ✅ NUEVO (para filtros y permisos)
   final String? ownerId;
   final String? status;
+  final String? folderScope;
 
   /// 🔒 RAW STATE desde Firestore
   final bool isLocked;
@@ -100,4 +102,8 @@ class DocumentNode {
   bool get isPublished {
     return status == 'Publicado';
   }
+
+  bool get isSharedFolder => isFolder && folderScope == 'shared';
+
+  bool get isPersonalFolder => isFolder && !isSharedFolder;
 }

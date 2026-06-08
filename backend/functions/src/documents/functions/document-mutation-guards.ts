@@ -1,7 +1,10 @@
 import * as admin from 'firebase-admin';
+import type { Firestore } from 'firebase-admin/firestore';
 import { AppError } from '../../shared/errors/app-error.js';
 
 const LOCK_EXPIRATION_MS = 60 * 60 * 1000;
+
+export type FolderScope = 'personal' | 'shared';
 
 type MutableDocument = {
   ownerId?: string;
@@ -12,7 +15,33 @@ type MutableDocument = {
   isLocked?: boolean;
   lockedByUserId?: string | null;
   lockedAt?: admin.firestore.Timestamp | null;
+  folderScope?: string;
 };
+
+export function resolveFolderScope(node: MutableDocument): FolderScope {
+  return node.folderScope === 'shared' ? 'shared' : 'personal';
+}
+
+export async function assertFolderHasNoChildren(
+  tx: admin.firestore.Transaction,
+  db: Firestore,
+  folderId: string,
+): Promise<void> {
+  const childrenQuery = db
+    .collection('documents')
+    .where('parentId', '==', folderId)
+    .where('isDeleted', '==', false)
+    .limit(1);
+
+  const childrenSnap = await tx.get(childrenQuery);
+
+  if (!childrenSnap.empty) {
+    throw new AppError(
+      'failed-precondition',
+      'La carpeta no está vacía. Eliminá su contenido antes de borrarla.',
+    );
+  }
+}
 
 export function isLockExpired(lockedAt?: admin.firestore.Timestamp | null): boolean {
   if (!lockedAt) {

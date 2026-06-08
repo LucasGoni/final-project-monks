@@ -80,6 +80,7 @@ final firestoreFoldersProvider =
             // ✅ AGREGADO (aunque no se usa en carpetas, no rompe nada)
             ownerId: data['ownerId'] as String?,
             status: data['status'] as String?,
+            folderScope: data['folderScope'] as String?,
           );
         }).toList()
           ..sort((a, b) =>
@@ -103,6 +104,12 @@ final firestoreDocumentsByParentProvider =
           final data = doc.data();
           final status = (data['status'] ?? '').toString();
           final ownerId = (data['ownerId'] ?? '').toString();
+          final isFolder = data['isFolder'] == true;
+          final folderScope = (data['folderScope'] ?? '').toString();
+
+          if (isFolder && folderScope == 'shared') {
+            return true;
+          }
 
           return status == 'Publicado' || ownerId == currentUid;
         }).map((doc) {
@@ -121,6 +128,7 @@ final firestoreDocumentsByParentProvider =
             // ✅ ✅ CLAVE (ESTO SOLUCIONA TODO)
             ownerId: data['ownerId'] as String?,
             status: data['status'] as String?,
+            folderScope: data['folderScope'] as String?,
 
             // 🔒 lock
             isLocked: data['isLocked'] == true,
