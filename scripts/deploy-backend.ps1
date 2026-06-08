@@ -43,6 +43,7 @@ try {
     'searchDocuments',
     'createFolder',
     'renameFolder',
+    'deleteFolder',
     'moveDocumentToFolder',
     'createDocument',
     'createDocumentFromMarkdownFile',

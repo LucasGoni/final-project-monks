@@ -80,6 +80,7 @@ final firestoreFoldersProvider =
             // ✅ AGREGADO (aunque no se usa en carpetas, no rompe nada)
             ownerId: data['ownerId'] as String?,
             status: data['status'] as String?,
+            folderScope: data['folderScope'] as String?,
           );
         }).toList()
           ..sort((a, b) =>
@@ -103,6 +104,12 @@ final firestoreDocumentsByParentProvider =
           final data = doc.data();
           final status = (data['status'] ?? '').toString();
           final ownerId = (data['ownerId'] ?? '').toString();
+          final isFolder = data['isFolder'] == true;
+          final folderScope = (data['folderScope'] ?? '').toString();
+
+          if (isFolder && folderScope == 'shared') {
+            return true;
+          }
 
           return status == 'Publicado' || ownerId == currentUid;
         }).map((doc) {
@@ -121,6 +128,7 @@ final firestoreDocumentsByParentProvider =
             // ✅ ✅ CLAVE (ESTO SOLUCIONA TODO)
             ownerId: data['ownerId'] as String?,
             status: data['status'] as String?,
+            folderScope: data['folderScope'] as String?,
 
             // 🔒 lock
             isLocked: data['isLocked'] == true,
@@ -269,6 +277,7 @@ final rejectedReviewProvider =
           .whenData(
             (all) => all
                 .where((r) => r.status == 'Rechazada')
+                .where((r) => isActiveRejectedReview(r, all))
                 .where((r) => _isReviewVisibleToUser(r, currentUser))
                 .toList(),
           );
@@ -311,6 +320,8 @@ ReviewRequest _reviewFromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     timeLabel: formatTimestampWithTime(data['createdAt']),
     status: (data['status'] as String?) ?? '',
     reviewedVersionId: data['reviewedVersionId'] as String?,
+    createdAt: data['createdAt'] as Timestamp?,
+    decidedAt: data['decidedAt'] as Timestamp?,
   );
 }
 

@@ -1,7 +1,7 @@
 import * as admin from 'firebase-admin';
 import type { Firestore } from 'firebase-admin/firestore';
 import { AppError } from '../../shared/errors/app-error.js';
-import { assertCanMutateNode } from './document-mutation-guards.js';
+import { assertCanMutateNode, resolveFolderScope } from './document-mutation-guards.js';
 
 export type DocumentResponsePayload = {
   id: string;
@@ -102,6 +102,13 @@ async function resolveParentFolder(
   const parent = parentSnap.data() ?? {};
   if (!parent.isFolder || parent.isDeleted) {
     throw new AppError('failed-precondition', 'La carpeta padre no está disponible');
+  }
+
+  if (resolveFolderScope(parent) === 'shared') {
+    throw new AppError(
+      'permission-denied',
+      'No se pueden crear documentos directamente en carpetas compartidas',
+    );
   }
 
   assertCanMutateNode(parent, ownerUid, isAdmin, 'No tenés permisos para usar esta carpeta');

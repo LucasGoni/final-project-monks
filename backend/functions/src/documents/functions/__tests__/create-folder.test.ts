@@ -11,6 +11,10 @@ jest.mock("../../../shared/users/get-user-full-name.js", () => ({
   getUserFullName: jest.fn().mockResolvedValue("Ana García"),
 }));
 
+jest.mock("../../../shared/auth/assert-admin.js", () => ({
+  assertAdmin: jest.fn().mockResolvedValue({ uid: "uid-1" }),
+}));
+
 const makeRequest = (data: object, uid = "uid-1") =>
   ({ auth: { uid, token: {} }, data }) as unknown as CallableRequest;
 
@@ -55,11 +59,56 @@ describe("createFolderLogic", () => {
         title: "Guías",
         isFolder: true,
         parentId: "",
+        folderScope: "personal",
         ownerId: "uid-1",
         ownerName: "Ana García",
         createdBy: "Ana García",
       }),
     );
+  });
+
+  it("inherits parent scope when creating a nested folder", async () => {
+    mockTx.get
+      .mockResolvedValueOnce({ data: () => ({ role: "editor" }) })
+      .mockResolvedValueOnce({
+        exists: true,
+        data: () => ({
+          isFolder: true,
+          isDeleted: false,
+          ownerId: "uid-1",
+          folderScope: "shared",
+        }),
+      });
+
+    const result = await createFolderLogic(
+      makeRequest({ name: "Subcarpeta", parentId: "folder-parent", folderScope: "shared" }),
+    );
+
+    expect(result).toEqual({ success: true });
+    expect(mockTx.set).toHaveBeenCalledWith(
+      mockFolderRef,
+      expect.objectContaining({ folderScope: "shared", parentId: "folder-parent" }),
+    );
+  });
+
+  it("throws invalid-argument when folder scope mismatches parent scope", async () => {
+    mockTx.get
+      .mockResolvedValueOnce({ data: () => ({ role: "editor" }) })
+      .mockResolvedValueOnce({
+        exists: true,
+        data: () => ({
+          isFolder: true,
+          isDeleted: false,
+          ownerId: "uid-1",
+          folderScope: "personal",
+        }),
+      });
+
+    await expect(
+      createFolderLogic(
+        makeRequest({ name: "Subcarpeta", parentId: "folder-parent", folderScope: "shared" }),
+      ),
+    ).rejects.toThrow("debe coincidir con su carpeta padre");
   });
 
   it("throws invalid-argument when name is missing", async () => {

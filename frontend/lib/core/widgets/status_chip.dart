@@ -17,10 +17,15 @@ class StatusChip extends StatelessWidget {
       'borrador' => AppColors.body,
       'en revision' => AppColors.warning,
       'publicado' => AppColors.success,
+      'rechazada' || 'rechazado' || 'rechazado · no publicado' => AppColors.danger,
       _ => AppColors.body,
     };
 
-    final textColor = lower == 'pendiente' ? Colors.black : AppColors.heading;
+    final textColor = switch (lower) {
+      'pendiente' => Colors.black,
+      'rechazada' || 'rechazado' || 'rechazado · no publicado' => Colors.white,
+      _ => AppColors.heading,
+    };
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),

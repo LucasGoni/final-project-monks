@@ -70,7 +70,7 @@ class _ReviewDetailView extends ConsumerWidget {
 
     if (review.status != 'Pendiente') {
       return document.when(
-        data: (item) => _ClosedReviewView(document: item),
+        data: (item) => _ClosedReviewView(review: review, document: item),
         error: (_, _) =>
             const ErrorStateView(message: 'No pudimos cargar el documento.'),
         loading: () => const LoadingStateView(),
@@ -337,13 +337,39 @@ class _ReviewDetailView extends ConsumerWidget {
   }
 }
 
-class _ClosedReviewView extends StatelessWidget {
-  const _ClosedReviewView({required this.document});
+class _ClosedReviewView extends ConsumerWidget {
+  const _ClosedReviewView({
+    required this.review,
+    required this.document,
+  });
 
+  final ReviewRequest review;
   final DocumentDetail document;
 
+  String get _statusLabel => switch (review.status) {
+    'Rechazada' => 'Rechazado · no publicado',
+    'Aprobada' => 'Publicado',
+    _ => document.status,
+  };
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (review.status == 'Aprobada') {
+      return _buildContent(context, document.publishedMarkdownContent);
+    }
+
+    final versions = ref.watch(firestoreDocumentVersionsProvider(review.documentId));
+
+    return versions.when(
+      data: (items) => _buildContent(context, _resolveRejectedMarkdown(items)),
+      error: (_, _) => const ErrorStateView(
+        message: 'No pudimos cargar el contenido de la revisión.',
+      ),
+      loading: () => const LoadingStateView(),
+    );
+  }
+
+  Widget _buildContent(BuildContext context, String markdown) {
     return ListView(
       children: [
         Text(
@@ -351,16 +377,30 @@ class _ClosedReviewView extends StatelessWidget {
           style: Theme.of(context).textTheme.headlineMedium,
         ),
         const SizedBox(height: 24),
-        DocumentMetadataCard(document: document),
+        DocumentMetadataCard(
+          document: document,
+          statusLabel: _statusLabel,
+        ),
         const SizedBox(height: 24),
         DocumentMarkdownCard(
-          markdown: document.status == 'Publicado'
-              ? document.publishedMarkdownContent
-              : document.markdownContent,
+          markdown: markdown,
           scrollable: true,
         ),
       ],
     );
+  }
+
+  String _resolveRejectedMarkdown(List<DocumentVersion> versions) {
+    final reviewedVersionId = review.reviewedVersionId;
+    if (reviewedVersionId != null && reviewedVersionId.isNotEmpty) {
+      for (final version in versions) {
+        if (version.id == reviewedVersionId) {
+          return version.markdownContent ?? document.markdownContent;
+        }
+      }
+    }
+
+    return document.markdownContent;
   }
 }
 

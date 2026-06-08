@@ -293,10 +293,21 @@ class AppSessionController extends Notifier<AppSessionState> {
   Future<void> createFolder({
     required String name,
     required String parentId,
+    String folderScope = 'personal',
   }) async {
     await ref
         .read(documentsMutationServiceProvider)
-        .createFolder(name: name, parentId: parentId);
+        .createFolder(
+          name: name,
+          parentId: parentId,
+          folderScope: folderScope,
+        );
+  }
+
+  Future<void> deleteFolder({required String folderId}) async {
+    await ref
+        .read(documentsMutationServiceProvider)
+        .deleteFolder(folderId: folderId);
   }
 
   Future<void> renameFolder({

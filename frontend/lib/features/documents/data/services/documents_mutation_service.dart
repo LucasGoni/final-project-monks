@@ -146,10 +146,19 @@ class DocumentsMutationService {
   Future<void> createFolder({
     required String name,
     required String parentId,
+    String folderScope = 'personal',
   }) async {
     await _functions.httpsCallable('createFolder').call({
       'name': name,
       'parentId': parentId,
+      'folderScope': folderScope,
+    });
+  }
+
+  /// 🗑️ delete empty folder
+  Future<void> deleteFolder({required String folderId}) async {
+    await _functions.httpsCallable('deleteFolder').call({
+      'folderId': folderId,
     });
   }
 
