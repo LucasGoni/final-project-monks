@@ -1,4 +1,5 @@
 const mockLoggerInfo = jest.fn();
+const mockLoggerWarn = jest.fn();
 const mockGetAdminFirestore = jest.fn(() => ({ firestore: true }));
 const mockProvisionUserProfile = jest.fn();
 const mockOnCreate = jest.fn((handler) => handler);
@@ -10,6 +11,7 @@ const MockFirestoreUserProfileRepository = jest
 jest.mock('firebase-functions', () => ({
   logger: {
     info: mockLoggerInfo,
+    warn: mockLoggerWarn,
   },
 }));
 
@@ -65,6 +67,10 @@ describe('onAuthUserCreated', () => {
 
     await onAuthUserCreated(createdUser);
 
+    expect(mockLoggerWarn).toHaveBeenCalledWith(
+      'Skipping auth profile provisioning without email',
+      { uid: 'user-123' },
+    );
     expect(mockLoggerInfo).not.toHaveBeenCalled();
     expect(mockProvisionUserProfile).not.toHaveBeenCalled();
   });

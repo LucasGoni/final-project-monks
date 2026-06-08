@@ -120,8 +120,6 @@ class _ProfileView extends ConsumerWidget {
   ) {
     final nameController =
         TextEditingController(text: user.fullName);
-    final emailController =
-        TextEditingController(text: user.email);
 
     return showDialog<void>(
       context: context,
@@ -155,11 +153,9 @@ class _ProfileView extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: emailController,
-                  decoration: const InputDecoration(
-                    hintText: 'Correo electrónico',
-                  ),
+                Text(
+                  'Correo electrónico: ${user.email.isNotEmpty ? user.email : '—'}',
+                  style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 24),
                 AppPrimaryButton(
@@ -167,10 +163,7 @@ class _ProfileView extends ConsumerWidget {
                   onPressed: () async {
                     await ref
                         .read(appSessionProvider.notifier)
-                        .updateProfile(
-                          fullName: nameController.text,
-                          email: emailController.text,
-                        );
+                        .updateProfile(fullName: nameController.text);
 
                     if (!context.mounted) return;
                     Navigator.of(dialogContext).pop();
