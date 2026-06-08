@@ -326,5 +326,43 @@ void main() {
         expect(find.text('Marketing'), findsWidgets);
       },
     );
+
+    testWidgets(
+      'published documents keep the Published label when content matches the published version',
+      (WidgetTester tester) async {
+        await _pumpEditor(
+          tester,
+          _makeDoc(markdownContent: 'Initial content').copyWith(
+            status: 'Publicado',
+            publishedMarkdownContent: 'Initial content',
+          ),
+          folders: const [],
+        );
+
+        await tester.tap(find.text('Mostrar información'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Publicado'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'published documents show En edición when content differs from the published version',
+      (WidgetTester tester) async {
+        await _pumpEditor(
+          tester,
+          _makeDoc(markdownContent: 'Draft content').copyWith(
+            status: 'Publicado',
+            publishedMarkdownContent: 'Initial content',
+          ),
+          folders: const [],
+        );
+
+        await tester.tap(find.text('Mostrar información'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('En edición'), findsOneWidget);
+      },
+    );
   });
 }

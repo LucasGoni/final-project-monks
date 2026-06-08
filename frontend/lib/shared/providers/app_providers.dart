@@ -310,11 +310,14 @@ class AppSessionController extends Notifier<AppSessionState> {
 
   Future<void> updateProfile({
     required String fullName,
-    required String email,
   }) async {
-    state = state.copyWith(
-      currentUser: state.currentUser.copyWith(fullName: fullName, email: email),
-    );
+    final updatedProfile = await ref
+        .read(sessionAuthServiceProvider)
+        .updateProfileName(fullName: fullName);
+
+    if (updatedProfile != null) {
+      state = state.copyWith(currentUser: updatedProfile);
+    }
   }
 
   Future<void> bootstrapSession() async {

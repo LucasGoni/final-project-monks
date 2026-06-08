@@ -27,6 +27,9 @@ export function buildInitialProfile(user: UserRecord): UserProfile {
     email,
     fullName:
       user.displayName?.trim() || email.split('@')[0] || 'MonkDoc User',
+    initials: buildInitials(
+      user.displayName?.trim() || email.split('@')[0] || 'MonkDoc User',
+    ),
     photoUrl: user.photoURL ?? null,
     provider: user.providerData[0]?.providerId ?? 'password',
     role: DEFAULT_ROLE,
@@ -36,6 +39,19 @@ export function buildInitialProfile(user: UserRecord): UserProfile {
     lastLoginAt: FieldValue.serverTimestamp(),
     emailVerified: user.emailVerified,
   };
+}
+
+function buildInitials(fullName: string): string {
+  const parts = fullName.trim().split(' ');
+  if (parts.length === 0 || parts[0].trim().length === 0) {
+    return '';
+  }
+
+  if (parts.length === 1) {
+    return parts[0][0].toUpperCase();
+  }
+
+  return (parts[0][0] + parts[1][0]).toUpperCase();
 }
 
 export async function provisionUserProfile(
@@ -151,5 +167,30 @@ export async function updateUserStatus(
     role: profile.role,
     status,
     workspaceId: profile.workspaceId,
+  });
+}
+
+export async function updateUserFullName(
+  repository: UserProfileRepository,
+  uid: string,
+  fullName: string,
+) {
+  const profile = await repository.findById(uid);
+  if (!profile) {
+    throw new AppError('not-found', 'Internal user profile was not found.');
+  }
+
+  const normalizedFullName = fullName.trim();
+  if (!normalizedFullName) {
+    throw new AppError('invalid-argument', 'Full name is required.');
+  }
+
+  await repository.update(uid, {
+    fullName: normalizedFullName,
+    initials: buildInitials(normalizedFullName),
+  });
+
+  await getAdminAuth().updateUser(uid, {
+    displayName: normalizedFullName,
   });
 }

@@ -84,6 +84,9 @@ class _DocumentsExplorerScreenState
     context.goNamed(
       AppRouteNames.documentDetail,
       pathParameters: {'documentId': node.id},
+      queryParameters: {
+        'source': _filter == DocumentFilter.shared ? 'shared' : 'mine',
+      },
     );
   }
 
@@ -186,7 +189,7 @@ class _DocumentsExplorerScreenState
             Expanded(
               child: ref.watch(firestoreSearchProvider(_query)).when(
                 loading: () => const LoadingStateView(),
-                error: (_, __) => const ErrorStateView(
+                error: (_, _) => const ErrorStateView(
                   message: 'No pudimos ejecutar la búsqueda.',
                 ),
                 data: (items) {
@@ -199,7 +202,7 @@ class _DocumentsExplorerScreenState
 
                   return ListView.separated(
                     itemCount: items.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
                       final result = items[index];
                       return SearchResultCard(

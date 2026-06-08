@@ -20,6 +20,7 @@ export interface UserProfile {
   uid: string;
   email: string;
   fullName: string;
+  initials: string;
   photoUrl: string | null;
   provider: string;
   role: UserRole;

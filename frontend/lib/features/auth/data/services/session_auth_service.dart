@@ -28,6 +28,22 @@ class SessionAuthService {
     await _functions.httpsCallable('bootstrapUserSession').call();
   }
 
+  Future<AppUser?> updateProfileName({
+    required String fullName,
+  }) async {
+    final callable = _functions.httpsCallable('updateProfile');
+    await callable.call(<String, dynamic>{
+      'fullName': fullName,
+    });
+
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) {
+      return null;
+    }
+
+    return loadUserProfile(uid);
+  }
+
   Future<AppUser?> loadUserProfile(String uid) async {
     final doc = await _firestore.collection('users').doc(uid).get();
     if (!doc.exists) {
