@@ -18,6 +18,7 @@ class DocumentDetail {
     this.ownerId = '',
     this.ownerName = '',
     this.publishedMarkdownContent = '',
+    this.publishedVersionId,
 
     // 🔒 Lock de edición
     this.isLocked = false,
@@ -40,6 +41,7 @@ class DocumentDetail {
   final String ownerId;
   final String ownerName;
   final String publishedMarkdownContent;
+  final String? publishedVersionId;
 
   // 🔒 Estado de edición
   final bool isLocked;
@@ -71,6 +73,7 @@ class DocumentDetail {
       ownerId: data['ownerId'] as String? ?? '',
       ownerName: data['ownerName'] as String? ?? '',
       publishedMarkdownContent: data['publishedMarkdownContent'] as String? ?? '',
+      publishedVersionId: data['publishedVersionId'] as String?,
 
       // 🔒 Lock
       isLocked: data['isLocked'] as bool? ?? false,
@@ -95,6 +98,7 @@ class DocumentDetail {
       'ownerId': ownerId,
       'ownerName': ownerName,
       'publishedMarkdownContent': publishedMarkdownContent,
+      'publishedVersionId': publishedVersionId,
 
       // 🔒 Lock
       'isLocked': isLocked,
@@ -123,6 +127,7 @@ class DocumentDetail {
     String? ownerId,
     String? ownerName,
     String? publishedMarkdownContent,
+    String? publishedVersionId,
 
     // 🔒 Lock
     bool? isLocked,
@@ -145,6 +150,7 @@ class DocumentDetail {
       ownerId: ownerId ?? this.ownerId,
       ownerName: ownerName ?? this.ownerName,
       publishedMarkdownContent: publishedMarkdownContent ?? this.publishedMarkdownContent,
+      publishedVersionId: publishedVersionId ?? this.publishedVersionId,
 
       // 🔒 Lock
       isLocked: isLocked ?? this.isLocked,
@@ -190,4 +196,3 @@ class DocumentDetail {
  // Helper: ¿el documento pertenece al usuario?
   bool isOwnedBy(String userId) => ownerId == userId;
 }
-

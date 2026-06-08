@@ -51,7 +51,8 @@ export async function saveDocumentLogic(request: CallableRequest): Promise<{ suc
       throw new AppError("failed-precondition", "Documento en edición");
     }
 
-    let currentVersion = doc.versionNumber || 1;
+    let currentVersion =
+      typeof doc.versionNumber === "number" ? doc.versionNumber : 1;
     const match = (doc.versionLabel || "").match(/^v(\d+)/);
     if (!doc.versionNumber && match) {
       currentVersion = parseInt(match[1]);
@@ -59,6 +60,10 @@ export async function saveDocumentLogic(request: CallableRequest): Promise<{ suc
 
     const nextVersion = currentVersion + 1;
     const versionLabel = `v${nextVersion}.0`;
+    const baseVersionId =
+      typeof doc.publishedVersionId === "string" && doc.publishedVersionId.trim() !== ""
+        ? doc.publishedVersionId
+        : null;
 
     tx.set(versionRef, {
       id: versionRef.id,
@@ -67,6 +72,7 @@ export async function saveDocumentLogic(request: CallableRequest): Promise<{ suc
       markdownContent: markdown,
       authorUid: auth.uid,
       author: userName,
+      baseVersionId,
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
     });
 

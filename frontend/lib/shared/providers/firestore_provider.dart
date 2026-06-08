@@ -244,6 +244,7 @@ ReviewRequest _reviewFromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     requestedBy: (data['requestedByFullName'] as String?) ?? '',
     timeLabel: formatTimestampWithTime(data['createdAt']),
     status: (data['status'] as String?) ?? '',
+    reviewedVersionId: data['reviewedVersionId'] as String?,
   );
 }
 

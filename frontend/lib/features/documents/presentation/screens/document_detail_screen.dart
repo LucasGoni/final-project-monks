@@ -14,10 +14,12 @@ import 'package:monk_doc/features/documents/presentation/widgets/document_markdo
 import 'package:monk_doc/features/documents/presentation/widgets/document_metadata_card.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/errors/review_already_pending_exception.dart';
+import 'package:monk_doc/shared/models/user_role.dart';
 import 'package:monk_doc/shared/models/document_detail.dart';
 import 'package:monk_doc/shared/models/document_node.dart';
 import 'package:monk_doc/shared/providers/document_access_policy_provider.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
+import 'package:monk_doc/shared/models/document_version.dart';
 
 enum _DocMode { view, edit }
 
@@ -120,16 +122,30 @@ class _ViewBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final currentUser = ref.read(appSessionProvider).currentUser;
     final policy = ref.read(documentAccessPolicyProvider);
+    final versionsAsync = ref.watch(
+      firestoreDocumentVersionsProvider(document.id),
+    );
     final canEditNow = policy.canEditNow(document, currentUser);
     final canUnlock = policy.canUnlockDocument(document, currentUser);
     final isLockedByOther = policy.isLockedByOther(document, currentUser);
 
-    final isSharedView = !document.isOwnedBy(currentUser.id);
+    final hasUnpublishedChanges =
+        document.markdownContent.trim().isNotEmpty &&
+        document.markdownContent.trim() !=
+            document.publishedMarkdownContent.trim();
 
-    final contentToShow = isSharedView
-        ? document.publishedMarkdownContent
+    final unpublishedChangesMessage = document.status == 'Rechazado'
+        ? 'Este documento tiene cambios rechazados. Revisá el feedback y corregilo antes de volver a enviarlo a revisión.'
+        : 'Este documento tiene cambios sin publicar. Enviá el documento a revisión para que puedan aprobarlos.';
+
+    ///////////////////////////////////////////////////////////////////////////////////////////////////////
+final isSharedView = !document.isOwnedBy(currentUser.id);
+
+final contentToShow =
+    isSharedView
+        ? (document.publishedMarkdownContent ?? '')
         : document.status == 'Publicado'
-            ? document.publishedMarkdownContent
+            ? (document.publishedMarkdownContent ?? '')
             : document.markdownContent;
 
     return ListView(
@@ -188,6 +204,34 @@ class _ViewBody extends ConsumerWidget {
         const SizedBox(height: 20),
 
         DocumentMetadataCard(document: document),
+
+        if (hasUnpublishedChanges) ...[
+          const SizedBox(height: 16),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              color: Colors.orange.withValues(alpha: 0.12),
+              border: Border.all(color: Colors.orange),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.warning_amber_rounded, color: Colors.orange),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    unpublishedChangesMessage,
+                    style: const TextStyle(
+                      color: Colors.orange,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
 
         const SizedBox(height: 20),
 
@@ -284,598 +328,6 @@ class _ViewBody extends ConsumerWidget {
   }
 }
 
-class _EditBody extends ConsumerStatefulWidget {
-  const _EditBody({
-    required this.document,
-    required this.onSaved,
-    required this.onCancel,
-    super.key,
-  });
-
-  final DocumentDetail document;
-  final VoidCallback onSaved;
-  final VoidCallback onCancel;
-
-  @override
-  ConsumerState<_EditBody> createState() => _EditBodyState();
-}
-
-class _EditBodyState extends ConsumerState<_EditBody> {
-  late final FocusScopeNode _focusScope;
-  late final FocusNode _editorFocusNode;
-  late final TextEditingController _controller;
-  bool _isSaving = false;
-  bool _showDocumentInfo = false;
-  late String _selectedParentId;
-  late String _selectedCategory;
-  TextSelection? _lastSelection;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.document.markdownContent);
-    _editorFocusNode = FocusNode();
-    _selectedParentId = widget.document.parentId;
-    _selectedCategory = widget.document.category;
-    _lastSelection = TextSelection.collapsed(
-      offset: widget.document.markdownContent.length,
-    );
-
-    _controller.addListener(() {
-      _rememberSelection(_controller.selection);
-      if (mounted) setState(() {});
-    });
-
-    _focusScope = FocusScopeNode();
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focusScope.canRequestFocus = true;
-    });
-  }
-
-  @override
-  void didUpdateWidget(covariant _EditBody oldWidget) {
-    super.didUpdateWidget(oldWidget);
-
-    final newContent = widget.document.markdownContent;
-    if (newContent != oldWidget.document.markdownContent &&
-        _controller.text != newContent) {
-      _controller.value = TextEditingValue(
-        text: newContent,
-        selection: TextSelection.collapsed(offset: newContent.length),
-      );
-    }
-  }
-
-  @override
-  void dispose() {
-    _focusScope.dispose();
-    _editorFocusNode.dispose();
-    _controller.dispose();
-    super.dispose();
-  }
-
-  String _normalize(String text) {
-    return text
-        .trim()
-        .replaceAll('\r\n', '\n')
-        .replaceAll(RegExp(r'\n{3,}'), '\n\n');
-  }
-
-  bool get _hasChanges {
-    final current = _normalize(_controller.text);
-    final original = _normalize(widget.document.markdownContent);
-    return current != original ||
-        _selectedCategory != widget.document.category ||
-        _selectedParentId != widget.document.parentId;
-  }
-
-  bool get _hasValidContent => _controller.text.trim().isNotEmpty;
-
-  TextSelection _normalizedSelection() {
-    final selection = _controller.selection;
-    if (!selection.isValid) {
-      final offset = _controller.text.length;
-      return TextSelection.collapsed(offset: offset);
-    }
-    final start = math.max(0, selection.start);
-    final end = math.max(start, selection.end);
-    return TextSelection(baseOffset: start, extentOffset: end);
-  }
-
-  TextSelection _effectiveSelection() {
-    final current = _normalizedSelection();
-    if (!current.isCollapsed) {
-      _rememberSelection(current);
-      return current;
-    }
-    final previous = _lastSelection;
-    if (previous != null &&
-        !previous.isCollapsed &&
-        previous.end <= _controller.text.length) {
-      return previous;
-    }
-    return current;
-  }
-
-  void _rememberSelection(TextSelection selection) {
-    if (selection.isValid) _lastSelection = selection;
-  }
-
-  void _applyWrappedFormat({
-    required String prefix,
-    required String suffix,
-    required String placeholder,
-  }) {
-    final selection = _effectiveSelection();
-    final selectedText = _controller.text.substring(
-      selection.start,
-      selection.end,
-    );
-    final content = selectedText.isEmpty ? placeholder : selectedText;
-    final replacement = '$prefix$content$suffix';
-    final text = _controller.text.replaceRange(
-      selection.start,
-      selection.end,
-      replacement,
-    );
-    final placeholderStart = selection.start + prefix.length;
-    final placeholderEnd = placeholderStart + content.length;
-    _controller.value = _controller.value.copyWith(
-      text: text,
-      selection: TextSelection(
-        baseOffset: placeholderStart,
-        extentOffset: placeholderEnd,
-      ),
-      composing: TextRange.empty,
-    );
-    _rememberSelection(_controller.selection);
-    _editorFocusNode.requestFocus();
-  }
-
-  void _applyHeading() {
-    final selection = _effectiveSelection();
-    final selectedText = _controller.text
-        .substring(selection.start, selection.end)
-        .trim();
-    final content = selectedText.isEmpty ? 'Título' : selectedText;
-    final replacement = '# $content';
-    final text = _controller.text.replaceRange(
-      selection.start,
-      selection.end,
-      replacement,
-    );
-    _controller.value = _controller.value.copyWith(
-      text: text,
-      selection: TextSelection(
-        baseOffset: selection.start + 2,
-        extentOffset: selection.start + 2 + content.length,
-      ),
-      composing: TextRange.empty,
-    );
-    _rememberSelection(_controller.selection);
-    _editorFocusNode.requestFocus();
-  }
-
-  void _applyList() {
-    final selection = _effectiveSelection();
-    final selectedText = _controller.text.substring(
-      selection.start,
-      selection.end,
-    );
-    final content = selectedText.isEmpty ? 'Item de lista' : selectedText;
-    final lines = content
-        .split('\n')
-        .map((line) => line.trim())
-        .where((line) => line.isNotEmpty)
-        .map((line) => line.startsWith('- ') ? line : '- $line')
-        .join('\n');
-    final text = _controller.text.replaceRange(
-      selection.start,
-      selection.end,
-      lines,
-    );
-    _controller.value = _controller.value.copyWith(
-      text: text,
-      selection: TextSelection(
-        baseOffset: selection.start,
-        extentOffset: selection.start + lines.length,
-      ),
-      composing: TextRange.empty,
-    );
-    _rememberSelection(_controller.selection);
-    _editorFocusNode.requestFocus();
-  }
-
-  void _applyNormalText() {
-    final selection = _effectiveSelection();
-    final selectedText = _controller.text.substring(
-      selection.start,
-      selection.end,
-    );
-    String replacement = selectedText;
-    if (selectedText.startsWith('**') &&
-        selectedText.endsWith('**') &&
-        selectedText.length >= 4) {
-      replacement = selectedText.substring(2, selectedText.length - 2);
-    } else if (selectedText.startsWith('# ')) {
-      replacement = selectedText.substring(2);
-    } else if (selectedText.startsWith('*') &&
-        selectedText.endsWith('*') &&
-        selectedText.length >= 2) {
-      replacement = selectedText.substring(1, selectedText.length - 1);
-    } else if (selectedText.startsWith('`') &&
-        selectedText.endsWith('`') &&
-        selectedText.length >= 2) {
-      replacement = selectedText.substring(1, selectedText.length - 1);
-    } else if (selectedText.startsWith('- ')) {
-      replacement = selectedText.substring(2);
-    }
-
-    if (selection.isCollapsed || replacement == selectedText) {
-      _controller.selection = TextSelection.collapsed(offset: selection.end);
-      _rememberSelection(_controller.selection);
-      _editorFocusNode.requestFocus();
-      return;
-    }
-
-    final text = _controller.text.replaceRange(
-      selection.start,
-      selection.end,
-      replacement,
-    );
-    _controller.value = _controller.value.copyWith(
-      text: text,
-      selection: TextSelection(
-        baseOffset: selection.start,
-        extentOffset: selection.start + replacement.length,
-      ),
-      composing: TextRange.empty,
-    );
-    _rememberSelection(_controller.selection);
-    _editorFocusNode.requestFocus();
-  }
-
-  Future<void> _saveChanges() async {
-    if (!_hasValidContent) {
-      showAppWarning(context, 'Contenido no puede estar vacío.');
-      return;
-    }
-    if (!_hasChanges) {
-      showAppInfo(context, 'Sin cambios para guardar.');
-      return;
-    }
-
-    final currentUser = ref.read(appSessionProvider).currentUser;
-    if (widget.document.isLockedValid &&
-        widget.document.lockedByUserId != currentUser.id) {
-      showAppWarning(context, 'Documento bloqueado.');
-      return;
-    }
-
-    setState(() => _isSaving = true);
-
-    try {
-      final latestDoc = ref
-          .read(firestoreDocumentDetailProvider(widget.document.id))
-          .value;
-
-      await ProviderScope.containerOf(context, listen: false)
-          .read(appSessionProvider.notifier)
-          .saveDocumentAndUnlock(
-            documentId: latestDoc!.id,
-            markdown: _controller.text,
-            category: _selectedCategory,
-            parentId: _selectedParentId,
-          );
-
-      if (!mounted) return;
-      showAppSuccess(context, 'Cambios guardados.');
-      widget.onSaved();
-    } catch (e) {
-      if (!mounted) return;
-      if (e is FirebaseFunctionsException) {
-        showAppErrorMessage(context, e.message ?? 'Error del servidor');
-      } else {
-        showAppErrorMessage(context, 'No pudimos guardar los cambios.');
-      }
-    } finally {
-      if (mounted) setState(() => _isSaving = false);
-    }
-  }
-
-  Widget _buildFormatButton({
-    required IconData icon,
-    required String label,
-    required VoidCallback onPressed,
-  }) {
-    return OutlinedButton.icon(
-      onPressed: onPressed,
-      icon: Icon(icon),
-      label: Text(label),
-    );
-  }
-
-  List<DropdownMenuItem<String>> _buildCategoryItems(
-    List<DocumentNode> folders,
-  ) {
-    final items = <DropdownMenuItem<String>>[
-      DropdownMenuItem<String>(
-        value: '',
-        child: Text(
-          widget.document.parentId.isEmpty && _selectedCategory.isNotEmpty
-              ? _selectedCategory
-              : 'Documentación',
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-    ];
-    items.addAll(
-      folders.map(
-        (folder) => DropdownMenuItem<String>(
-          value: folder.id,
-          child: Text(folder.name, overflow: TextOverflow.ellipsis),
-        ),
-      ),
-    );
-    final hasCurrentFolder = items.any(
-      (item) => item.value == _selectedParentId,
-    );
-    if (!hasCurrentFolder && _selectedParentId.isNotEmpty) {
-      items.add(
-        DropdownMenuItem<String>(
-          value: _selectedParentId,
-          child: Text(_selectedCategory, overflow: TextOverflow.ellipsis),
-        ),
-      );
-    }
-    return items;
-  }
-
-  Widget _buildCategorySelector() {
-    final foldersAsync = ref.watch(firestoreFoldersProvider);
-    return foldersAsync.when(
-      data: (folders) {
-        final items = _buildCategoryItems(folders);
-        final currentValue =
-            items.any((item) => item.value == _selectedParentId)
-            ? _selectedParentId
-            : '';
-        return SizedBox(
-          width: 320,
-          child: DropdownButtonFormField<String>(
-            key: ValueKey(currentValue),
-            initialValue: currentValue,
-            isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'Categoría',
-              border: OutlineInputBorder(),
-            ),
-            items: items,
-            onChanged: (value) {
-              if (value == null) return;
-              if (value.isEmpty) {
-                setState(() {
-                  _selectedParentId = '';
-                  _selectedCategory =
-                      widget.document.parentId.isEmpty &&
-                          widget.document.category.isNotEmpty
-                      ? widget.document.category
-                      : 'Documentación';
-                });
-                return;
-              }
-              final selectedFolder = folders.firstWhere(
-                (folder) => folder.id == value,
-              );
-              setState(() {
-                _selectedParentId = selectedFolder.id;
-                _selectedCategory = selectedFolder.name;
-              });
-            },
-          ),
-        );
-      },
-      loading: () => const SizedBox.shrink(),
-      error: (e, _) => const SizedBox.shrink(),
-    );
-  }
-
-  Widget _buildDocumentInfoSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        OutlinedButton.icon(
-          onPressed: () =>
-              setState(() => _showDocumentInfo = !_showDocumentInfo),
-          icon: Icon(_showDocumentInfo ? Icons.expand_less : Icons.expand_more),
-          label: Text(
-            _showDocumentInfo ? 'Ocultar información' : 'Mostrar información',
-          ),
-        ),
-        if (_showDocumentInfo) ...[
-          const SizedBox(height: 12),
-          DocumentMetadataCard(
-            document: widget.document.copyWith(
-              category: _selectedCategory,
-              parentId: _selectedParentId,
-            ),
-          ),
-          const SizedBox(height: 12),
-          _buildCategorySelector(),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildEditorHeader(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final compact = constraints.maxWidth < 760;
-        final cancelButton = OutlinedButton.icon(
-          onPressed: _isSaving ? null : widget.onCancel,
-          icon: const Icon(Icons.close),
-          label: const Text('Cancelar'),
-        );
-        final saveButton = SizedBox(
-          width: compact ? double.infinity : 160,
-          child: AppPrimaryButton(
-            label: _isSaving ? 'Guardando...' : 'Guardar',
-            onPressed: (!_hasChanges || !_hasValidContent || _isSaving)
-                ? null
-                : _saveChanges,
-          ),
-        );
-        if (compact) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const TabBar(
-                isScrollable: true,
-                dividerColor: Colors.transparent,
-                tabAlignment: TabAlignment.start,
-                tabs: [Tab(text: 'Editar'), Tab(text: 'Vista previa')],
-              ),
-              const SizedBox(height: 12),
-              saveButton,
-              const SizedBox(height: 8),
-              cancelButton,
-            ],
-          );
-        }
-        return Row(
-          children: [
-            const Expanded(
-              child: TabBar(
-                isScrollable: true,
-                dividerColor: Colors.transparent,
-                tabAlignment: TabAlignment.start,
-                tabs: [Tab(text: 'Editar'), Tab(text: 'Vista previa')],
-              ),
-            ),
-            const SizedBox(width: 16),
-            cancelButton,
-            const SizedBox(width: 8),
-            saveButton,
-          ],
-        );
-      },
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FocusScope(
-      node: _focusScope,
-      child: DefaultTabController(
-        length: 2,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Breadcrumbs(
-              text:
-                  'Documentación › $_selectedCategory › ${widget.document.title}',
-            ),
-            const SizedBox(height: 12),
-            _buildDocumentInfoSection(),
-            const SizedBox(height: 18),
-            _buildEditorHeader(context),
-            const SizedBox(height: 16),
-            Expanded(
-              child: TabBarView(
-                children: [
-                  Column(
-                    children: [
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            _buildFormatButton(
-                              icon: Icons.format_bold,
-                              label: 'Negrita',
-                              onPressed: () => _applyWrappedFormat(
-                                prefix: '**',
-                                suffix: '**',
-                                placeholder: 'texto en negrita',
-                              ),
-                            ),
-                            _buildFormatButton(
-                              icon: Icons.format_italic,
-                              label: 'Cursiva',
-                              onPressed: () => _applyWrappedFormat(
-                                prefix: '*',
-                                suffix: '*',
-                                placeholder: 'texto en cursiva',
-                              ),
-                            ),
-                            _buildFormatButton(
-                              icon: Icons.title,
-                              label: 'Título',
-                              onPressed: _applyHeading,
-                            ),
-                            _buildFormatButton(
-                              icon: Icons.format_list_bulleted,
-                              label: 'Lista',
-                              onPressed: _applyList,
-                            ),
-                            _buildFormatButton(
-                              icon: Icons.code,
-                              label: 'Código',
-                              onPressed: () => _applyWrappedFormat(
-                                prefix: '`',
-                                suffix: '`',
-                                placeholder: 'código',
-                              ),
-                            ),
-                            _buildFormatButton(
-                              icon: Icons.text_fields,
-                              label: 'Texto normal',
-                              onPressed: _applyNormalText,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Expanded(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            border: Border.all(
-                              color: Theme.of(context).dividerColor,
-                            ),
-                          ),
-                          padding: const EdgeInsets.all(20),
-                          child: TextField(
-                            controller: _controller,
-                            focusNode: _editorFocusNode,
-                            autofocus: false,
-                            maxLines: null,
-                            expands: true,
-                            decoration: const InputDecoration.collapsed(
-                              hintText: 'Escribí el contenido del documento.',
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  DocumentMarkdownCard(
-                    markdown: _controller.text,
-                    scrollable: true,
-                    emptyMessage:
-                        'La vista previa aparecerá cuando escribas contenido Markdown.',
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 Future<void> _onSendToReview(
   BuildContext context,
   WidgetRef ref,
@@ -901,11 +353,14 @@ Future<void> _onSendToReview(
             'Este documento ya fue enviado a revisión y todavía está pendiente de aprobación o rechazo.',
       );
     } else {
+      final rawMessage = error.toString();
+      final message = rawMessage.startsWith('Exception: ')
+          ? rawMessage.substring('Exception: '.length)
+          : 'No se pudo enviar el documento a revisión. Verificá que tenga cambios nuevos y que no exista una revisión pendiente.';
       await showInfoDialog(
         context: context,
         title: 'No pudimos enviar el documento',
-        message:
-            'No se pudo enviar el documento a revisión. Verificá que tenga cambios nuevos y que no exista una revisión pendiente.',
+        message: message,
       );
     }
   }

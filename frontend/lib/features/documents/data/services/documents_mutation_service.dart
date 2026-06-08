@@ -152,7 +152,7 @@ class DocumentsMutationService {
   }) async {
     final now = Timestamp.now();
     final docRef = _firestore.collection('documents').doc();
-    const initialVersionLabel = 'v1.0';
+    const initialVersionLabel = 'v0.0';
 
     final initialContent = '# $name\n\nEmpezá a escribir acá.';
 
@@ -177,9 +177,10 @@ class DocumentsMutationService {
 
     batch.set(docRef, {
       ...detail.toFirestore(),
-      'versionNumber': 1,
+      'versionNumber': 0,
       'versionLabel': initialVersionLabel,
       'currentVersionId': initialVersionRef.id,
+      'publishedVersionId': null,
       'isLocked': false,
       'lockedByUserId': null,
       'lockedByFullName': null,
@@ -191,11 +192,12 @@ class DocumentsMutationService {
 
     batch.set(initialVersionRef, {
       'id': initialVersionRef.id,
-      'versionNumber': 1,
+      'versionNumber': 0,
       'versionLabel': initialVersionLabel,
       'markdownContent': initialContent,
       'author': ownerName,
       'authorUid': ownerId,
+      'baseVersionId': null,
       'createdAt': now,
     });
 
@@ -214,7 +216,7 @@ class DocumentsMutationService {
   }) async {
     final now = Timestamp.now();
     final docRef = _firestore.collection('documents').doc();
-    const initialVersionLabel = 'v1.0';
+    const initialVersionLabel = 'v0.0';
 
     final normalizedContent = _normalize(markdownContent);
 
@@ -239,9 +241,10 @@ class DocumentsMutationService {
 
     batch.set(docRef, {
       ...detail.toFirestore(),
-      'versionNumber': 1,
+      'versionNumber': 0,
       'versionLabel': initialVersionLabel,
       'currentVersionId': initialVersionRef.id,
+      'publishedVersionId': null,
       'isLocked': false,
       'lockedByUserId': null,
       'lockedByFullName': null,
@@ -253,11 +256,12 @@ class DocumentsMutationService {
 
     batch.set(initialVersionRef, {
       'id': initialVersionRef.id,
-      'versionNumber': 1,
+      'versionNumber': 0,
       'versionLabel': initialVersionLabel,
       'markdownContent': normalizedContent,
       'author': ownerName,
       'authorUid': ownerId,
+      'baseVersionId': null,
       'createdAt': now,
     });
 

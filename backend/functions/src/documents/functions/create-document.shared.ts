@@ -21,6 +21,7 @@ export type DocumentResponsePayload = {
   isLocked: boolean;
   lockedByUserId: string | null;
   lockedByFullName: string | null;
+  publishedVersionId: string | null;
   currentVersionId: string;
   versionNumber: number;
 };
@@ -60,7 +61,7 @@ function buildDocumentResponse(
       category: resolvedCategory,
       parentId: options.parentId ?? '',
       markdownContent: options.markdownContent,
-      versionLabel: 'v1.0',
+      versionLabel: 'v0.0',
       createdAtMillis: nowMillis,
       createdBy: displayName,
       updatedAtMillis: nowMillis,
@@ -69,11 +70,12 @@ function buildDocumentResponse(
       ownerId: options.ownerUid,
       ownerName: displayName,
       publishedMarkdownContent: '',
+      publishedVersionId: null,
       isLocked: false,
       lockedByUserId: null,
       lockedByFullName: null,
       currentVersionId: versionId,
-      versionNumber: 1,
+      versionNumber: 0,
     },
   };
 }
@@ -141,8 +143,8 @@ export async function createDocumentRecord(
       category: resolvedCategory,
       parentId: normalizedParentId ?? '',
       markdownContent,
-      versionLabel: 'v1.0',
-      versionNumber: 1,
+      versionLabel: 'v0.0',
+      versionNumber: 0,
       currentVersionId: versionRef.id,
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
       createdBy: options.ownerName.trim() || options.ownerUid,
@@ -154,6 +156,7 @@ export async function createDocumentRecord(
       ownerId: options.ownerUid,
       ownerName: options.ownerName.trim() || options.ownerUid,
       publishedMarkdownContent: '',
+      publishedVersionId: null,
       isLocked: false,
       lockedByUserId: null,
       lockedByFullName: null,
@@ -163,11 +166,12 @@ export async function createDocumentRecord(
 
     tx.set(versionRef, {
       id: versionRef.id,
-      versionNumber: 1,
-      versionLabel: 'v1.0',
+      versionNumber: 0,
+      versionLabel: 'v0.0',
       markdownContent,
       author: options.ownerName.trim() || options.ownerUid,
       authorUid: options.ownerUid,
+      baseVersionId: null,
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
     });
 
