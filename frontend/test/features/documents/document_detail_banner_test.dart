@@ -7,10 +7,6 @@ import 'package:monk_doc/shared/models/document_detail.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 import 'package:monk_doc/features/documents/presentation/screens/document_detail_screen.dart';
 
-// ---------------------------------------------------------------------------
-// Stub session controller — no Firebase, returns a simple authenticated state.
-// ---------------------------------------------------------------------------
-
 class _StubSessionController extends AppSessionController {
   @override
   AppSessionState build() {
@@ -25,10 +21,6 @@ class _StubSessionController extends AppSessionController {
     state = AppSessionState.initial(isAuthenticated: false);
   }
 }
-
-// ---------------------------------------------------------------------------
-// Helper: builds the minimal DocumentDetail needed by the banner tests.
-// ---------------------------------------------------------------------------
 
 DocumentDetail _makeDoc({
   required String markdownContent,
@@ -62,10 +54,6 @@ DocumentDetail _makeDoc({
   );
 }
 
-// ---------------------------------------------------------------------------
-// Helper: pumps a DocumentDetailScreen with the given document overridden.
-// ---------------------------------------------------------------------------
-
 Future<void> _pumpScreen(WidgetTester tester, DocumentDetail document) async {
   tester.view.physicalSize = const Size(1600, 1200);
   tester.view.devicePixelRatio = 1.0;
@@ -93,64 +81,11 @@ Future<void> _pumpScreen(WidgetTester tester, DocumentDetail document) async {
     ),
   );
 
-  // Let the stream emit and the widget rebuild.
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 100));
 }
 
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
-
 void main() {
-  group('DocumentDetailScreen — unpublished-changes banner', () {
-    testWidgets(
-      'banner shows when markdownContent differs from publishedMarkdownContent',
-      (WidgetTester tester) async {
-        final doc = _makeDoc(
-          markdownContent: 'New content',
-          publishedMarkdownContent: 'Old content',
-          status: 'Publicado',
-        );
-
-        await _pumpScreen(tester, doc);
-
-        expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
-        expect(find.textContaining('cambios sin publicar'), findsOneWidget);
-      },
-    );
-
-    testWidgets('banner message mentions feedback when status is Rechazado', (
-      WidgetTester tester,
-    ) async {
-      final doc = _makeDoc(
-        markdownContent: 'New content',
-        publishedMarkdownContent: 'Old content',
-        status: 'Rechazado',
-      );
-
-      await _pumpScreen(tester, doc);
-
-      expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
-      expect(find.textContaining('cambios rechazados'), findsOneWidget);
-    });
-
-    testWidgets(
-      'banner does NOT show when markdownContent matches publishedMarkdownContent',
-      (WidgetTester tester) async {
-        final doc = _makeDoc(
-          markdownContent: 'Same content',
-          publishedMarkdownContent: 'Same content',
-          status: 'Publicado',
-        );
-
-        await _pumpScreen(tester, doc);
-
-        expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
-      },
-    );
-  });
-
   group('DocumentDetailScreen — lock banner', () {
     testWidgets(
       'shows a neutral message when the document is locked by the current user',

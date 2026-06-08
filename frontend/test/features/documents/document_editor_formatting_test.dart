@@ -3,14 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:monk_doc/features/editor/presentation/screens/document_editor_screen.dart';
+import 'package:monk_doc/features/documents/presentation/screens/document_detail_screen.dart';
+import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/document_detail.dart';
 import 'package:monk_doc/shared/models/document_node.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
-
-// ---------------------------------------------------------------------------
-// Stub session controller — no Firebase, no-ops all async methods.
-// ---------------------------------------------------------------------------
 
 class _StubSessionController extends AppSessionController {
   @override
@@ -28,6 +25,9 @@ class _StubSessionController extends AppSessionController {
   Future<void> unlockDocument({required String documentId}) async {}
 
   @override
+  Future<void> tryEditDocument({required DocumentDetail document}) async {}
+
+  @override
   Future<void> saveDocumentAndUnlock({
     required String documentId,
     required String markdown,
@@ -40,10 +40,6 @@ class _StubSessionController extends AppSessionController {
     state = AppSessionState.initial(isAuthenticated: false);
   }
 }
-
-// ---------------------------------------------------------------------------
-// Shared test fixtures
-// ---------------------------------------------------------------------------
 
 const _kDocId = 'test-editor-doc';
 
@@ -67,13 +63,8 @@ DocumentDetail _makeDoc({
     status: 'Borrador',
     ownerId: 'user-1',
     ownerName: 'Tester',
-    // isLocked = false (default) → editor opens normally
   );
 }
-
-// ---------------------------------------------------------------------------
-// Helper: pumps the DocumentEditorScreen with mocked providers.
-// ---------------------------------------------------------------------------
 
 Future<void> _pumpEditor(
   WidgetTester tester,
@@ -87,14 +78,16 @@ Future<void> _pumpEditor(
     tester.view.resetDevicePixelRatio();
   });
 
-  // GoRouter is required because the editor uses context.go('/documents') on save
-  // and context.pop() on lock conflict.
   final router = GoRouter(
     routes: [
       GoRoute(
         path: '/',
         builder: (context, state) => Scaffold(
-          body: DocumentEditorScreen(documentId: _kDocId),
+          body: DocumentDetailScreen(
+            documentId: _kDocId,
+            variant: UiStateVariant.success,
+            startInEdit: true,
+          ),
         ),
       ),
       GoRoute(
@@ -109,6 +102,9 @@ Future<void> _pumpEditor(
     ProviderScope(
       overrides: [
         appSessionProvider.overrideWith(_StubSessionController.new),
+        firestoreDocumentDetailStreamProvider(_kDocId).overrideWith(
+          (ref) => Stream.value(document),
+        ),
         firestoreDocumentDetailProvider(_kDocId).overrideWith(
           (ref) => Future.value(document),
         ),
@@ -120,26 +116,16 @@ Future<void> _pumpEditor(
     ),
   );
 
-  // Wait for FutureProvider to resolve and tabs to render.
   await tester.pumpAndSettle();
 }
 
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
-
 void main() {
-  // =========================================================================
-  // Group 1: Formatting toolbar buttons
-  // =========================================================================
-
-  group('DocumentEditorScreen — formatting toolbar', () {
+  group('DocumentDetailScreen (edit mode) — formatting toolbar', () {
     testWidgets(
       'Negrita button wraps placeholder when no text is selected',
       (WidgetTester tester) async {
         await _pumpEditor(tester, _makeDoc(markdownContent: ''));
 
-        // Verify the editor tab is visible
         expect(find.text('Negrita'), findsOneWidget);
 
         await tester.tap(find.text('Negrita'));
@@ -233,18 +219,12 @@ void main() {
 
         final controller =
             tester.widget<TextField>(find.byType(TextField)).controller!;
-        // When the cursor is at end and no selection, it wraps the placeholder
-        // appended at cursor position (end of text).
         expect(controller.text, contains('**texto en negrita**'));
       },
     );
   });
 
-  // =========================================================================
-  // Group 2: Category selector
-  // =========================================================================
-
-  group('DocumentEditorScreen — category selector', () {
+  group('DocumentDetailScreen (edit mode) — category selector', () {
     testWidgets(
       'category selector is hidden initially',
       (WidgetTester tester) async {
@@ -261,7 +241,6 @@ void main() {
           ],
         );
 
-        // The Categoría label should NOT be visible before expanding
         expect(find.text('Categoría'), findsNothing);
       },
     );
@@ -282,11 +261,9 @@ void main() {
           ],
         );
 
-        // Expand the info section
         await tester.tap(find.text('Mostrar información'));
         await tester.pumpAndSettle();
 
-        // The dropdown label 'Categoría' should now be visible
         expect(find.text('Categoría'), findsOneWidget);
       },
     );
@@ -307,15 +284,12 @@ void main() {
           ],
         );
 
-        // Expand info section
         await tester.tap(find.text('Mostrar información'));
         await tester.pumpAndSettle();
 
-        // Open the dropdown
         await tester.tap(find.byType(DropdownButtonFormField<String>));
         await tester.pumpAndSettle();
 
-        // 'Engineering' folder option should appear
         expect(find.text('Engineering'), findsWidgets);
       },
     );
