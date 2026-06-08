@@ -277,6 +277,7 @@ final rejectedReviewProvider =
           .whenData(
             (all) => all
                 .where((r) => r.status == 'Rechazada')
+                .where((r) => isActiveRejectedReview(r, all))
                 .where((r) => _isReviewVisibleToUser(r, currentUser))
                 .toList(),
           );
@@ -319,6 +320,8 @@ ReviewRequest _reviewFromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     timeLabel: formatTimestampWithTime(data['createdAt']),
     status: (data['status'] as String?) ?? '',
     reviewedVersionId: data['reviewedVersionId'] as String?,
+    createdAt: data['createdAt'] as Timestamp?,
+    decidedAt: data['decidedAt'] as Timestamp?,
   );
 }
 

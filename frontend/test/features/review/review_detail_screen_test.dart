@@ -144,6 +144,7 @@ Future<void> _pumpScreen(
 
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 100));
+  await tester.pump(const Duration(milliseconds: 100));
 }
 
 void main() {
@@ -205,8 +206,29 @@ void main() {
       expect(find.text('Aprobar'), findsNothing);
       expect(find.text('Rechazar'), findsNothing);
       expect(find.text('Documento final'), findsOneWidget);
+      expect(find.text('Rechazado · no publicado'), findsOneWidget);
       expect(find.text('Contenido rechazado final'), findsOneWidget);
       expect(find.text('Contenido publicado anterior'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'rejected review detail shows rejected status even if document is now published',
+    (WidgetTester tester) async {
+      await _pumpScreen(
+        tester,
+        review: _makeReview('Rechazada'),
+        document: _makeDocument(
+          status: 'Publicado',
+          markdownContent: 'Contenido rechazado final',
+          publishedMarkdownContent: 'Contenido publicado actual',
+        ),
+      );
+
+      expect(find.text('Rechazado · no publicado'), findsOneWidget);
+      expect(find.text('Publicado'), findsNothing);
+      expect(find.text('Contenido rechazado final'), findsOneWidget);
+      expect(find.text('Contenido publicado actual'), findsNothing);
     },
   );
 }
