@@ -20,18 +20,21 @@ import 'package:monk_doc/shared/providers/document_access_policy_provider.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 
 enum _DocMode { view, edit }
+enum DocumentOpenContext { defaultContext, mine, shared }
 
 class DocumentDetailScreen extends ConsumerStatefulWidget {
   const DocumentDetailScreen({
     required this.documentId,
     required this.variant,
     this.startInEdit = false,
+    this.openedFrom = DocumentOpenContext.defaultContext,
     super.key,
   });
 
   final String documentId;
   final UiStateVariant variant;
   final bool startInEdit;
+  final DocumentOpenContext openedFrom;
 
   @override
   ConsumerState<DocumentDetailScreen> createState() =>
@@ -75,6 +78,7 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
 
           return _ViewBody(
             document: doc,
+            openedFrom: widget.openedFrom,
             onEditPressed: () => _enterEditMode(doc),
           );
         },
@@ -110,10 +114,12 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
 class _ViewBody extends ConsumerWidget {
   const _ViewBody({
     required this.document,
+    required this.openedFrom,
     required this.onEditPressed,
   });
 
   final DocumentDetail document;
+  final DocumentOpenContext openedFrom;
   final VoidCallback onEditPressed;
 
   @override
@@ -124,7 +130,7 @@ class _ViewBody extends ConsumerWidget {
     final canUnlock = policy.canUnlockDocument(document, currentUser);
     final isLockedByOther = policy.isLockedByOther(document, currentUser);
 
-    final hasUnpublishedChanges =
+    final hasUnpublishedChanges = openedFrom != DocumentOpenContext.shared &&
         document.markdownContent.trim().isNotEmpty &&
         document.markdownContent.trim() !=
             document.publishedMarkdownContent.trim();
@@ -133,15 +139,21 @@ class _ViewBody extends ConsumerWidget {
         ? 'Este documento tiene cambios rechazados. Revisá el feedback y corregilo antes de volver a enviarlo a revisión.'
         : 'Este documento tiene cambios sin publicar. Enviá el documento a revisión para que puedan aprobarlos.';
 
-    ///////////////////////////////////////////////////////////////////////////////////////////////////////
-final isSharedView = !document.isOwnedBy(currentUser.id);
+    final isLegacySharedView =
+        openedFrom == DocumentOpenContext.defaultContext &&
+        !document.isOwnedBy(currentUser.id);
 
-final contentToShow =
-    isSharedView
-        ? document.publishedMarkdownContent
-        : document.status == 'Publicado'
+    final contentToShow = switch (openedFrom) {
+      DocumentOpenContext.shared => document.publishedMarkdownContent,
+      DocumentOpenContext.mine => document.markdownContent,
+      DocumentOpenContext.defaultContext =>
+        isLegacySharedView || document.status == 'Publicado'
             ? document.publishedMarkdownContent
-            : document.markdownContent;
+            : document.markdownContent,
+    };
+    final statusLabel = openedFrom == DocumentOpenContext.shared
+        ? document.status
+        : document.editorStatusLabel;
 
     return ListView(
       children: [
@@ -200,7 +212,7 @@ final contentToShow =
 
         DocumentMetadataCard(
           document: document,
-          statusLabel: document.editorStatusLabel,
+          statusLabel: statusLabel,
         ),
 
         if (hasUnpublishedChanges) ...[

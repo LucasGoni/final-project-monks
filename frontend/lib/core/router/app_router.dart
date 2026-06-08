@@ -121,6 +121,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               documentId: state.pathParameters['documentId']!,
               variant: parseUiStateVariant(state.uri.queryParameters['state']),
               startInEdit: state.uri.queryParameters['edit'] == 'true',
+              openedFrom: state.uri.queryParameters['source'] == 'shared'
+                  ? DocumentOpenContext.shared
+                  : state.uri.queryParameters['source'] == 'mine'
+                      ? DocumentOpenContext.mine
+                      : DocumentOpenContext.defaultContext,
             ),
           ),
           GoRoute(

@@ -6,7 +6,10 @@ import 'package:monk_doc/core/theme/app_colors.dart';
 import 'package:monk_doc/core/widgets/app_buttons.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
+import 'package:monk_doc/features/documents/presentation/widgets/document_markdown_card.dart';
+import 'package:monk_doc/features/documents/presentation/widgets/document_metadata_card.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
+import 'package:monk_doc/shared/models/document_detail.dart';
 import 'package:monk_doc/shared/models/document_version.dart';
 import 'package:monk_doc/shared/models/review_request.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
@@ -61,9 +64,23 @@ class _ReviewDetailView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final document = ref.watch(
+      firestoreDocumentDetailStreamProvider(review.documentId),
+    );
+
+    if (review.status != 'Pendiente') {
+      return document.when(
+        data: (item) => _ClosedReviewView(document: item),
+        error: (_, _) =>
+            const ErrorStateView(message: 'No pudimos cargar el documento.'),
+        loading: () => const LoadingStateView(),
+      );
+    }
+
     final versions = ref.watch(
       firestoreDocumentVersionsProvider(review.documentId),
     );
+
     return ListView(
       children: [
         Row(
@@ -289,6 +306,33 @@ class _ReviewDetailView extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _ClosedReviewView extends StatelessWidget {
+  const _ClosedReviewView({required this.document});
+
+  final DocumentDetail document;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      children: [
+        Text(
+          'Documento final',
+          style: Theme.of(context).textTheme.headlineMedium,
+        ),
+        const SizedBox(height: 24),
+        DocumentMetadataCard(document: document),
+        const SizedBox(height: 24),
+        DocumentMarkdownCard(
+          markdown: document.status == 'Publicado'
+              ? document.publishedMarkdownContent
+              : document.markdownContent,
+          scrollable: true,
+        ),
+      ],
     );
   }
 }
