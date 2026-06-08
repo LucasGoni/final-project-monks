@@ -114,6 +114,7 @@ class _UserRoleCardState extends ConsumerState<_UserRoleCard> {
     final currentRole = widget.user.role.asUserRole;
 
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         border: Border.all(color: Theme.of(context).dividerColor),

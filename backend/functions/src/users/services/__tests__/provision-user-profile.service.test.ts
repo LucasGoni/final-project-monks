@@ -24,6 +24,7 @@ describe('provision-user-profile.service', () => {
       update: jest.fn(),
     };
     mockAuth = {
+      getUser: jest.fn(),
       setCustomUserClaims: jest.fn(),
     };
     (getAdminAuth as jest.Mock).mockReturnValue(mockAuth);
@@ -158,12 +159,23 @@ describe('provision-user-profile.service', () => {
       });
     });
 
-    it('should throw if profile not found', async () => {
+    it('should provision profile if missing from firestore', async () => {
       mockRepository.findById.mockResolvedValue(null);
+      mockAuth.getUser.mockResolvedValue({
+        uid: 'test-uid',
+        email: 'test@example.com',
+        displayName: 'Test User',
+        photoURL: null,
+        providerData: [{ providerId: 'google.com' }],
+        emailVerified: true,
+      } as any);
 
-      await expect(bootstrapUserSession(mockRepository, 'test-uid')).rejects.toThrow(
-        'Internal user profile was not found.',
-      );
+      const result = await bootstrapUserSession(mockRepository, 'test-uid');
+
+      expect(mockAuth.getUser).toHaveBeenCalledWith('test-uid');
+      expect(mockRepository.set).toHaveBeenCalled();
+      expect(result.uid).toBe('test-uid');
+      expect(result.role).toBe('lector');
     });
 
     it('should throw if status not active', async () => {

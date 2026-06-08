@@ -56,4 +56,16 @@ describe('onAuthUserCreated', () => {
       createdUser,
     );
   });
+
+  it('should skip users without email', async () => {
+    const createdUser = {
+      uid: 'user-123',
+      email: '',
+    } as UserRecord;
+
+    await onAuthUserCreated(createdUser);
+
+    expect(mockLoggerInfo).not.toHaveBeenCalled();
+    expect(mockProvisionUserProfile).not.toHaveBeenCalled();
+  });
 });

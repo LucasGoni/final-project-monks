@@ -140,19 +140,28 @@ final usersProvider = StreamProvider<List<AppUser>>((ref) {
   final firestore = ref.read(firebaseFirestoreProvider);
 
   return firestore.collection('users').snapshots().map((snapshot) {
-    return snapshot.docs.map((doc) {
-      final data = doc.data();
-      final fullName = (data['fullName'] ?? '').toString();
+    return snapshot.docs
+        .map((doc) {
+          final data = doc.data();
+          final email = (data['email'] ?? '').toString().trim();
+          final fullName = (data['fullName'] ?? '').toString().trim();
+          final status = (data['status'] ?? '').toString().trim();
 
-      return AppUser(
-        id: doc.id,
-        email: (data['email'] ?? '').toString(),
-        fullName: fullName,
-        initials: (data['initials'] ?? _buildInitials(fullName)).toString(),
-        role: _normalizeStoredRole(data['role']),
-        memberSince: (data['memberSince'] ?? '').toString(),
-      );
-    }).toList()
+          if (status != 'active' || email.isEmpty || fullName.isEmpty) {
+            return null;
+          }
+
+          return AppUser(
+            id: doc.id,
+            email: email,
+            fullName: fullName,
+            initials: (data['initials'] ?? _buildInitials(fullName)).toString(),
+            role: _normalizeStoredRole(data['role']),
+            memberSince: (data['memberSince'] ?? '').toString(),
+          );
+        })
+        .whereType<AppUser>()
+        .toList()
       ..sort(
         (a, b) => a.fullName.toLowerCase().compareTo(b.fullName.toLowerCase()),
       );
