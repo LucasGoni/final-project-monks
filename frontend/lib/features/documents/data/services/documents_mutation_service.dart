@@ -146,10 +146,12 @@ class DocumentsMutationService {
   Future<void> createFolder({
     required String name,
     required String parentId,
+    required String folderScope,
   }) async {
     await _functions.httpsCallable('createFolder').call({
       'name': name,
       'parentId': parentId,
+      'folderScope': folderScope,
     });
   }
 

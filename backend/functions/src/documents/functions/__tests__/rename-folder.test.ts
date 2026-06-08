@@ -63,11 +63,44 @@ describe("renameFolderLogic", () => {
 
   it("throws permission-denied when caller does not own the folder", async () => {
     mockTx.get
-      .mockResolvedValueOnce({ exists: true, data: () => ({ isFolder: true, ownerId: "other-uid" }) })
+      .mockResolvedValueOnce({
+        exists: true,
+        data: () => ({
+          isFolder: true,
+          ownerId: "other-uid",
+          folderScope: "shared",
+        }),
+      })
       .mockResolvedValueOnce({ data: () => ({ role: "lector" }) });
 
     await expect(
       renameFolderLogic(makeRequest({ folderId: "folder-1", newName: "Nuevo nombre" })),
     ).rejects.toThrow("No tenés permisos para renombrar esta carpeta");
+  });
+
+  it("allows admins to rename shared folders", async () => {
+    mockTx.get
+      .mockResolvedValueOnce({
+        exists: true,
+        data: () => ({
+          isFolder: true,
+          ownerId: "other-uid",
+          folderScope: "shared",
+          title: "Compartidos",
+        }),
+      })
+      .mockResolvedValueOnce({ data: () => ({ role: "admin" }) });
+
+    const result = await renameFolderLogic(
+      makeRequest({ folderId: "folder-1", newName: "Nuevo compartido" }, "admin-uid"),
+    );
+
+    expect(result).toEqual({ success: true });
+    expect(mockTx.update).toHaveBeenCalledWith(
+      mockFolderRef,
+      expect.objectContaining({
+        title: "Nuevo compartido",
+      }),
+    );
   });
 });

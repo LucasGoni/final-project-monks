@@ -4,8 +4,11 @@ import { getAdminFirestore } from '../../core/firebase/admin-app.js';
 import { assertAuthenticated } from '../../shared/auth/assert-authenticated.js';
 import { AppError, toHttpsError } from '../../shared/errors/app-error.js';
 import { getUserFullName } from '../../shared/users/get-user-full-name.js';
-import { canManageAnyDocument } from '../../shared/auth/user-role.js';
-import { assertCanMutateNode, assertFolderNode } from './document-mutation-guards.js';
+import { normalizeUserRole } from '../../users/domain/user-profile.js';
+import {
+  assertFolderNode,
+  assertFolderScopeAccess,
+} from './document-mutation-guards.js';
 
 export async function renameFolderLogic(request: CallableRequest): Promise<{ success: boolean }> {
   const auth = assertAuthenticated(request);
@@ -40,9 +43,8 @@ export async function renameFolderLogic(request: CallableRequest): Promise<{ suc
 
     const userSnap = await tx.get(db.collection('users').doc(auth.uid));
     const userRole = userSnap.data()?.role ?? '';
-    const canBypassOwnership = canManageAnyDocument(userRole);
-
-    assertCanMutateNode(folder, auth.uid, canBypassOwnership, 'No tenés permisos para renombrar esta carpeta');
+    const isAdmin = normalizeUserRole(userRole) === 'admin';
+    assertFolderScopeAccess(folder, auth.uid, isAdmin, 'No tenés permisos para renombrar esta carpeta');
 
     if ((folder.title ?? '') === normalizedName) {
       return;

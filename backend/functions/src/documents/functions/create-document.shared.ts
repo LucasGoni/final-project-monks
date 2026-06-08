@@ -1,7 +1,7 @@
 import * as admin from 'firebase-admin';
 import type { Firestore } from 'firebase-admin/firestore';
 import { AppError } from '../../shared/errors/app-error.js';
-import { assertCanMutateNode } from './document-mutation-guards.js';
+import { assertFolderScopeAccess } from './document-mutation-guards.js';
 
 export type DocumentResponsePayload = {
   id: string;
@@ -104,7 +104,7 @@ async function resolveParentFolder(
     throw new AppError('failed-precondition', 'La carpeta padre no está disponible');
   }
 
-  assertCanMutateNode(parent, ownerUid, isAdmin, 'No tenés permisos para usar esta carpeta');
+  assertFolderScopeAccess(parent, ownerUid, isAdmin, 'No tenés permisos para usar esta carpeta');
 
   return normalizedParentId;
 }

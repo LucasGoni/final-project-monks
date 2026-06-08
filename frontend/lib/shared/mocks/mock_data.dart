@@ -77,6 +77,7 @@ Contenido de ejemplo
       path: 'Documentación / Guías',
       isFolder: true,
       updatedAt: 'Hoy',
+      folderScope: 'personal',
       children: documentListing,
     ),
   ];

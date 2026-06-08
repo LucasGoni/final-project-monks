@@ -13,6 +13,7 @@ const makeRequest = (data: object, uid = "uid-1") =>
 describe("deleteDocumentLogic", () => {
   let mockTx: { get: jest.Mock; update: jest.Mock };
   let mockDocRef: object;
+  let mockChildrenQuery: { where: jest.Mock; limit: jest.Mock };
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -20,7 +21,22 @@ describe("deleteDocumentLogic", () => {
     mockTx = { get: jest.fn(), update: jest.fn() };
     const mockRunTransaction = jest.fn().mockImplementation(async (cb: Function) => cb(mockTx));
     const mockDoc = jest.fn().mockReturnValue(mockDocRef);
-    const mockCollection = jest.fn().mockReturnValue({ doc: mockDoc });
+    mockChildrenQuery = {
+      where: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis(),
+    };
+    const mockCollection = jest.fn().mockImplementation((name: string) => {
+      if (name === "documents") {
+        return {
+          doc: mockDoc,
+          where: jest.fn().mockReturnValue(mockChildrenQuery),
+        };
+      }
+      if (name === "users") {
+        return { doc: jest.fn().mockReturnValue({}) };
+      }
+      return {};
+    });
     (getAdminFirestore as jest.Mock).mockReturnValue({
       collection: mockCollection,
       runTransaction: mockRunTransaction,
@@ -77,5 +93,51 @@ describe("deleteDocumentLogic", () => {
 
     expect(result).toEqual({ success: true });
     expect(mockTx.update).not.toHaveBeenCalled();
+  });
+
+  it("blocks deleting a folder that still has content", async () => {
+    mockTx.get
+      .mockResolvedValueOnce({
+        exists: true,
+        data: () => ({ ownerId: "uid-1", isDeleted: false, isLocked: false, isFolder: true, folderScope: "personal" }),
+      })
+      .mockResolvedValueOnce({ data: () => ({ role: "editor" }) })
+      .mockResolvedValueOnce({ empty: false });
+
+    await expect(deleteDocumentLogic(makeRequest({ documentId: "folder-1" }))).rejects.toThrow(
+      "La carpeta tiene contenido y no se puede eliminar",
+    );
+    expect(mockTx.update).not.toHaveBeenCalled();
+  });
+
+  it("allows deleting an empty personal folder when caller is the owner", async () => {
+    mockTx.get
+      .mockResolvedValueOnce({
+        exists: true,
+        data: () => ({ ownerId: "uid-1", isDeleted: false, isLocked: false, isFolder: true, folderScope: "personal" }),
+      })
+      .mockResolvedValueOnce({ data: () => ({ role: "editor" }) })
+      .mockResolvedValueOnce({ empty: true });
+
+    const result = await deleteDocumentLogic(makeRequest({ documentId: "folder-1" }));
+
+    expect(result).toEqual({ success: true });
+    expect(mockTx.update).toHaveBeenCalledWith(
+      mockDocRef,
+      expect.objectContaining({ isDeleted: true }),
+    );
+  });
+
+  it("throws permission-denied when non-admin tries to delete a shared folder", async () => {
+    mockTx.get
+      .mockResolvedValueOnce({
+        exists: true,
+        data: () => ({ ownerId: "admin-uid", isDeleted: false, isLocked: false, isFolder: true, folderScope: "shared" }),
+      })
+      .mockResolvedValueOnce({ data: () => ({ role: "lector" }) });
+
+    await expect(deleteDocumentLogic(makeRequest({ documentId: "folder-1" }))).rejects.toThrow(
+      "No tenés permisos para eliminar esta carpeta",
+    );
   });
 });

@@ -55,9 +55,27 @@ describe("createFolderLogic", () => {
         title: "Guías",
         isFolder: true,
         parentId: "",
+        folderScope: "personal",
         ownerId: "uid-1",
         ownerName: "Ana García",
         createdBy: "Ana García",
+      }),
+    );
+  });
+
+  it("creates a shared folder only for admins", async () => {
+    mockTx.get.mockResolvedValue({ data: () => ({ role: "admin" }) });
+
+    const result = await createFolderLogic(
+      makeRequest({ name: "Compartidos", parentId: "", folderScope: "shared" }),
+    );
+
+    expect(result).toEqual({ success: true });
+    expect(mockTx.set).toHaveBeenCalledWith(
+      mockFolderRef,
+      expect.objectContaining({
+        title: "Compartidos",
+        folderScope: "shared",
       }),
     );
   });
@@ -75,5 +93,14 @@ describe("createFolderLogic", () => {
       createFolderLogic(makeRequest({ name: "Guías", parentId: "folder-parent" })),
     ).rejects.toThrow("Carpeta padre no encontrada");
   });
-});
 
+  it("throws permission-denied when non-admin tries to create a shared folder", async () => {
+    mockTx.get.mockResolvedValue({ data: () => ({ role: "editor" }) });
+
+    await expect(
+      createFolderLogic(
+        makeRequest({ name: "Compartidos", parentId: "", folderScope: "shared" }),
+      ),
+    ).rejects.toThrow("Solo un admin puede crear carpetas compartidas");
+  });
+});

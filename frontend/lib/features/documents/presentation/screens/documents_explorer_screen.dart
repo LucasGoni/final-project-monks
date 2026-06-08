@@ -10,6 +10,7 @@ import 'package:monk_doc/core/widgets/page_header.dart';
 import 'package:monk_doc/core/widgets/app_text_field.dart';
 import 'package:monk_doc/features/search/presentation/widgets/search_result_card.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
+import 'package:monk_doc/shared/models/user_role.dart';
 import 'package:monk_doc/shared/models/document_node.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 import 'dart:convert';
@@ -45,7 +46,11 @@ class _DocumentsExplorerScreenState
     String? currentUid,
   ) {
     return items.where((item) {
-      if (item.isFolder) return true;
+      if (item.isFolder) {
+        return _filter == DocumentFilter.shared
+            ? item.isSharedFolder
+            : item.isOwnedBy(currentUid) && item.isPersonalFolder;
+      }
 
       if (_filter == DocumentFilter.mine) {
         return item.isOwnedBy(currentUid);
@@ -95,6 +100,8 @@ class _DocumentsExplorerScreenState
     final listing = ref.watch(
       firestoreDocumentsByParentProvider(currentFolderId),
     );
+    final currentUser = ref.watch(appSessionProvider).currentUser;
+    final canCreateSharedFolders = currentUser.role.isAdminRole;
 
     return PageContainer(
       child: Column(
@@ -102,49 +109,6 @@ class _DocumentsExplorerScreenState
         children: [
           PageHeader(
             title: currentFolderName ?? 'Documentación',
-            action: SizedBox(
-              width: 540,
-              child: Row(
-                children: [
-                  if (currentFolderId.isNotEmpty &&
-                      currentFolderName != null) ...[
-                    IconButton(
-                      tooltip: 'Renombrar carpeta',
-                      icon: const Icon(Icons.edit),
-                      onPressed: () {
-                        _showRenameFolderDialog(context, _folderStack.last);
-                      },
-                    ),
-                    const SizedBox(width: 12),
-                  ],
-
-                  Expanded(
-                    child: AppSecondaryButton(
-                      label: '+ Carpeta',
-                      onPressed: () => _showCreateFolderDialog(context),
-                    ),
-                  ),
-
-                  const SizedBox(width: 12),
-
-                  Expanded(
-                    child: AppPrimaryButton(
-                      label: '+ Documento',
-                      onPressed: () => _showCreateDocumentDialog(context),
-                    ),
-                  ),
-
-                  const SizedBox(width: 12),
-
-                  Expanded(
-                    child: AppSecondaryButton(
-                      label: 'Subir .md',
-                      onPressed: () => _uploadMarkdownFile(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ),
           const SizedBox(height: 20),
 
@@ -166,7 +130,10 @@ class _DocumentsExplorerScreenState
                   label: const Text('Mis documentos'),
                   selected: _filter == DocumentFilter.mine,
                   onSelected: (_) {
-                    setState(() => _filter = DocumentFilter.mine);
+                    setState(() {
+                      _filter = DocumentFilter.mine;
+                      _folderStack.clear();
+                    });
                   },
                 ),
               ),
@@ -177,12 +144,22 @@ class _DocumentsExplorerScreenState
                   label: const Text('Compartidos'),
                   selected: _filter == DocumentFilter.shared,
                   onSelected: (_) {
-                    setState(() => _filter = DocumentFilter.shared);
+                    setState(() {
+                      _filter = DocumentFilter.shared;
+                      _folderStack.clear();
+                    });
                   },
                 ),
               ),
             ],
           ),
+          const SizedBox(height: 16),
+
+          _buildActionButtons(
+            context,
+            canCreateSharedFolders: canCreateSharedFolders,
+          ),
+
           const SizedBox(height: 16),
 
           if (_query.isNotEmpty)
@@ -218,13 +195,105 @@ class _DocumentsExplorerScreenState
               ),
             )
           else
-            Expanded(child: _buildListing(listing)),
+            Expanded(
+              child: _buildListing(
+                listing,
+                currentUser.id,
+                currentUser.role.isAdminRole,
+              ),
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildListing(AsyncValue<List<DocumentNode>> listing) {
+  Widget _buildActionButtons(
+    BuildContext context, {
+    required bool canCreateSharedFolders,
+  }) {
+    final showRenameFolder = currentFolderId.isNotEmpty &&
+        currentFolderName != null &&
+        (_filter == DocumentFilter.mine || canCreateSharedFolders);
+
+    final canCreateFolder =
+        _filter == DocumentFilter.mine || canCreateSharedFolders;
+
+    if (_filter == DocumentFilter.mine) {
+      return Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        children: [
+          if (showRenameFolder)
+            IconButton(
+              tooltip: 'Renombrar carpeta',
+              icon: const Icon(Icons.edit),
+              onPressed: () {
+                _showRenameFolderDialog(context, _folderStack.last);
+              },
+            ),
+          SizedBox(
+            width: 180,
+            child: AppSecondaryButton(
+              label: '+ Carpeta',
+              onPressed: canCreateFolder
+                  ? () => _showCreateFolderDialog(
+                        context,
+                        folderScope: 'personal',
+                      )
+                  : null,
+            ),
+          ),
+          SizedBox(
+            width: 180,
+            child: AppPrimaryButton(
+              label: '+ Documento',
+              onPressed: () => _showCreateDocumentDialog(context),
+            ),
+          ),
+          SizedBox(
+            width: 180,
+            child: AppSecondaryButton(
+              label: 'Subir .md',
+              onPressed: () => _uploadMarkdownFile(context),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Wrap(
+      spacing: 12,
+      runSpacing: 12,
+      children: [
+        if (showRenameFolder)
+          IconButton(
+            tooltip: 'Renombrar carpeta',
+            icon: const Icon(Icons.edit),
+            onPressed: () {
+              _showRenameFolderDialog(context, _folderStack.last);
+            },
+          ),
+        SizedBox(
+          width: 180,
+          child: AppSecondaryButton(
+            label: '+ Carpeta',
+            onPressed: canCreateFolder
+                ? () => _showCreateFolderDialog(
+                      context,
+                      folderScope: 'shared',
+                    )
+                : null,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildListing(
+    AsyncValue<List<DocumentNode>> listing,
+    String currentUserId,
+    bool isAdmin,
+  ) {
     return listing.when(
       data: (items) {
         final currentUid = ref.read(firebaseAuthProvider).currentUser?.uid;
@@ -347,6 +416,42 @@ class _DocumentsExplorerScreenState
               );
             }
 
+            final canDeleteFolder = _canDeleteFolder(
+              node,
+              currentUserId,
+              isAdmin,
+            );
+
+            if (canDeleteFolder) {
+              tile = ListTile(
+                leading: Icon(
+                  node.isFolder ? Icons.folder : Icons.description,
+                  color: node.isFolder
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).iconTheme.color,
+                ),
+                title: Text(node.name),
+                subtitle: updatedAtText.isNotEmpty
+                    ? Text('Actualizado $updatedAtText')
+                    : null,
+                trailing: PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_vert),
+                  onSelected: (value) {
+                    if (value == 'delete') {
+                      _confirmDeleteFolder(context, node);
+                    }
+                  },
+                  itemBuilder: (context) => const [
+                    PopupMenuItem<String>(
+                      value: 'delete',
+                      child: Text('Eliminar carpeta'),
+                    ),
+                  ],
+                ),
+                onTap: () => _openNode(context, node),
+              );
+            }
+
             return DragTarget<String>(
               onWillAcceptWithDetails: (_) => true,
               onAcceptWithDetails: (details) async {
@@ -356,7 +461,7 @@ class _DocumentsExplorerScreenState
                       documentId: details.data,
                       folderId: node.id,
                       category: node.name,
-                    );
+                  );
               },
               builder: (context, candidateData, _) {
                 return Container(
@@ -434,6 +539,58 @@ class _DocumentsExplorerScreenState
     );
   }
 
+  bool _canDeleteFolder(
+    DocumentNode node,
+    String currentUserId,
+    bool isAdmin,
+  ) {
+    if (!node.isFolder) return false;
+    if (node.isSharedFolder) {
+      return isAdmin;
+    }
+
+    return node.isOwnedBy(currentUserId);
+  }
+
+  Future<void> _confirmDeleteFolder(
+    BuildContext context,
+    DocumentNode folder,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Eliminar carpeta'),
+          content: const Text(
+            '¿Estás seguro? Esta acción no se puede deshacer.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancelar'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              child: const Text('Eliminar'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      await ref.read(appSessionProvider.notifier).tryDeleteDocument(folder.id);
+      if (!context.mounted) return;
+      showAppSuccess(context, 'Carpeta eliminada correctamente');
+    } catch (error) {
+      if (!context.mounted) return;
+      showAppError(context, error);
+    }
+  }
+
   Future<void> _showRenameFolderDialog(
     BuildContext context,
     DocumentNode folder,
@@ -496,7 +653,10 @@ class _DocumentsExplorerScreenState
     );
   }
 
-  Future<void> _showCreateFolderDialog(BuildContext context) {
+  Future<void> _showCreateFolderDialog(
+    BuildContext context, {
+    required String folderScope,
+  }) {
     final controller = TextEditingController();
 
     return showDialog<void>(
@@ -533,7 +693,11 @@ class _DocumentsExplorerScreenState
 
                     await ref
                         .read(appSessionProvider.notifier)
-                        .createFolder(name: name, parentId: currentFolderId);
+                        .createFolder(
+                          name: name,
+                          parentId: currentFolderId,
+                          folderScope: folderScope,
+                        );
 
                     if (!dialogContext.mounted) {
                       return;

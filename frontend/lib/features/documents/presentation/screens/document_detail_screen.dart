@@ -71,6 +71,7 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
             return _EditBody(
               key: ValueKey(doc.id + doc.versionLabel),
               document: doc,
+              folderScope: _resolveFolderScope(doc),
               onSaved: () => setState(() => _mode = _DocMode.view),
               onCancel: _cancelEdit,
             );
@@ -108,6 +109,19 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
     } catch (_) {}
     if (!mounted) return;
     setState(() => _mode = _DocMode.view);
+  }
+
+  String _resolveFolderScope(DocumentDetail doc) {
+    if (widget.openedFrom == DocumentOpenContext.shared) {
+      return 'shared';
+    }
+
+    final currentUser = ref.read(appSessionProvider).currentUser;
+    if (doc.isOwnedBy(currentUser.id)) {
+      return 'personal';
+    }
+
+    return 'shared';
   }
 }
 
@@ -341,12 +355,14 @@ class _ViewBody extends ConsumerWidget {
 class _EditBody extends ConsumerStatefulWidget {
   const _EditBody({
     required this.document,
+    required this.folderScope,
     required this.onSaved,
     required this.onCancel,
     super.key,
   });
 
   final DocumentDetail document;
+  final String folderScope;
   final VoidCallback onSaved;
   final Future<void> Function() onCancel;
 
@@ -688,7 +704,16 @@ class _EditBodyState extends ConsumerState<_EditBody> {
     final foldersAsync = ref.watch(firestoreFoldersProvider);
     return foldersAsync.when(
       data: (folders) {
-        final items = _buildCategoryItems(folders);
+        final currentUser = ref.read(appSessionProvider).currentUser;
+        final visibleFolders = folders.where((folder) {
+          if (widget.folderScope == 'shared') {
+            return folder.isSharedFolder;
+          }
+
+          return folder.isOwnedBy(currentUser.id) && folder.isPersonalFolder;
+        }).toList();
+
+        final items = _buildCategoryItems(visibleFolders);
         final currentValue =
             items.any((item) => item.value == _selectedParentId)
                 ? _selectedParentId
@@ -717,7 +742,7 @@ class _EditBodyState extends ConsumerState<_EditBody> {
                 });
                 return;
               }
-              final selectedFolder = folders.firstWhere(
+              final selectedFolder = visibleFolders.firstWhere(
                 (folder) => folder.id == value,
               );
               setState(() {

@@ -51,7 +51,13 @@ describe("moveDocumentToFolderLogic", () => {
       .mockResolvedValueOnce({ data: () => ({ role: "editor" }) })
       .mockResolvedValueOnce({
         exists: true,
-        data: () => ({ isFolder: true, ownerId: "uid-1", title: "Guías", isDeleted: false }),
+        data: () => ({
+          isFolder: true,
+          ownerId: "uid-1",
+          title: "Guías",
+          isDeleted: false,
+          folderScope: "personal",
+        }),
       });
 
     const result = await moveDocumentToFolderLogic(
@@ -87,5 +93,30 @@ describe("moveDocumentToFolderLogic", () => {
     await expect(
       moveDocumentToFolderLogic(makeRequest({ documentId: "doc-1", folderId: "", category: "Documentación" })),
     ).rejects.toThrow("No tenés permisos para mover este documento");
+  });
+
+  it("throws permission-denied when non-admin tries to use a shared folder", async () => {
+    mockTx.get
+      .mockResolvedValueOnce({
+        exists: true,
+        data: () => ({ isFolder: false, ownerId: "uid-1", isLocked: false, isDeleted: false }),
+      })
+      .mockResolvedValueOnce({ data: () => ({ role: "editor" }) })
+      .mockResolvedValueOnce({
+        exists: true,
+        data: () => ({
+          isFolder: true,
+          ownerId: "admin-uid",
+          title: "Compartidos",
+          isDeleted: false,
+          folderScope: "shared",
+        }),
+      });
+
+    await expect(
+      moveDocumentToFolderLogic(
+        makeRequest({ documentId: "doc-1", folderId: "folder-target", category: "Guías" }),
+      ),
+    ).rejects.toThrow("No tenés permisos para usar esta carpeta");
   });
 });

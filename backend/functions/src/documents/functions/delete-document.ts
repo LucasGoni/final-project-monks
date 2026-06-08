@@ -4,6 +4,7 @@ import { getAdminFirestore } from "../../core/firebase/admin-app.js";
 import { assertAuthenticated } from "../../shared/auth/assert-authenticated.js";
 import { AppError, toHttpsError } from "../../shared/errors/app-error.js";
 import { normalizeUserRole } from "../../users/domain/user-profile.js";
+import { assertFolderScopeAccess } from "./document-mutation-guards.js";
 
 export async function deleteDocumentLogic(request: CallableRequest): Promise<{ success: boolean }> {
   const auth = assertAuthenticated(request);
@@ -29,7 +30,20 @@ export async function deleteDocumentLogic(request: CallableRequest): Promise<{ s
     const isOwner = doc.ownerId === auth.uid;
     const isAdmin = normalizeUserRole(userRole) === "admin";
 
-    if (!isOwner && !isAdmin) {
+    if (doc.isFolder) {
+      assertFolderScopeAccess(doc, auth.uid, isAdmin, "No tenés permisos para eliminar esta carpeta");
+
+      const childrenSnap = await tx.get(
+        db
+          .collection("documents")
+          .where("parentId", "==", documentId)
+          .where("isDeleted", "==", false),
+      );
+
+      if (!childrenSnap.empty) {
+        throw new AppError("failed-precondition", "La carpeta tiene contenido y no se puede eliminar");
+      }
+    } else if (!isOwner && !isAdmin) {
       throw new AppError("permission-denied", "No tenés permisos para eliminar este documento");
     }
 

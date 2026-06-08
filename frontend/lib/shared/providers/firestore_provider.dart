@@ -80,6 +80,7 @@ final firestoreFoldersProvider =
             // ✅ AGREGADO (aunque no se usa en carpetas, no rompe nada)
             ownerId: data['ownerId'] as String?,
             status: data['status'] as String?,
+            folderScope: data['folderScope'] as String?,
           );
         }).toList()
           ..sort((a, b) =>
@@ -101,6 +102,11 @@ final firestoreDocumentsByParentProvider =
       .map((snapshot) {
         return snapshot.docs.where((doc) {
           final data = doc.data();
+          final isFolder = data['isFolder'] == true;
+          if (isFolder) {
+            return true;
+          }
+
           final status = (data['status'] ?? '').toString();
           final ownerId = (data['ownerId'] ?? '').toString();
 
@@ -121,6 +127,7 @@ final firestoreDocumentsByParentProvider =
             // ✅ ✅ CLAVE (ESTO SOLUCIONA TODO)
             ownerId: data['ownerId'] as String?,
             status: data['status'] as String?,
+            folderScope: data['folderScope'] as String?,
 
             // 🔒 lock
             isLocked: data['isLocked'] == true,
@@ -196,6 +203,7 @@ final firestoreDocumentListingProvider = StreamProvider<List<DocumentNode>>((
             path: data['category'] ?? 'Documentación',
             updatedAt: formatTimestamp(data['updatedAt']),
             createdBy: data['createdBy'] as String?,
+            folderScope: data['folderScope'] as String?,
           );
         }).toList();
       });

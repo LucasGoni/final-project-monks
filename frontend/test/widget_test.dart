@@ -151,6 +151,23 @@ void main() {
   );
 
   testWidgets(
+    'shared documents only shows folder creation action',
+    (WidgetTester tester) async {
+      await _bootApp(tester, authenticated: true);
+
+      await tester.tap(find.text('Documentos').first);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Compartidos'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('+ Carpeta'), findsOneWidget);
+      expect(find.text('+ Documento'), findsNothing);
+      expect(find.text('Subir .md'), findsNothing);
+    },
+  );
+
+  testWidgets(
     'logout still works after opening documents from dashboard card',
     (WidgetTester tester) async {
       await _bootApp(tester, authenticated: true);

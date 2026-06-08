@@ -8,6 +8,7 @@ import { canManageAnyDocument } from '../../shared/auth/user-role.js';
 import {
   assertCanMutateNode,
   assertFolderNode,
+  assertFolderScopeAccess,
   assertNodeNotLockedByAnother,
 } from './document-mutation-guards.js';
 import { normalizeUserRole } from '../../users/domain/user-profile.js';
@@ -76,7 +77,8 @@ export async function moveDocumentToFolderLogic(request: CallableRequest): Promi
         throw new AppError('failed-precondition', 'La carpeta destino está eliminada');
       }
 
-      assertCanMutateNode(folder, auth.uid, canBypassOwnership, 'No tenés permisos para usar esta carpeta');
+      const isAdmin = normalizeUserRole(userRole) === 'admin';
+      assertFolderScopeAccess(folder, auth.uid, isAdmin, 'No tenés permisos para usar esta carpeta');
 
       if (!resolvedCategory) {
         resolvedCategory = (folder.title ?? '').toString().trim() || 'Documentación';
