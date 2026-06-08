@@ -1,9 +1,26 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-String formatTimestamp(Timestamp? timestamp) {
-  if (timestamp == null) return '';
+DateTime? _coerceDate(dynamic value) {
+  if (value == null) return null;
+  if (value is Timestamp) return value.toDate();
+  if (value is DateTime) return value;
+  return null;
+}
 
-  final date = timestamp.toDate();
+String formatTimestamp(dynamic value) {
+  final date = _coerceDate(value);
+  if (date == null) return '';
+
+  final String day = date.day.toString();
+  final String month = date.month.toString();
+  final String year = date.year.toString();
+
+  return '$day/$month/$year';
+}
+
+String formatTimestampWithTime(dynamic value) {
+  final date = _coerceDate(value);
+  if (date == null) return '';
 
   final String day = date.day.toString();
   final String month = date.month.toString();

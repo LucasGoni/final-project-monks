@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:monk_doc/shared/utils/timestamp_utils.dart';
+import 'package:monk_doc/core/utils/date_utils.dart';
 
 /// Representa una versión histórica de un documento.
 class DocumentVersion {

@@ -10,7 +10,7 @@ import 'package:monk_doc/shared/models/review_request.dart';
 import 'package:monk_doc/shared/models/search_result_item.dart';
 import 'package:monk_doc/shared/models/user_role.dart';
 import 'package:monk_doc/shared/providers/firebase_client_providers.dart';
-import 'package:monk_doc/shared/utils/timestamp_utils.dart';
+import 'package:monk_doc/core/utils/date_utils.dart';
 
 final firebaseAuthStateProvider = StreamProvider<User?>((ref) {
   return ref.read(firebaseAuthProvider).authStateChanges();
@@ -146,10 +146,6 @@ final firestoreDocumentsByParentProvider =
         }).toList();
       });
 });
-
-String _normalizeStoredRole(dynamic value) {
-  return UserRole.normalizeStoredValue((value ?? '').toString());
-}
 
 final usersProvider = StreamProvider<List<AppUser>>((ref) {
   final firestore = ref.read(firebaseFirestoreProvider);
