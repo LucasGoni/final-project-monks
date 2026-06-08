@@ -4,6 +4,7 @@ import { getAdminFirestore } from "../../core/firebase/admin-app.js";
 import { assertAuthenticated } from "../../shared/auth/assert-authenticated.js";
 import { AppError, toHttpsError } from "../../shared/errors/app-error.js";
 import { getUserFullName } from "../../shared/users/get-user-full-name.js";
+import { canManageAnyDocument } from "../../shared/auth/user-role.js";
 
 export async function restoreDocumentVersionLogic(request: CallableRequest): Promise<{ success: boolean }> {
   const auth = assertAuthenticated(request);
@@ -25,6 +26,13 @@ export async function restoreDocumentVersionLogic(request: CallableRequest): Pro
     }
 
     const doc = docSnap.data()!;
+    const userSnap = await tx.get(db.collection("users").doc(auth.uid));
+    const isOwner = doc.ownerId === auth.uid;
+    const canBypassOwnership = canManageAnyDocument(userSnap?.data()?.role ?? "");
+
+    if (!isOwner && !canBypassOwnership) {
+      throw new AppError("permission-denied", "No tenés permisos para restaurar este documento");
+    }
 
     if (doc.isDeleted) {
       throw new AppError("failed-precondition", "Documento eliminado");

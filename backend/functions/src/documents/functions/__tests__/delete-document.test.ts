@@ -61,7 +61,7 @@ describe("deleteDocumentLogic", () => {
   it("throws permission-denied when caller is not owner or admin", async () => {
     mockTx.get
       .mockResolvedValueOnce({ exists: true, data: () => ({ ownerId: "other-uid", isDeleted: false }) })
-      .mockResolvedValueOnce({ data: () => ({ role: "reader" }) });
+      .mockResolvedValueOnce({ data: () => ({ role: "lector" }) });
 
     await expect(deleteDocumentLogic(makeRequest({ documentId: "doc-1" }))).rejects.toThrow(
       "No tenés permisos para eliminar este documento"

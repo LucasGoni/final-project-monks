@@ -8,6 +8,13 @@ const repository = new FirestoreUserProfileRepository(getAdminFirestore());
 
 /// Provisiona el perfil interno cuando Auth crea un nuevo usuario.
 export const onAuthUserCreated = user().onCreate(async (createdUser) => {
+  if (!(createdUser.email ?? '').trim()) {
+    logger.warn('Skipping auth profile provisioning without email', {
+      uid: createdUser.uid,
+    });
+    return;
+  }
+
   logger.info('Provisioning internal auth profile', { uid: createdUser.uid });
   await provisionUserProfile(repository, createdUser);
 });

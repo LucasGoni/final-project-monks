@@ -4,6 +4,7 @@ import { getAdminFirestore } from '../../core/firebase/admin-app.js';
 import { assertAuthenticated } from '../../shared/auth/assert-authenticated.js';
 import { AppError, toHttpsError } from '../../shared/errors/app-error.js';
 import { getUserFullName } from '../../shared/users/get-user-full-name.js';
+import { canManageAnyDocument } from '../../shared/auth/user-role.js';
 import { assertCanMutateNode, assertFolderNode } from './document-mutation-guards.js';
 
 export async function createFolderLogic(request: CallableRequest): Promise<{ success: boolean }> {
@@ -27,7 +28,7 @@ export async function createFolderLogic(request: CallableRequest): Promise<{ suc
   await db.runTransaction(async (tx) => {
     const userSnap = await tx.get(db.collection('users').doc(auth.uid));
     const userRole = userSnap.data()?.role ?? '';
-    const isAdmin = userRole === 'admin';
+    const canBypassOwnership = canManageAnyDocument(userRole);
 
     if (parentFolderId) {
       const parentRef = db.collection('documents').doc(parentFolderId);
@@ -43,7 +44,7 @@ export async function createFolderLogic(request: CallableRequest): Promise<{ suc
         throw new AppError('failed-precondition', 'La carpeta padre está eliminada');
       }
 
-      assertCanMutateNode(parent, auth.uid, isAdmin, 'No tenés permisos para usar esta carpeta');
+      assertCanMutateNode(parent, auth.uid, canBypassOwnership, 'No tenés permisos para usar esta carpeta');
     }
 
     tx.set(folderRef, {
@@ -77,4 +78,3 @@ export const createFolder = onCall(async (request) => {
     throw toHttpsError(error);
   }
 });
-

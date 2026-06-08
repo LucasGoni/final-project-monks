@@ -82,11 +82,10 @@ describe("moveDocumentToFolderLogic", () => {
         exists: true,
         data: () => ({ isFolder: false, ownerId: "other-uid", isLocked: false, isDeleted: false }),
       })
-      .mockResolvedValueOnce({ data: () => ({ role: "reader" }) });
+      .mockResolvedValueOnce({ data: () => ({ role: "lector" }) });
 
     await expect(
       moveDocumentToFolderLogic(makeRequest({ documentId: "doc-1", folderId: "", category: "Documentación" })),
     ).rejects.toThrow("No tenés permisos para mover este documento");
   });
 });
-

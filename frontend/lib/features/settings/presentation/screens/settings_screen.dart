@@ -11,6 +11,7 @@ import 'package:monk_doc/core/widgets/page_container.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/settings_item.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
+import 'package:monk_doc/shared/models/user_role.dart';
 
 /// Muestra la lista de ajustes disponibles del usuario.
 class SettingsScreen extends ConsumerWidget {
@@ -40,12 +41,14 @@ class SettingsScreen extends ConsumerWidget {
                   label: 'Perfil',
                   onPressed: () => context.goNamed(AppRouteNames.profile),
                 ),
-                const SizedBox(height: 12),
-                AppSecondaryButton(
-                  label: 'Roles',
-                  onPressed: () =>
-                      context.goNamed(AppRouteNames.rolesPermissions),
-                ),
+                if (ref.watch(appSessionProvider).currentUser.role.isAdminRole) ...[
+                  const SizedBox(height: 12),
+                  AppSecondaryButton(
+                    label: 'Roles',
+                    onPressed: () =>
+                        context.goNamed(AppRouteNames.rolesPermissions),
+                  ),
+                ],
               ],
             ),
             const SizedBox(height: 24),

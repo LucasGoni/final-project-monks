@@ -33,10 +33,10 @@ export function isOwnedByCurrentUser(node: MutableDocument, uid: string): boolea
 export function assertCanMutateNode(
   node: MutableDocument,
   uid: string,
-  isAdmin: boolean,
+  canBypassOwnership: boolean,
   message: string,
 ): void {
-  if (!isAdmin && !isOwnedByCurrentUser(node, uid)) {
+  if (!canBypassOwnership && !isOwnedByCurrentUser(node, uid)) {
     throw new AppError('permission-denied', message);
   }
 }
@@ -60,4 +60,3 @@ export function assertFolderNode(
     throw new AppError('failed-precondition', message);
   }
 }
-

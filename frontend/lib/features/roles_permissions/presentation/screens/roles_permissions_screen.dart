@@ -17,13 +17,18 @@ class RolesPermissionsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(appSessionProvider);
+    final role = session.currentUser.role.asUserRole;
+
+    if (!session.isAuthenticated || role == null) {
+      return const PageContainer(child: LoadingStateView());
+    }
 
     return PageContainer(
       child: ListView(
         children: <Widget>[
           const PageHeader(title: 'Gestionar roles de usuarios'),
           const SizedBox(height: 20),
-          if (!session.currentUser.role.isAdminRole)
+          if (role != UserRole.admin)
             const ErrorStateView(
               message: 'Solo un administrador puede acceder a esta pantalla.',
             )
@@ -92,13 +97,13 @@ class _UserRoleCardState extends ConsumerState<_UserRoleCard> {
   @override
   void initState() {
     super.initState();
-    _selectedRole = widget.user.role.asUserRole ?? UserRole.reader;
+    _selectedRole = widget.user.role.asUserRole ?? UserRole.lector;
   }
 
   @override
   void didUpdateWidget(covariant _UserRoleCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final nextRole = widget.user.role.asUserRole ?? UserRole.reader;
+    final nextRole = widget.user.role.asUserRole ?? UserRole.lector;
     if (!_isSaving && nextRole != _selectedRole) {
       _selectedRole = nextRole;
     }
@@ -109,6 +114,7 @@ class _UserRoleCardState extends ConsumerState<_UserRoleCard> {
     final currentRole = widget.user.role.asUserRole;
 
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         border: Border.all(color: Theme.of(context).dividerColor),
@@ -190,7 +196,7 @@ class _UserRoleCardState extends ConsumerState<_UserRoleCard> {
       debugPrintStack(stackTrace: stackTrace);
       if (!mounted) return;
       setState(() {
-        _selectedRole = widget.user.role.asUserRole ?? UserRole.reader;
+        _selectedRole = widget.user.role.asUserRole ?? UserRole.lector;
       });
       showAppErrorMessage(
         context,

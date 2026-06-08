@@ -116,6 +116,16 @@ describe("saveDocumentLogic", () => {
     expect(result).toEqual({ success: true });
   });
 
+  it("allows editor to save a document they do not own", async () => {
+    mockTx.get
+      .mockResolvedValueOnce({ data: () => ({ ...baseDoc, ownerId: "other-uid" }) })
+      .mockResolvedValueOnce({ data: () => ({ role: "editor" }) });
+
+    const result = await saveDocumentLogic(makeRequest({ documentId: "doc-1", markdown: "# Editor edit" }));
+
+    expect(result).toEqual({ success: true });
+  });
+
   it("throws not-found when document does not exist", async () => {
     mockTx.get.mockResolvedValueOnce({ data: () => undefined });
 
@@ -127,7 +137,7 @@ describe("saveDocumentLogic", () => {
   it("throws permission-denied when caller is not owner or admin", async () => {
     mockTx.get
       .mockResolvedValueOnce({ data: () => ({ ...baseDoc, ownerId: "other-uid" }) })
-      .mockResolvedValueOnce({ data: () => ({ role: "reader" }) });
+      .mockResolvedValueOnce({ data: () => ({ role: "lector" }) });
 
     await expect(
       saveDocumentLogic(makeRequest({ documentId: "doc-1", markdown: "# Content" }))

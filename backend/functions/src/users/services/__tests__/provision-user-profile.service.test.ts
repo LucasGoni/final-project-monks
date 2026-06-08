@@ -24,6 +24,7 @@ describe('provision-user-profile.service', () => {
       update: jest.fn(),
     };
     mockAuth = {
+      getUser: jest.fn(),
       setCustomUserClaims: jest.fn(),
     };
     (getAdminAuth as jest.Mock).mockReturnValue(mockAuth);
@@ -46,7 +47,7 @@ describe('provision-user-profile.service', () => {
       expect(result.fullName).toBe('Test User');
       expect(result.photoUrl).toBe('http://example.com/photo.jpg');
       expect(result.provider).toBe('google.com');
-      expect(result.role).toBe('reader');
+      expect(result.role).toBe('lector');
       expect(result.status).toBe('active');
       expect(result.workspaceId).toBe('default');
       expect(result.emailVerified).toBe(true);
@@ -79,7 +80,7 @@ describe('provision-user-profile.service', () => {
 
       expect(mockRepository.set).toHaveBeenCalled();
       expect(mockAuth.setCustomUserClaims).toHaveBeenCalledWith('test-uid', {
-        role: 'reader',
+        role: 'lector',
         status: 'active',
         workspaceId: 'default',
       });
@@ -116,7 +117,7 @@ describe('provision-user-profile.service', () => {
         uid: 'test-uid',
         email: 'test@example.com',
         fullName: 'Test User',
-        role: 'reader',
+        role: 'lector',
         status: 'active',
         workspaceId: 'default',
         emailVerified: true,
@@ -127,18 +128,54 @@ describe('provision-user-profile.service', () => {
 
       expect(result.uid).toBe('test-uid');
       expect(result.email).toBe('test@example.com');
-      expect(result.role).toBe('reader');
+      expect(result.role).toBe('lector');
       expect(mockRepository.update).toHaveBeenCalledWith('test-uid', {
         lastLoginAt: FieldValue.serverTimestamp(),
       });
     });
 
-    it('should throw if profile not found', async () => {
-      mockRepository.findById.mockResolvedValue(null);
+    it('should normalize legacy reviewer role to lector on bootstrap', async () => {
+      const profile: any = {
+        uid: 'test-uid',
+        email: 'test@example.com',
+        fullName: 'Test User',
+        role: 'reviewer',
+        status: 'active',
+        workspaceId: 'default',
+        emailVerified: true,
+      };
+      mockRepository.findById.mockResolvedValue(profile);
 
-      await expect(bootstrapUserSession(mockRepository, 'test-uid')).rejects.toThrow(
-        'Internal user profile was not found.',
-      );
+      const result = await bootstrapUserSession(mockRepository, 'test-uid');
+
+      expect(result.role).toBe('lector');
+      expect(mockRepository.update).toHaveBeenCalledWith('test-uid', {
+        role: 'lector',
+      });
+      expect(mockAuth.setCustomUserClaims).toHaveBeenCalledWith('test-uid', {
+        role: 'lector',
+        status: 'active',
+        workspaceId: 'default',
+      });
+    });
+
+    it('should provision profile if missing from firestore', async () => {
+      mockRepository.findById.mockResolvedValue(null);
+      mockAuth.getUser.mockResolvedValue({
+        uid: 'test-uid',
+        email: 'test@example.com',
+        displayName: 'Test User',
+        photoURL: null,
+        providerData: [{ providerId: 'google.com' }],
+        emailVerified: true,
+      } as any);
+
+      const result = await bootstrapUserSession(mockRepository, 'test-uid');
+
+      expect(mockAuth.getUser).toHaveBeenCalledWith('test-uid');
+      expect(mockRepository.set).toHaveBeenCalled();
+      expect(result.uid).toBe('test-uid');
+      expect(result.role).toBe('lector');
     });
 
     it('should throw if status not active', async () => {
@@ -155,7 +192,7 @@ describe('provision-user-profile.service', () => {
     it('should update role', async () => {
       const profile: any = {
         uid: 'test-uid',
-        role: 'reader',
+        role: 'lector',
         status: 'active',
         workspaceId: 'default',
       };
@@ -179,7 +216,7 @@ describe('provision-user-profile.service', () => {
     it('should update status and claims', async () => {
       const profile: any = {
         uid: 'test-uid',
-        role: 'reader',
+        role: 'lector',
         status: 'active',
         workspaceId: 'default',
       };
@@ -189,7 +226,7 @@ describe('provision-user-profile.service', () => {
 
       expect(mockRepository.update).toHaveBeenCalledWith('test-uid', { status: 'disabled' });
       expect(mockAuth.setCustomUserClaims).toHaveBeenCalledWith('test-uid', {
-        role: 'reader',
+        role: 'lector',
         status: 'disabled',
         workspaceId: 'default',
       });

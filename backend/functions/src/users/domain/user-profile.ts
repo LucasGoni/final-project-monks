@@ -1,14 +1,15 @@
 /// Define los roles soportados por la capa backend de auth.
-export type UserRole = 'admin' | 'editor' | 'reviewer' | 'reader';
+export type UserRole = 'admin' | 'editor' | 'lector';
 
 const ROLE_ALIASES: Record<string, UserRole> = {
   admin: 'admin',
   administrador: 'admin',
   editor: 'editor',
-  reviewer: 'reviewer',
-  revisor: 'reviewer',
-  reader: 'reader',
-  lector: 'reader',
+  lector: 'lector',
+  viewer: 'lector',
+  reader: 'lector',
+  reviewer: 'lector',
+  revisor: 'lector',
 };
 
 /// Define los estados de acceso soportados por el backend.

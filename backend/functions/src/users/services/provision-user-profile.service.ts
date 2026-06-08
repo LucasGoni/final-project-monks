@@ -1,11 +1,11 @@
 import type { UserRecord } from 'firebase-admin/auth';
 import { FieldValue } from 'firebase-admin/firestore';
+import { getAdminAuth } from '../../core/firebase/admin-app.js';
 import {
   DEFAULT_STATUS,
   DEFAULT_WORKSPACE_ID,
   DEFAULT_ROLE,
 } from '../../config/constants.js';
-import { getAdminAuth } from '../../core/firebase/admin-app.js';
 import { AppError } from '../../shared/errors/app-error.js';
 import type {
   SessionBootstrap,
@@ -13,14 +13,20 @@ import type {
   UserRole,
   UserStatus,
 } from '../domain/user-profile.js';
+import { normalizeUserRole } from '../domain/user-profile.js';
 import type { UserProfileRepository } from '../data/user-profile.repository.js';
 
 export function buildInitialProfile(user: UserRecord): UserProfile {
+  const email = (user.email ?? '').trim();
+  if (!email) {
+    throw new AppError('failed-precondition', 'Auth user email is required.');
+  }
+
   return {
     uid: user.uid,
-    email: user.email ?? '',
+    email,
     fullName:
-      user.displayName ?? user.email?.split('@')[0] ?? 'MonkDoc User',
+      user.displayName?.trim() || email.split('@')[0] || 'MonkDoc User',
     photoUrl: user.photoURL ?? null,
     provider: user.providerData[0]?.providerId ?? 'password',
     role: DEFAULT_ROLE,
@@ -37,12 +43,21 @@ export async function provisionUserProfile(
   user: UserRecord,
 ) {
   const existingProfile = await repository.findById(user.uid);
+  const normalizedExistingRole = normalizeUserRole(existingProfile?.role ?? null);
+
   if (!existingProfile) {
     await repository.set(buildInitialProfile(user));
+  } else if (
+    normalizedExistingRole !== null &&
+    normalizedExistingRole !== existingProfile.role
+  ) {
+    await repository.update(user.uid, {
+      role: normalizedExistingRole,
+    });
   }
 
   await getAdminAuth().setCustomUserClaims(user.uid, {
-    role: existingProfile?.role ?? DEFAULT_ROLE,
+    role: normalizedExistingRole ?? existingProfile?.role ?? DEFAULT_ROLE,
     status: existingProfile?.status ?? DEFAULT_STATUS,
     workspaceId: existingProfile?.workspaceId ?? DEFAULT_WORKSPACE_ID,
   });
@@ -61,13 +76,31 @@ export async function bootstrapUserSession(
   repository: UserProfileRepository,
   uid: string,
 ): Promise<SessionBootstrap> {
-  const profile = await repository.findById(uid);
+  let profile = await repository.findById(uid);
+  if (!profile) {
+    const authUser = await getAdminAuth().getUser(uid);
+    profile = buildInitialProfile(authUser);
+    await provisionUserProfile(repository, authUser);
+  }
+
   if (!profile) {
     throw new AppError('not-found', 'Internal user profile was not found.');
   }
 
   if (profile.status !== 'active') {
     throw new AppError('permission-denied', 'User access is not active.');
+  }
+
+  const normalizedRole = normalizeUserRole(profile.role) ?? DEFAULT_ROLE;
+  if (normalizedRole !== profile.role) {
+    await repository.update(uid, {
+      role: normalizedRole,
+    });
+    await getAdminAuth().setCustomUserClaims(uid, {
+      role: normalizedRole,
+      status: profile.status,
+      workspaceId: profile.workspaceId,
+    });
   }
 
   await repository.update(uid, {
@@ -78,7 +111,7 @@ export async function bootstrapUserSession(
     uid: profile.uid,
     email: profile.email,
     fullName: profile.fullName,
-    role: profile.role,
+    role: normalizedRole,
     status: profile.status,
     workspaceId: profile.workspaceId,
     emailVerified: profile.emailVerified,
@@ -120,4 +153,3 @@ export async function updateUserStatus(
     workspaceId: profile.workspaceId,
   });
 }
-
