@@ -272,14 +272,9 @@ class AppSessionController extends Notifier<AppSessionState> {
     required String name,
     required String parentId,
   }) async {
-    final user = _auth.currentUser;
     await ref
         .read(documentsMutationServiceProvider)
-        .createFolder(
-          name: name,
-          parentId: parentId,
-          createdByUid: user?.uid ?? '',
-        );
+        .createFolder(name: name, parentId: parentId);
   }
 
   Future<void> renameFolder({
@@ -319,8 +314,7 @@ class AppSessionController extends Notifier<AppSessionState> {
     String parentId = '',
     String category = 'Documentación',
   }) async {
-    final user = _auth.currentUser;
-    if (user == null) {
+    if (_auth.currentUser == null) {
       throw Exception('Usuario no autenticado');
     }
 
@@ -328,8 +322,6 @@ class AppSessionController extends Notifier<AppSessionState> {
         .read(documentsMutationServiceProvider)
         .createDocument(
           name: name,
-          ownerId: user.uid,
-          ownerName: state.currentUser.fullName,
           parentId: parentId,
           category: category,
         );
@@ -344,16 +336,13 @@ class AppSessionController extends Notifier<AppSessionState> {
     String parentId = '',
     String category = 'Guías',
   }) async {
-    final user = _auth.currentUser;
-    if (user == null) throw Exception('Usuario no autenticado');
+    if (_auth.currentUser == null) throw Exception('Usuario no autenticado');
 
     final detail = await ref
         .read(documentsMutationServiceProvider)
         .createDocumentFromMarkdownFile(
           name: name,
           markdownContent: markdownContent,
-          ownerId: user.uid,
-          ownerName: state.currentUser.fullName,
           parentId: parentId,
           category: category,
         );

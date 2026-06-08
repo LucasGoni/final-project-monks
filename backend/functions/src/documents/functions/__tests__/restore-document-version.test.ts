@@ -45,8 +45,10 @@ describe("restoreDocumentVersionLogic", () => {
           isLocked: false,
           versionNumber: 3,
           publishedVersionId: "ver-1",
+          ownerId: "uid-1",
         }),
       })
+      .mockResolvedValueOnce({ data: () => ({ role: "editor" }) })
       .mockResolvedValueOnce({ exists: true, data: () => ({ markdownContent: "# Restored content" }) });
 
     const result = await restoreDocumentVersionLogic(
@@ -82,7 +84,12 @@ describe("restoreDocumentVersionLogic", () => {
   });
 
   it("throws failed-precondition when document is deleted", async () => {
-    mockTx.get.mockResolvedValueOnce({ exists: true, data: () => ({ isDeleted: true }) });
+    mockTx.get
+      .mockResolvedValueOnce({
+        exists: true,
+        data: () => ({ isDeleted: true, ownerId: "uid-1" }),
+      })
+      .mockResolvedValueOnce({ data: () => ({ role: "editor" }) });
 
     await expect(
       restoreDocumentVersionLogic(makeRequest({ documentId: "doc-1", versionId: "ver-1" })),
@@ -92,7 +99,13 @@ describe("restoreDocumentVersionLogic", () => {
   it("throws failed-precondition when document is locked by another user", async () => {
     mockTx.get.mockResolvedValueOnce({
       exists: true,
-      data: () => ({ isDeleted: false, isLocked: true, lockedByUserId: "other-uid", lockedAt: null }),
+      data: () => ({
+        isDeleted: false,
+        isLocked: true,
+        lockedByUserId: "other-uid",
+        lockedAt: null,
+        ownerId: "uid-1",
+      }),
     });
 
     await expect(
@@ -102,7 +115,11 @@ describe("restoreDocumentVersionLogic", () => {
 
   it("throws not-found when version does not exist", async () => {
     mockTx.get
-      .mockResolvedValueOnce({ exists: true, data: () => ({ isDeleted: false, isLocked: false }) })
+      .mockResolvedValueOnce({
+        exists: true,
+        data: () => ({ isDeleted: false, isLocked: false, ownerId: "uid-1" }),
+      })
+      .mockResolvedValueOnce({ data: () => ({ role: "editor" }) })
       .mockResolvedValueOnce({ exists: false });
 
     await expect(
@@ -112,7 +129,11 @@ describe("restoreDocumentVersionLogic", () => {
 
   it("throws failed-precondition when version has empty content", async () => {
     mockTx.get
-      .mockResolvedValueOnce({ exists: true, data: () => ({ isDeleted: false, isLocked: false }) })
+      .mockResolvedValueOnce({
+        exists: true,
+        data: () => ({ isDeleted: false, isLocked: false, ownerId: "uid-1" }),
+      })
+      .mockResolvedValueOnce({ data: () => ({ role: "editor" }) })
       .mockResolvedValueOnce({ exists: true, data: () => ({ markdownContent: "   " }) });
 
     await expect(

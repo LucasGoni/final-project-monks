@@ -1,8 +1,7 @@
 enum UserRole {
-  reader('reader', 'Lector'),
+  lector('lector', 'Lector'),
   editor('editor', 'Editor'),
-  admin('admin', 'Administrador'),
-  reviewer('reviewer', 'Revisor');
+  admin('admin', 'Administrador');
 
   const UserRole(this.value, this.label);
 
@@ -10,24 +9,24 @@ enum UserRole {
   final String label;
 
   static const List<UserRole> assignableRoles = <UserRole>[
-    reader,
+    lector,
     editor,
     admin,
   ];
 
   static UserRole? fromStoredValue(String rawRole) {
     switch (rawRole.trim().toLowerCase()) {
-      case 'reader':
       case 'lector':
-        return UserRole.reader;
+      case 'viewer':
+      case 'reader':
+      case 'reviewer':
+      case 'revisor':
+        return UserRole.lector;
       case 'editor':
         return UserRole.editor;
       case 'admin':
       case 'administrador':
         return UserRole.admin;
-      case 'reviewer':
-      case 'revisor':
-        return UserRole.reviewer;
       default:
         return null;
     }

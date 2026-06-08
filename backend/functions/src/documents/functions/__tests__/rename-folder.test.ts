@@ -64,11 +64,10 @@ describe("renameFolderLogic", () => {
   it("throws permission-denied when caller does not own the folder", async () => {
     mockTx.get
       .mockResolvedValueOnce({ exists: true, data: () => ({ isFolder: true, ownerId: "other-uid" }) })
-      .mockResolvedValueOnce({ data: () => ({ role: "reader" }) });
+      .mockResolvedValueOnce({ data: () => ({ role: "lector" }) });
 
     await expect(
       renameFolderLogic(makeRequest({ folderId: "folder-1", newName: "Nuevo nombre" })),
     ).rejects.toThrow("No tenés permisos para renombrar esta carpeta");
   });
 });
-

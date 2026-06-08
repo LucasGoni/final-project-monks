@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/app_user.dart';
@@ -10,6 +11,46 @@ import 'package:monk_doc/shared/models/search_result_item.dart';
 import 'package:monk_doc/shared/models/user_role.dart';
 import 'package:monk_doc/shared/providers/firebase_client_providers.dart';
 import 'package:monk_doc/shared/utils/timestamp_utils.dart';
+
+final firebaseAuthStateProvider = StreamProvider<User?>((ref) {
+  return ref.read(firebaseAuthProvider).authStateChanges();
+});
+
+final firestoreCurrentUserProvider = StreamProvider<AppUser?>((ref) {
+  final firestore = ref.read(firebaseFirestoreProvider);
+  final currentUid = ref.watch(firebaseAuthStateProvider).valueOrNull?.uid;
+
+  if (currentUid == null) {
+    return Stream<AppUser?>.value(null);
+  }
+
+  return firestore.collection('users').doc(currentUid).snapshots().map((doc) {
+    if (!doc.exists) {
+      return null;
+    }
+
+    final data = doc.data() ?? <String, dynamic>{};
+    final fullName = (data['fullName'] ?? '').toString();
+
+    return AppUser(
+      id: doc.id,
+      email: (data['email'] ?? '').toString(),
+      fullName: fullName,
+      initials: (data['initials'] ?? _buildInitials(fullName)).toString(),
+      role: UserRole.normalizeStoredValue((data['role'] ?? '').toString()),
+      memberSince: (data['memberSince'] ?? '').toString(),
+    );
+  });
+});
+
+String _buildInitials(String fullName) {
+  final parts = fullName.trim().split(' ');
+  if (parts.isEmpty || parts.first.isEmpty) return '';
+  if (parts.length == 1) {
+    return parts.first[0].toUpperCase();
+  }
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
 
 /// 📁 Lista todas las carpetas (isFolder == true, no eliminadas)
 final firestoreFoldersProvider =
@@ -95,15 +136,6 @@ String _normalizeStoredRole(dynamic value) {
   return UserRole.normalizeStoredValue((value ?? '').toString());
 }
 
-String _buildInitials(String fullName) {
-  final parts = fullName.trim().split(' ');
-  if (parts.isEmpty || parts.first.isEmpty) return '';
-  if (parts.length == 1) {
-    return parts.first[0].toUpperCase();
-  }
-  return (parts[0][0] + parts[1][0]).toUpperCase();
-}
-
 final usersProvider = StreamProvider<List<AppUser>>((ref) {
   final firestore = ref.read(firebaseFirestoreProvider);
 
@@ -176,14 +208,16 @@ final reviewDetailProvider =
       AsyncValue<ReviewRequest>,
       ({String id, UiStateVariant variant})
     >((ref, args) {
+      final currentUser = ref.watch(firestoreCurrentUserProvider).valueOrNull;
       final async = ref.watch(firestoreReviewsStreamProvider);
       return async.whenData((all) {
         return all.firstWhere(
-          (r) => r.id == args.id,
+          (r) => r.id == args.id && _isReviewVisibleToUser(r, currentUser),
           orElse: () => const ReviewRequest(
             id: 'empty',
             documentId: 'empty',
             documentName: 'Documento no disponible',
+            requestedById: '',
             requestedBy: '-',
             timeLabel: '',
             status: '',
@@ -194,44 +228,66 @@ final reviewDetailProvider =
 
 final pendingReviewProvider =
     Provider.family<AsyncValue<List<ReviewRequest>>, UiStateVariant>((ref, _) {
+      final currentUser = ref.watch(firestoreCurrentUserProvider).valueOrNull;
       return ref
           .watch(firestoreReviewsStreamProvider)
           .whenData(
-            (all) => all.where((r) => r.status == 'Pendiente').toList(),
+            (all) => all
+                .where((r) => r.status == 'Pendiente')
+                .where((r) => _isReviewVisibleToUser(r, currentUser))
+                .toList(),
           );
     });
 
 final approvedReviewProvider =
     Provider.family<AsyncValue<List<ReviewRequest>>, UiStateVariant>((ref, _) {
+      final currentUser = ref.watch(firestoreCurrentUserProvider).valueOrNull;
       return ref
           .watch(firestoreReviewsStreamProvider)
-          .whenData((all) => all.where((r) => r.status == 'Aprobada').toList());
+          .whenData(
+            (all) => all
+                .where((r) => r.status == 'Aprobada')
+                .where((r) => _isReviewVisibleToUser(r, currentUser))
+                .toList(),
+          );
     });
 
 final rejectedReviewProvider =
     Provider.family<AsyncValue<List<ReviewRequest>>, UiStateVariant>((ref, _) {
+      final currentUser = ref.watch(firestoreCurrentUserProvider).valueOrNull;
       return ref
           .watch(firestoreReviewsStreamProvider)
           .whenData(
-            (all) => all.where((r) => r.status == 'Rechazada').toList(),
+            (all) => all
+                .where((r) => r.status == 'Rechazada')
+                .where((r) => _isReviewVisibleToUser(r, currentUser))
+                .toList(),
           );
     });
 
 final submittedReviewProvider =
     Provider.family<AsyncValue<List<ReviewRequest>>, UiStateVariant>((ref, _) {
+      final currentUser = ref.watch(firestoreCurrentUserProvider).valueOrNull;
       return ref
           .watch(firestoreReviewsStreamProvider)
           .whenData(
-            (all) => all.where((r) => r.status == 'Pendiente').toList(),
+            (all) => all
+                .where((r) => r.status == 'Pendiente')
+                .where((r) => _isReviewVisibleToUser(r, currentUser))
+                .toList(),
           );
     });
 
 final completedReviewProvider =
     Provider.family<AsyncValue<List<ReviewRequest>>, UiStateVariant>((ref, _) {
+      final currentUser = ref.watch(firestoreCurrentUserProvider).valueOrNull;
       return ref
           .watch(firestoreReviewsStreamProvider)
           .whenData(
-            (all) => all.where((r) => r.status != 'Pendiente').toList(),
+            (all) => all
+                .where((r) => r.status != 'Pendiente')
+                .where((r) => _isReviewVisibleToUser(r, currentUser))
+                .toList(),
           );
     });
 
@@ -241,11 +297,20 @@ ReviewRequest _reviewFromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     id: doc.id,
     documentId: (data['documentId'] as String?) ?? '',
     documentName: (data['documentName'] as String?) ?? '',
+    requestedById: (data['requestedById'] as String?) ?? '',
     requestedBy: (data['requestedByFullName'] as String?) ?? '',
     timeLabel: formatTimestampWithTime(data['createdAt']),
     status: (data['status'] as String?) ?? '',
     reviewedVersionId: data['reviewedVersionId'] as String?,
   );
+}
+
+bool _isReviewVisibleToUser(ReviewRequest review, AppUser? currentUser) {
+  if (currentUser == null) {
+    return false;
+  }
+
+  return currentUser.role.isAdminRole || review.requestedById == currentUser.id;
 }
 
 final recentDocumentsFirestoreProvider = StreamProvider<List<DocumentNode>>((

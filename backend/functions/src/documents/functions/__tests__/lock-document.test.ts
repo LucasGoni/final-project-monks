@@ -32,7 +32,9 @@ describe("lockDocumentLogic", () => {
   });
 
   it("locks an unlocked document", async () => {
-    mockTx.get.mockResolvedValue({ data: () => ({ isLocked: false }) });
+    mockTx.get
+      .mockResolvedValueOnce({ data: () => ({ isLocked: false, ownerId: "uid-1" }) })
+      .mockResolvedValueOnce({ data: () => ({ role: "editor" }) });
 
     const result = await lockDocumentLogic(makeRequest({ documentId: "doc-1" }));
 
@@ -44,9 +46,11 @@ describe("lockDocumentLogic", () => {
   });
 
   it("re-locks a document already locked by the same user", async () => {
-    mockTx.get.mockResolvedValue({
-      data: () => ({ isLocked: true, lockedByUserId: "uid-1", lockedAt: null }),
-    });
+    mockTx.get
+      .mockResolvedValueOnce({
+        data: () => ({ isLocked: true, lockedByUserId: "uid-1", lockedAt: null, ownerId: "uid-1" }),
+      })
+      .mockResolvedValueOnce({ data: () => ({ role: "editor" }) });
 
     const result = await lockDocumentLogic(makeRequest({ documentId: "doc-1" }));
 
@@ -64,9 +68,11 @@ describe("lockDocumentLogic", () => {
   });
 
   it("throws failed-precondition when document is locked by another user", async () => {
-    mockTx.get.mockResolvedValue({
-      data: () => ({ isLocked: true, lockedByUserId: "other-uid", lockedAt: null }),
-    });
+    mockTx.get
+      .mockResolvedValueOnce({
+        data: () => ({ isLocked: true, lockedByUserId: "other-uid", lockedAt: null, ownerId: "uid-1" }),
+      })
+      .mockResolvedValueOnce({ data: () => ({ role: "editor" }) });
 
     await expect(lockDocumentLogic(makeRequest({ documentId: "doc-1" }))).rejects.toThrow(
       "Documento en edición por otro usuario"

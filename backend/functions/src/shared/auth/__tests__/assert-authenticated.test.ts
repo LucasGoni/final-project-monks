@@ -3,7 +3,7 @@ import { assertAuthenticated } from '../assert-authenticated';
 
 describe('assertAuthenticated', () => {
   it('should return auth if uid exists', () => {
-    const mockAuth = { uid: 'test-uid', token: { role: 'reader' } };
+    const mockAuth = { uid: 'test-uid', token: { role: 'lector' } };
     const mockRequest = { auth: mockAuth } as unknown as CallableRequest;
 
     const result = assertAuthenticated(mockRequest);

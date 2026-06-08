@@ -19,7 +19,7 @@ describe('bootstrapUserSessionLogic', () => {
       uid: 'test-uid',
       email: 'test@example.com',
       fullName: 'Test User',
-      role: 'reader' as const,
+      role: 'lector' as const,
       status: 'active' as const,
       workspaceId: 'default',
       emailVerified: true,

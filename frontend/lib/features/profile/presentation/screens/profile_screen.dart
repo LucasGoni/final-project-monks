@@ -4,6 +4,7 @@ import 'package:monk_doc/core/notifications/app_notifications.dart';
 import 'package:monk_doc/core/widgets/app_buttons.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
+import 'package:monk_doc/shared/models/user_role.dart';
 import 'package:monk_doc/shared/models/app_user.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 
@@ -94,7 +95,7 @@ class _ProfileView extends ConsumerWidget {
         ),
         _ProfileRow(
           label: 'Rol',
-          value: user.role.isNotEmpty ? user.role : '—',
+          value: user.role.asUserRole?.label ?? (user.role.isNotEmpty ? user.role : '—'),
         ),
         _ProfileRow(
           label: 'Miembro desde',

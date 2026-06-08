@@ -13,6 +13,7 @@ import type {
   UserRole,
   UserStatus,
 } from '../domain/user-profile.js';
+import { normalizeUserRole } from '../domain/user-profile.js';
 import type { UserProfileRepository } from '../data/user-profile.repository.js';
 
 export function buildInitialProfile(user: UserRecord): UserProfile {
@@ -37,12 +38,21 @@ export async function provisionUserProfile(
   user: UserRecord,
 ) {
   const existingProfile = await repository.findById(user.uid);
+  const normalizedExistingRole = normalizeUserRole(existingProfile?.role ?? null);
+
   if (!existingProfile) {
     await repository.set(buildInitialProfile(user));
+  } else if (
+    normalizedExistingRole !== null &&
+    normalizedExistingRole !== existingProfile.role
+  ) {
+    await repository.update(user.uid, {
+      role: normalizedExistingRole,
+    });
   }
 
   await getAdminAuth().setCustomUserClaims(user.uid, {
-    role: existingProfile?.role ?? DEFAULT_ROLE,
+    role: normalizedExistingRole ?? existingProfile?.role ?? DEFAULT_ROLE,
     status: existingProfile?.status ?? DEFAULT_STATUS,
     workspaceId: existingProfile?.workspaceId ?? DEFAULT_WORKSPACE_ID,
   });
@@ -70,6 +80,18 @@ export async function bootstrapUserSession(
     throw new AppError('permission-denied', 'User access is not active.');
   }
 
+  const normalizedRole = normalizeUserRole(profile.role) ?? DEFAULT_ROLE;
+  if (normalizedRole !== profile.role) {
+    await repository.update(uid, {
+      role: normalizedRole,
+    });
+    await getAdminAuth().setCustomUserClaims(uid, {
+      role: normalizedRole,
+      status: profile.status,
+      workspaceId: profile.workspaceId,
+    });
+  }
+
   await repository.update(uid, {
     lastLoginAt: FieldValue.serverTimestamp(),
   });
@@ -78,7 +100,7 @@ export async function bootstrapUserSession(
     uid: profile.uid,
     email: profile.email,
     fullName: profile.fullName,
-    role: profile.role,
+    role: normalizedRole,
     status: profile.status,
     workspaceId: profile.workspaceId,
     emailVerified: profile.emailVerified,
@@ -120,4 +142,3 @@ export async function updateUserStatus(
     workspaceId: profile.workspaceId,
   });
 }
-

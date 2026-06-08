@@ -84,4 +84,12 @@ void main() {
     final editor = _user(id: 'owner-1', role: UserRole.editor.value);
     expect(policy.canSubmitReview(_document(ownerId: 'owner-1'), editor), isTrue);
   });
+
+  test('allows lectores to edit and submit their own documents', () {
+    final lector = _user(id: 'owner-1', role: UserRole.lector.value);
+    final document = _document(ownerId: 'owner-1');
+
+    expect(policy.canEditNow(document, lector), isTrue);
+    expect(policy.canSubmitReview(document, lector), isTrue);
+  });
 }

@@ -10,6 +10,7 @@ import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/document_version.dart';
 import 'package:monk_doc/shared/models/review_request.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
+import 'package:monk_doc/shared/models/user_role.dart';
 
 class ReviewDetailScreen extends ConsumerWidget {
   const ReviewDetailScreen({
@@ -23,13 +24,17 @@ class ReviewDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final currentUser = ref.watch(appSessionProvider).currentUser;
     final review = ref.watch(
       reviewDetailProvider((id: reviewId, variant: variant)),
     );
 
     return PageContainer(
       child: review.when(
-        data: (item) => _ReviewDetailView(review: item),
+        data: (item) => _ReviewDetailView(
+          review: item,
+          canManageReview: currentUser.role.isAdminRole,
+        ),
         error: (_, _) =>
             const ErrorStateView(message: 'No pudimos cargar la revisión.'),
         loading: () => const LoadingStateView(),
@@ -39,9 +44,13 @@ class ReviewDetailScreen extends ConsumerWidget {
 }
 
 class _ReviewDetailView extends ConsumerWidget {
-  const _ReviewDetailView({required this.review});
+  const _ReviewDetailView({
+    required this.review,
+    required this.canManageReview,
+  });
 
   final ReviewRequest review;
+  final bool canManageReview;
 
   bool get _isPlaceholder => review.id == 'empty';
 
@@ -64,7 +73,7 @@ class _ReviewDetailView extends ConsumerWidget {
               'Revisar documento',
               style: Theme.of(context).textTheme.headlineMedium,
             ),
-            if (!_isPlaceholder)
+            if (!_isPlaceholder && canManageReview)
               Row(
                 children: [
                   SizedBox(

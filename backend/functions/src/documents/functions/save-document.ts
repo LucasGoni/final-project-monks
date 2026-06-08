@@ -4,6 +4,7 @@ import { getAdminFirestore } from "../../core/firebase/admin-app.js";
 import { assertAuthenticated } from "../../shared/auth/assert-authenticated.js";
 import { AppError, toHttpsError } from "../../shared/errors/app-error.js";
 import { getUserFullName } from "../../shared/users/get-user-full-name.js";
+import { canManageAnyDocument } from "../../shared/auth/user-role.js";
 
 export async function saveDocumentLogic(request: CallableRequest): Promise<{ success: boolean }> {
   const auth = assertAuthenticated(request);
@@ -38,9 +39,9 @@ export async function saveDocumentLogic(request: CallableRequest): Promise<{ suc
     const userSnap = await tx.get(db.collection("users").doc(auth.uid));
     const userRole = userSnap.data()?.role ?? "";
     const isOwner = doc.ownerId === auth.uid;
-    const isAdmin = userRole === "admin";
+    const canBypassOwnership = canManageAnyDocument(userRole);
 
-    if (!isOwner && !isAdmin) {
+    if (!isOwner && !canBypassOwnership) {
       throw new AppError("permission-denied", "No tenés permisos para editar este documento");
     }
 

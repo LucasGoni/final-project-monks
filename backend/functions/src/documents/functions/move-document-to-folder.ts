@@ -4,11 +4,13 @@ import { getAdminFirestore } from '../../core/firebase/admin-app.js';
 import { assertAuthenticated } from '../../shared/auth/assert-authenticated.js';
 import { AppError, toHttpsError } from '../../shared/errors/app-error.js';
 import { getUserFullName } from '../../shared/users/get-user-full-name.js';
+import { canManageAnyDocument } from '../../shared/auth/user-role.js';
 import {
   assertCanMutateNode,
   assertFolderNode,
   assertNodeNotLockedByAnother,
 } from './document-mutation-guards.js';
+import { normalizeUserRole } from '../../users/domain/user-profile.js';
 
 export async function moveDocumentToFolderLogic(request: CallableRequest): Promise<{ success: boolean }> {
   const auth = assertAuthenticated(request);
@@ -48,13 +50,13 @@ export async function moveDocumentToFolderLogic(request: CallableRequest): Promi
 
     const userSnap = await tx.get(db.collection('users').doc(auth.uid));
     const userRole = userSnap.data()?.role ?? '';
-    const isAdmin = userRole === 'admin';
+    const canBypassOwnership = canManageAnyDocument(userRole);
 
-    assertCanMutateNode(document, auth.uid, isAdmin, 'No tenés permisos para mover este documento');
+    assertCanMutateNode(document, auth.uid, canBypassOwnership, 'No tenés permisos para mover este documento');
     assertNodeNotLockedByAnother(
       document,
       auth.uid,
-      isAdmin,
+      normalizeUserRole(userRole) === 'admin',
       'El documento está en edición por otro usuario',
     );
 
@@ -74,7 +76,7 @@ export async function moveDocumentToFolderLogic(request: CallableRequest): Promi
         throw new AppError('failed-precondition', 'La carpeta destino está eliminada');
       }
 
-      assertCanMutateNode(folder, auth.uid, isAdmin, 'No tenés permisos para usar esta carpeta');
+      assertCanMutateNode(folder, auth.uid, canBypassOwnership, 'No tenés permisos para usar esta carpeta');
 
       if (!resolvedCategory) {
         resolvedCategory = (folder.title ?? '').toString().trim() || 'Documentación';
@@ -104,4 +106,3 @@ export const moveDocumentToFolder = onCall(async (request) => {
     throw toHttpsError(error);
   }
 });
-

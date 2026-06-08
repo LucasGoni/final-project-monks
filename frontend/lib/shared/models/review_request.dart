@@ -5,6 +5,7 @@ class ReviewRequest {
     required this.id,
     required this.documentId,
     required this.documentName,
+    required this.requestedById,
     required this.requestedBy,
     required this.timeLabel,
     required this.status,
@@ -15,6 +16,7 @@ class ReviewRequest {
   final String id;
   final String documentId;
   final String documentName;
+  final String requestedById;
   final String requestedBy;
   final String timeLabel;
   final String status;
@@ -25,6 +27,7 @@ class ReviewRequest {
     String? id,
     String? documentId,
     String? documentName,
+    String? requestedById,
     String? requestedBy,
     String? timeLabel,
     String? status,
@@ -35,6 +38,7 @@ class ReviewRequest {
       id: id ?? this.id,
       documentId: documentId ?? this.documentId,
       documentName: documentName ?? this.documentName,
+      requestedById: requestedById ?? this.requestedById,
       requestedBy: requestedBy ?? this.requestedBy,
       timeLabel: timeLabel ?? this.timeLabel,
       status: status ?? this.status,
