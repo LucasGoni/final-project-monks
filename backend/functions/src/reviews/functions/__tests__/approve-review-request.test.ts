@@ -15,7 +15,13 @@ const makeRequest = (data: object) =>
   ({ auth: { uid: 'admin-uid', token: {} }, data }) as unknown as CallableRequest;
 
 const mockReviewRef = { _id: 'review-ref' };
-const mockDocumentRef = { _id: 'document-ref' };
+const mockReviewedVersionRef = { _id: 'reviewed-version-ref' };
+const mockDocumentRef = {
+  _id: 'document-ref',
+  collection: jest.fn().mockReturnValue({
+    doc: jest.fn().mockReturnValue(mockReviewedVersionRef),
+  }),
+};
 
 describe('approveReviewRequestLogic', () => {
   let mockTx: { get: jest.Mock; update: jest.Mock };
@@ -25,6 +31,9 @@ describe('approveReviewRequestLogic', () => {
     jest.clearAllMocks();
     mockTx = { get: jest.fn(), update: jest.fn() };
     mockDoc = jest.fn();
+    mockDocumentRef.collection = jest.fn().mockReturnValue({
+      doc: jest.fn().mockReturnValue(mockReviewedVersionRef),
+    });
     const mockRunTransaction = jest.fn().mockImplementation(async (cb: Function) => cb(mockTx));
     const mockCollection = jest.fn().mockReturnValue({ doc: mockDoc });
     (getAdminFirestore as jest.Mock).mockReturnValue({
@@ -36,12 +45,23 @@ describe('approveReviewRequestLogic', () => {
   it('returns success when review is Pendiente', async () => {
     mockDoc.mockReturnValueOnce(mockReviewRef).mockReturnValueOnce(mockDocumentRef);
 
-    const mockReviewSnap = { exists: true, data: () => ({ status: 'Pendiente', documentId: 'doc-1' }) };
-    const mockDocSnap = { exists: true, data: () => ({ markdownContent: 'Hello World' }) };
+    const mockReviewSnap = {
+      exists: true,
+      data: () => ({ status: 'Pendiente', documentId: 'doc-1', reviewedVersionId: 'ver-2' }),
+    };
+    const mockDocSnap = {
+      exists: true,
+      data: () => ({ markdownContent: 'Hello World', currentVersionId: 'ver-3' }),
+    };
+    const mockReviewedVersionSnap = {
+      exists: true,
+      data: () => ({ markdownContent: 'Reviewed version content' }),
+    };
 
     mockTx.get.mockImplementation((ref) => {
       if (ref === mockReviewRef) return Promise.resolve(mockReviewSnap);
       if (ref === mockDocumentRef) return Promise.resolve(mockDocSnap);
+      if (ref === mockReviewedVersionRef) return Promise.resolve(mockReviewedVersionSnap);
       return Promise.reject(new Error(`Unexpected tx.get ref: ${JSON.stringify(ref)}`));
     });
 
@@ -59,7 +79,8 @@ describe('approveReviewRequestLogic', () => {
       mockDocumentRef,
       expect.objectContaining({
         status: 'Publicado',
-        publishedMarkdownContent: 'Hello World',
+        publishedMarkdownContent: 'Reviewed version content',
+        publishedVersionId: 'ver-2',
         updatedAt: expect.anything(),
       }),
     );
@@ -75,7 +96,7 @@ describe('approveReviewRequestLogic', () => {
     mockTx.get.mockResolvedValueOnce({ exists: false });
 
     await expect(
-      approveReviewRequestLogic(makeRequest({ reviewId: 'rev-1' }))
+      approveReviewRequestLogic(makeRequest({ reviewId: 'rev-1' })),
     ).rejects.toThrow('Review no encontrada');
   });
 
@@ -87,7 +108,7 @@ describe('approveReviewRequestLogic', () => {
     });
 
     await expect(
-      approveReviewRequestLogic(makeRequest({ reviewId: 'rev-1' }))
+      approveReviewRequestLogic(makeRequest({ reviewId: 'rev-1' })),
     ).rejects.toThrow('La review ya fue decidida');
   });
 
@@ -99,21 +120,121 @@ describe('approveReviewRequestLogic', () => {
     });
 
     await expect(
-      approveReviewRequestLogic(makeRequest({ reviewId: 'rev-1' }))
+      approveReviewRequestLogic(makeRequest({ reviewId: 'rev-1' })),
     ).rejects.toThrow('La review no tiene documentId');
+  });
+
+  it('throws failed-precondition when review has no reviewedVersionId', async () => {
+    mockDoc.mockReturnValueOnce(mockReviewRef).mockReturnValueOnce(mockDocumentRef);
+
+    mockTx.get.mockImplementation((ref) => {
+      if (ref === mockReviewRef) {
+        return Promise.resolve({
+          exists: true,
+          data: () => ({ status: 'Pendiente', documentId: 'doc-1' }),
+        });
+      }
+      if (ref === mockDocumentRef) {
+        return Promise.resolve({
+          exists: true,
+          data: () => ({ markdownContent: 'Hello World' }),
+        });
+      }
+      return Promise.reject(new Error(`Unexpected ref`));
+    });
+
+    await expect(
+      approveReviewRequestLogic(makeRequest({ reviewId: 'rev-1' })),
+    ).rejects.toThrow(
+      'La solicitud de revisión no tiene una versión asociada. Reenviá el documento a revisión.',
+    );
+  });
+
+  it('throws failed-precondition when reviewed version does not exist', async () => {
+    mockDoc.mockReturnValueOnce(mockReviewRef).mockReturnValueOnce(mockDocumentRef);
+
+    mockTx.get.mockImplementation((ref) => {
+      if (ref === mockReviewRef) {
+        return Promise.resolve({
+          exists: true,
+          data: () => ({
+            status: 'Pendiente',
+            documentId: 'doc-1',
+            reviewedVersionId: 'ver-2',
+          }),
+        });
+      }
+      if (ref === mockDocumentRef) {
+        return Promise.resolve({
+          exists: true,
+          data: () => ({ markdownContent: 'Hello World' }),
+        });
+      }
+      if (ref === mockReviewedVersionRef) {
+        return Promise.resolve({ exists: false });
+      }
+      return Promise.reject(new Error(`Unexpected ref`));
+    });
+
+    await expect(
+      approveReviewRequestLogic(makeRequest({ reviewId: 'rev-1' })),
+    ).rejects.toThrow(
+      'La versión asociada a la revisión no existe. Reenviá el documento a revisión.',
+    );
+  });
+
+  it('throws failed-precondition when reviewed version has empty content', async () => {
+    mockDoc.mockReturnValueOnce(mockReviewRef).mockReturnValueOnce(mockDocumentRef);
+
+    mockTx.get.mockImplementation((ref) => {
+      if (ref === mockReviewRef) {
+        return Promise.resolve({
+          exists: true,
+          data: () => ({
+            status: 'Pendiente',
+            documentId: 'doc-1',
+            reviewedVersionId: 'ver-2',
+          }),
+        });
+      }
+      if (ref === mockDocumentRef) {
+        return Promise.resolve({
+          exists: true,
+          data: () => ({ markdownContent: 'Hello World' }),
+        });
+      }
+      if (ref === mockReviewedVersionRef) {
+        return Promise.resolve({
+          exists: true,
+          data: () => ({ markdownContent: '   ' }),
+        });
+      }
+      return Promise.reject(new Error(`Unexpected ref`));
+    });
+
+    await expect(
+      approveReviewRequestLogic(makeRequest({ reviewId: 'rev-1' })),
+    ).rejects.toThrow(
+      'La versión asociada a la revisión no tiene contenido publicable.',
+    );
   });
 
   it('throws not-found when document does not exist', async () => {
     mockDoc.mockReturnValueOnce(mockReviewRef).mockReturnValueOnce(mockDocumentRef);
 
     mockTx.get.mockImplementation((ref) => {
-      if (ref === mockReviewRef) return Promise.resolve({ exists: true, data: () => ({ status: 'Pendiente', documentId: 'doc-1' }) });
+      if (ref === mockReviewRef) {
+        return Promise.resolve({
+          exists: true,
+          data: () => ({ status: 'Pendiente', documentId: 'doc-1' }),
+        });
+      }
       if (ref === mockDocumentRef) return Promise.resolve({ exists: false });
-      return Promise.reject(new Error(`Unexpected ref`));
+      return Promise.reject(new Error('Unexpected ref'));
     });
 
     await expect(
-      approveReviewRequestLogic(makeRequest({ reviewId: 'rev-1' }))
+      approveReviewRequestLogic(makeRequest({ reviewId: 'rev-1' })),
     ).rejects.toThrow('Documento no encontrado');
   });
 });

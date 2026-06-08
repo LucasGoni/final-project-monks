@@ -5,11 +5,47 @@ import 'package:monk_doc/shared/models/document_detail.dart';
 import 'package:monk_doc/shared/providers/firebase_client_providers.dart';
 
 class DocumentsMutationService {
-  DocumentsMutationService(this._firestore, this._functions);
+  DocumentsMutationService(this._functions);
 
-  final FirebaseFirestore _firestore;
   final FirebaseFunctions _functions;
 
+  /// ✅ NORMALIZACIÓN (🔥 CLAVE)
+  String _normalize(String text) {
+    return text
+        .trim()
+        .replaceAll('\r\n', '\n')
+        .replaceAll(RegExp(r'\n{3,}'), '\n\n');
+  }
+
+  DocumentDetail _documentFromResponse(Map<dynamic, dynamic> raw) {
+    final createdAtMillis = (raw['createdAtMillis'] as num?)?.toInt() ?? 0;
+    final updatedAtMillis = (raw['updatedAtMillis'] as num?)?.toInt() ?? 0;
+
+    return DocumentDetail(
+      id: (raw['id'] ?? '').toString(),
+      title: (raw['title'] ?? '').toString(),
+      category: (raw['category'] ?? '').toString(),
+      parentId: (raw['parentId'] ?? '').toString(),
+      markdownContent: (raw['markdownContent'] ?? '').toString(),
+      versionLabel: (raw['versionLabel'] ?? 'v0.0').toString(),
+      createdAt: Timestamp.fromMillisecondsSinceEpoch(createdAtMillis),
+      createdBy: (raw['createdBy'] ?? '').toString(),
+      updatedAt: Timestamp.fromMillisecondsSinceEpoch(updatedAtMillis),
+      updatedBy: (raw['updatedBy'] ?? '').toString(),
+      status: (raw['status'] ?? 'Borrador').toString(),
+      ownerId: (raw['ownerId'] ?? '').toString(),
+      ownerName: (raw['ownerName'] ?? '').toString(),
+      publishedMarkdownContent:
+          (raw['publishedMarkdownContent'] ?? '').toString(),
+      publishedVersionId: raw['publishedVersionId']?.toString(),
+      isLocked: raw['isLocked'] as bool? ?? false,
+      lockedByUserId: raw['lockedByUserId']?.toString(),
+      lockedByFullName: raw['lockedByFullName']?.toString(),
+      lockedAt: null,
+    );
+  }
+
+  /// ✅ SAVE + UNLOCK (usa misma CF unificada)
   Future<void> saveDocumentAndUnlock({
     required String documentId,
     required String markdown,
@@ -17,15 +53,17 @@ class DocumentsMutationService {
     String? parentId,
   }) async {
     final callable = _functions.httpsCallable('saveDocument');
+
     final payload = <String, dynamic>{
       'documentId': documentId,
-      'markdown': markdown,
+      'markdown': _normalize(markdown), // ✅ normalizado
       'releaseLock': true,
     };
 
     if (category != null) {
       payload['category'] = category;
     }
+
     if (parentId != null) {
       payload['parentId'] = parentId;
     }
@@ -33,36 +71,54 @@ class DocumentsMutationService {
     await callable.call(payload);
   }
 
+  /// ✅ SAVE SIN UNLOCK
   Future<void> saveDocument({
     required String documentId,
     required String markdown,
+    String? category,
+    String? parentId,
   }) async {
     final callable = _functions.httpsCallable('saveDocument');
-    await callable.call({
+
+    final payload = <String, dynamic>{
       'documentId': documentId,
-      'markdown': markdown,
+      'markdown': _normalize(markdown), // ✅ normalizado
       'releaseLock': false,
-    });
+    };
+
+    if (category != null) {
+      payload['category'] = category;
+    }
+
+    if (parentId != null) {
+      payload['parentId'] = parentId;
+    }
+
+    await callable.call(payload);
   }
 
+  /// 🔓 unlock manual
   Future<void> unlockDocument({required String documentId}) async {
     await _functions.httpsCallable('unlockDocument').call({
       'documentId': documentId,
     });
   }
 
+  /// 🔒 lock manual
   Future<void> lockDocument({required String documentId}) async {
     await _functions.httpsCallable('lockDocument').call({
       'documentId': documentId,
     });
   }
 
+  /// 🗑️ delete
   Future<void> deleteDocument(String documentId) async {
     await _functions.httpsCallable('deleteDocument').call({
       'documentId': documentId,
     });
   }
 
+  /// ♻️ restore version
   Future<void> restoreDocumentVersion({
     required String documentId,
     required String versionId,
@@ -73,164 +129,94 @@ class DocumentsMutationService {
     });
   }
 
+  /// 📁 move
   Future<void> moveDocumentToFolder({
     required String documentId,
     required String folderId,
     required String category,
   }) async {
-    await _firestore.collection('documents').doc(documentId).update({
-      'parentId': folderId,
+    await _functions.httpsCallable('moveDocumentToFolder').call({
+      'documentId': documentId,
+      'folderId': folderId,
       'category': category,
     });
   }
 
+  /// 📁 create folder
   Future<void> createFolder({
     required String name,
     required String parentId,
-    required String createdByUid,
+    String folderScope = 'personal',
   }) async {
-    await _firestore.collection('documents').add({
-      'title': name,
-      'isFolder': true,
+    await _functions.httpsCallable('createFolder').call({
+      'name': name,
       'parentId': parentId,
-      'isDeleted': false,
-      'createdBy': createdByUid,
-      'createdAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
+      'folderScope': folderScope,
     });
   }
 
+  /// 🗑️ delete empty folder
+  Future<void> deleteFolder({required String folderId}) async {
+    await _functions.httpsCallable('deleteFolder').call({
+      'folderId': folderId,
+    });
+  }
+
+  /// ✏️ rename folder
   Future<void> renameFolder({
     required String folderId,
     required String newName,
   }) async {
-    await _firestore.collection('documents').doc(folderId).update({
-      'title': newName,
-      'updatedAt': FieldValue.serverTimestamp(),
+    await _functions.httpsCallable('renameFolder').call({
+      'folderId': folderId,
+      'newName': newName,
     });
   }
 
+  /// 📄 create document
   Future<DocumentDetail> createDocument({
     required String name,
-    required String ownerId,
-    required String ownerName,
     String parentId = '',
     String category = 'Documentación',
   }) async {
-    final now = Timestamp.now();
-    final docRef = _firestore.collection('documents').doc();
-    const initialVersionLabel = 'v1.0';
-
-    final detail = DocumentDetail(
-      id: docRef.id,
-      title: name,
-      category: category,
-      parentId: parentId,
-      markdownContent: '# $name\n\nEmpezá a escribir acá.',
-      versionLabel: initialVersionLabel,
-      createdAt: now,
-      createdBy: ownerName,
-      updatedAt: now,
-      updatedBy: ownerName,
-      status: 'Borrador',
-      ownerId: ownerId,
-      ownerName: ownerName,
+    final callable = _functions.httpsCallable('createDocument');
+    final response = await callable.call(<String, dynamic>{
+      'name': name,
+      'parentId': parentId,
+      'category': category,
+    });
+    final data = Map<dynamic, dynamic>.from(
+      response.data as Map<dynamic, dynamic>,
     );
-
-    final initialVersionRef = docRef.collection('versions').doc();
-    final batch = _firestore.batch();
-
-    batch.set(docRef, {
-      ...detail.toFirestore(),
-      'versionNumber': 1,
-      'versionLabel': initialVersionLabel,
-      'currentVersionId': initialVersionRef.id,
-      'isLocked': false,
-      'lockedByUserId': null,
-      'lockedByFullName': null,
-      'lockedAt': null,
-      'createdByUid': ownerId,
-      'updatedByUid': ownerId,
-      'isDeleted': false,
-    });
-
-    batch.set(initialVersionRef, {
-      'id': initialVersionRef.id,
-      'versionNumber': 1,
-      'versionLabel': initialVersionLabel,
-      'markdownContent': detail.markdownContent,
-      'author': ownerName,
-      'authorUid': ownerId,
-      'createdAt': now,
-    });
-
-    await batch.commit();
-    return detail;
+    return _documentFromResponse(
+      Map<dynamic, dynamic>.from(data['document'] as Map<dynamic, dynamic>),
+    );
   }
 
+  /// 📄 create desde markdown file
   Future<DocumentDetail> createDocumentFromMarkdownFile({
     required String name,
     required String markdownContent,
-    required String ownerId,
-    required String ownerName,
     String parentId = '',
     String category = 'Guías',
   }) async {
-    final now = Timestamp.now();
-    final docRef = _firestore.collection('documents').doc();
-    const initialVersionLabel = 'v1.0';
-
-    final detail = DocumentDetail(
-      id: docRef.id,
-      title: name,
-      category: category,
-      parentId: parentId,
-      markdownContent: markdownContent,
-      versionLabel: initialVersionLabel,
-      createdAt: now,
-      createdBy: ownerName,
-      updatedAt: now,
-      updatedBy: ownerName,
-      status: 'Borrador',
-      ownerId: ownerId,
-      ownerName: ownerName,
+    final callable = _functions.httpsCallable('createDocumentFromMarkdownFile');
+    final response = await callable.call(<String, dynamic>{
+      'name': name,
+      'markdownContent': _normalize(markdownContent),
+      'parentId': parentId,
+      'category': category,
+    });
+    final data = Map<dynamic, dynamic>.from(
+      response.data as Map<dynamic, dynamic>,
     );
-
-    final initialVersionRef = docRef.collection('versions').doc();
-    final batch = _firestore.batch();
-
-    batch.set(docRef, {
-      ...detail.toFirestore(),
-      'versionNumber': 1,
-      'versionLabel': initialVersionLabel,
-      'currentVersionId': initialVersionRef.id,
-      'isLocked': false,
-      'lockedByUserId': null,
-      'lockedByFullName': null,
-      'lockedAt': null,
-      'createdByUid': ownerId,
-      'updatedByUid': ownerId,
-      'isDeleted': false,
-    });
-
-    batch.set(initialVersionRef, {
-      'id': initialVersionRef.id,
-      'versionNumber': 1,
-      'versionLabel': initialVersionLabel,
-      'markdownContent': markdownContent,
-      'author': ownerName,
-      'authorUid': ownerId,
-      'createdAt': now,
-    });
-
-    await batch.commit();
-    return detail;
+    return _documentFromResponse(
+      Map<dynamic, dynamic>.from(data['document'] as Map<dynamic, dynamic>),
+    );
   }
 }
 
-final documentsMutationServiceProvider = Provider<DocumentsMutationService>((ref) {
-  return DocumentsMutationService(
-    ref.read(firebaseFirestoreProvider),
-    ref.read(firebaseFunctionsProvider),
-  );
+final documentsMutationServiceProvider =
+    Provider<DocumentsMutationService>((ref) {
+  return DocumentsMutationService(ref.read(firebaseFunctionsProvider));
 });

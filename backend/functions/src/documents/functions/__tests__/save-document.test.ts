@@ -61,6 +61,38 @@ describe("saveDocumentLogic", () => {
     );
   });
 
+  it("creates v1.0 on first save for a document initialized at v0.0", async () => {
+    mockTx.get
+      .mockResolvedValueOnce({
+        data: () => ({
+          ownerId: "uid-1",
+          isLocked: false,
+          versionNumber: 0,
+          versionLabel: "v0.0",
+        }),
+      })
+      .mockResolvedValueOnce({ data: () => ({ role: "editor" }) });
+
+    await saveDocumentLogic(makeRequest({ documentId: "doc-1", markdown: "# First real content" }));
+
+    expect(mockTx.set).toHaveBeenCalledWith(
+      mockVersionRef,
+      expect.objectContaining({
+        versionNumber: 1,
+        versionLabel: "v1.0",
+        markdownContent: "# First real content",
+      })
+    );
+    expect(mockTx.update).toHaveBeenCalledWith(
+      mockDocRef,
+      expect.objectContaining({
+        versionNumber: 1,
+        versionLabel: "v1.0",
+        currentVersionId: "ver-new",
+      })
+    );
+  });
+
   it("saves document with releaseLock=true and clears lock fields", async () => {
     mockTx.get
       .mockResolvedValueOnce({ data: () => ({ ...baseDoc, isLocked: true, lockedByUserId: "uid-1" }) })
@@ -84,6 +116,16 @@ describe("saveDocumentLogic", () => {
     expect(result).toEqual({ success: true });
   });
 
+  it("allows editor to save a document they do not own", async () => {
+    mockTx.get
+      .mockResolvedValueOnce({ data: () => ({ ...baseDoc, ownerId: "other-uid" }) })
+      .mockResolvedValueOnce({ data: () => ({ role: "editor" }) });
+
+    const result = await saveDocumentLogic(makeRequest({ documentId: "doc-1", markdown: "# Editor edit" }));
+
+    expect(result).toEqual({ success: true });
+  });
+
   it("throws not-found when document does not exist", async () => {
     mockTx.get.mockResolvedValueOnce({ data: () => undefined });
 
@@ -95,7 +137,7 @@ describe("saveDocumentLogic", () => {
   it("throws permission-denied when caller is not owner or admin", async () => {
     mockTx.get
       .mockResolvedValueOnce({ data: () => ({ ...baseDoc, ownerId: "other-uid" }) })
-      .mockResolvedValueOnce({ data: () => ({ role: "reader" }) });
+      .mockResolvedValueOnce({ data: () => ({ role: "lector" }) });
 
     await expect(
       saveDocumentLogic(makeRequest({ documentId: "doc-1", markdown: "# Content" }))

@@ -34,7 +34,21 @@ class ReviewMutationService {
 
   Never _rethrowAsDomainError(FirebaseFunctionsException error) {
     if (error.code == 'failed-precondition') {
-      throw const ReviewAlreadyPendingException();
+      final details = error.details;
+      if (details is Map && details['code'] == 'stale-base-version') {
+        throw Exception(
+          error.message ??
+              'Esta versión fue creada sobre una publicación anterior.',
+        );
+      }
+      final message = error.message ?? '';
+      if (message.toLowerCase().contains('revisión pendiente') ||
+          message.toLowerCase().contains('revision pendiente')) {
+        throw const ReviewAlreadyPendingException();
+      }
+      throw Exception(
+        error.message ?? 'No pudimos completar la acción solicitada.',
+      );
     }
     if (error.code == 'permission-denied') {
       throw Exception('No tenés permisos para esta acción.');

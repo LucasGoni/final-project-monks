@@ -19,6 +19,7 @@ import 'package:monk_doc/shared/models/user_role.dart';
 import 'package:monk_doc/features/documents/data/services/documents_mutation_service.dart';
 import 'package:monk_doc/features/review/data/services/review_mutation_service.dart';
 import 'package:monk_doc/shared/providers/firebase_client_providers.dart';
+import 'package:monk_doc/shared/providers/firestore_provider.dart';
 
 export 'firebase_client_providers.dart';
 export 'firestore_provider.dart';
@@ -124,12 +125,40 @@ class AppSessionController extends Notifier<AppSessionState> {
   @override
   AppSessionState build() {
     _authSub = _auth.authStateChanges().listen(_onAuthChanged);
+    ref.listen<AsyncValue<AppUser?>>(
+      firestoreCurrentUserProvider,
+      (previous, next) {
+        final profile = next.valueOrNull;
+        if (profile == null) {
+          return;
+        }
+
+        state = state.copyWith(currentUser: profile);
+      },
+    );
 
     ref.onDispose(() {
       _authSub?.cancel();
     });
 
     return AppSessionState.initial(isAuthenticated: false);
+  }
+
+  Future<void> _bootstrapOrLoadProfile(String uid) async {
+    final authService = ref.read(sessionAuthServiceProvider);
+    var profile = await authService.loadUserProfile(uid);
+
+    if (profile == null) {
+      await authService.bootstrapUserSession();
+      profile = await authService.loadUserProfile(uid);
+    }
+
+    if (profile != null) {
+      state = state.copyWith(
+        isAuthenticated: true,
+        currentUser: profile,
+      );
+    }
   }
 
   bool canEditNow(DocumentDetail doc) {
@@ -220,14 +249,7 @@ class AppSessionController extends Notifier<AppSessionState> {
   }
 
   Future<void> _syncUserProfile(String uid) async {
-    final profile = await ref
-        .read(sessionAuthServiceProvider)
-        .loadUserProfile(uid);
-    if (profile == null) {
-      return;
-    }
-
-    state = state.copyWith(currentUser: profile);
+    await _bootstrapOrLoadProfile(uid);
   }
 
   /////////////////////////////////////////////////////Cloud Functions para guardar documento (con unlock automático)
@@ -271,15 +293,21 @@ class AppSessionController extends Notifier<AppSessionState> {
   Future<void> createFolder({
     required String name,
     required String parentId,
+    String folderScope = 'personal',
   }) async {
-    final user = _auth.currentUser;
     await ref
         .read(documentsMutationServiceProvider)
         .createFolder(
           name: name,
           parentId: parentId,
-          createdByUid: user?.uid ?? '',
+          folderScope: folderScope,
         );
+  }
+
+  Future<void> deleteFolder({required String folderId}) async {
+    await ref
+        .read(documentsMutationServiceProvider)
+        .deleteFolder(folderId: folderId);
   }
 
   Future<void> renameFolder({
@@ -293,16 +321,36 @@ class AppSessionController extends Notifier<AppSessionState> {
 
   Future<void> updateProfile({
     required String fullName,
-    required String email,
   }) async {
-    state = state.copyWith(
-      currentUser: state.currentUser.copyWith(fullName: fullName, email: email),
-    );
+    final updatedProfile = await ref
+        .read(sessionAuthServiceProvider)
+        .updateProfileName(fullName: fullName);
+
+    if (updatedProfile != null) {
+      state = state.copyWith(currentUser: updatedProfile);
+    }
   }
 
   Future<void> bootstrapSession() async {
     final user = _auth.currentUser;
-    state = AppSessionState.initial(isAuthenticated: user != null);
+    if (user == null) {
+      state = AppSessionState.initial(isAuthenticated: false);
+      return;
+    }
+
+    state = state.copyWith(
+      isAuthenticated: true,
+      currentUser: AppUser(
+        id: user.uid,
+        email: user.email ?? '',
+        fullName: user.displayName ?? '',
+        initials: _buildInitials(user.displayName ?? ''),
+        role: '',
+        memberSince: '',
+      ),
+    );
+
+    await _bootstrapOrLoadProfile(user.uid);
   }
 
   Future<void> signInWithPassword({
@@ -319,8 +367,7 @@ class AppSessionController extends Notifier<AppSessionState> {
     String parentId = '',
     String category = 'Documentación',
   }) async {
-    final user = _auth.currentUser;
-    if (user == null) {
+    if (_auth.currentUser == null) {
       throw Exception('Usuario no autenticado');
     }
 
@@ -328,8 +375,6 @@ class AppSessionController extends Notifier<AppSessionState> {
         .read(documentsMutationServiceProvider)
         .createDocument(
           name: name,
-          ownerId: user.uid,
-          ownerName: state.currentUser.fullName,
           parentId: parentId,
           category: category,
         );
@@ -344,16 +389,13 @@ class AppSessionController extends Notifier<AppSessionState> {
     String parentId = '',
     String category = 'Guías',
   }) async {
-    final user = _auth.currentUser;
-    if (user == null) throw Exception('Usuario no autenticado');
+    if (_auth.currentUser == null) throw Exception('Usuario no autenticado');
 
     final detail = await ref
         .read(documentsMutationServiceProvider)
         .createDocumentFromMarkdownFile(
           name: name,
           markdownContent: markdownContent,
-          ownerId: user.uid,
-          ownerName: state.currentUser.fullName,
           parentId: parentId,
           category: category,
         );

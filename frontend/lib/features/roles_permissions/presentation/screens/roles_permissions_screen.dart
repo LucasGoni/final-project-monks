@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:monk_doc/core/widgets/app_feedback.dart';
+import 'package:monk_doc/core/notifications/app_notifications.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
 import 'package:monk_doc/core/widgets/page_header.dart';
@@ -17,13 +17,18 @@ class RolesPermissionsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(appSessionProvider);
+    final role = session.currentUser.role.asUserRole;
+
+    if (!session.isAuthenticated || role == null) {
+      return const PageContainer(child: LoadingStateView());
+    }
 
     return PageContainer(
       child: ListView(
         children: <Widget>[
           const PageHeader(title: 'Gestionar roles de usuarios'),
           const SizedBox(height: 20),
-          if (!session.currentUser.role.isAdminRole)
+          if (role != UserRole.admin)
             const ErrorStateView(
               message: 'Solo un administrador puede acceder a esta pantalla.',
             )
@@ -92,13 +97,13 @@ class _UserRoleCardState extends ConsumerState<_UserRoleCard> {
   @override
   void initState() {
     super.initState();
-    _selectedRole = widget.user.role.asUserRole ?? UserRole.reader;
+    _selectedRole = widget.user.role.asUserRole ?? UserRole.lector;
   }
 
   @override
   void didUpdateWidget(covariant _UserRoleCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final nextRole = widget.user.role.asUserRole ?? UserRole.reader;
+    final nextRole = widget.user.role.asUserRole ?? UserRole.lector;
     if (!_isSaving && nextRole != _selectedRole) {
       _selectedRole = nextRole;
     }
@@ -109,6 +114,7 @@ class _UserRoleCardState extends ConsumerState<_UserRoleCard> {
     final currentRole = widget.user.role.asUserRole;
 
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         border: Border.all(color: Theme.of(context).dividerColor),
@@ -184,15 +190,15 @@ class _UserRoleCardState extends ConsumerState<_UserRoleCard> {
           .assignUserRole(userId: widget.user.id, role: _selectedRole);
 
       if (!mounted) return;
-      showAppSnackBar(context, 'Rol actualizado correctamente.');
+      showAppSuccess(context, 'Rol actualizado correctamente.');
     } catch (error, stackTrace) {
       debugPrint('Error al actualizar rol para ${widget.user.id}: $error');
       debugPrintStack(stackTrace: stackTrace);
       if (!mounted) return;
       setState(() {
-        _selectedRole = widget.user.role.asUserRole ?? UserRole.reader;
+        _selectedRole = widget.user.role.asUserRole ?? UserRole.lector;
       });
-      showAppSnackBar(
+      showAppErrorMessage(
         context,
         'No pudimos actualizar el rol. Verifica permisos y Cloud Functions.',
       );

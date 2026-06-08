@@ -6,9 +6,14 @@ import 'package:monk_doc/core/theme/app_colors.dart';
 import 'package:monk_doc/core/widgets/app_buttons.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
+import 'package:monk_doc/features/documents/presentation/widgets/document_markdown_card.dart';
+import 'package:monk_doc/features/documents/presentation/widgets/document_metadata_card.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
+import 'package:monk_doc/shared/models/document_detail.dart';
+import 'package:monk_doc/shared/models/document_version.dart';
 import 'package:monk_doc/shared/models/review_request.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
+import 'package:monk_doc/shared/models/user_role.dart';
 
 class ReviewDetailScreen extends ConsumerWidget {
   const ReviewDetailScreen({
@@ -22,13 +27,17 @@ class ReviewDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final currentUser = ref.watch(appSessionProvider).currentUser;
     final review = ref.watch(
       reviewDetailProvider((id: reviewId, variant: variant)),
     );
 
     return PageContainer(
       child: review.when(
-        data: (item) => _ReviewDetailView(review: item),
+        data: (item) => _ReviewDetailView(
+          review: item,
+          canManageReview: currentUser.role.isAdminRole,
+        ),
         error: (_, _) =>
             const ErrorStateView(message: 'No pudimos cargar la revisión.'),
         loading: () => const LoadingStateView(),
@@ -38,9 +47,13 @@ class ReviewDetailScreen extends ConsumerWidget {
 }
 
 class _ReviewDetailView extends ConsumerWidget {
-  const _ReviewDetailView({required this.review});
+  const _ReviewDetailView({
+    required this.review,
+    required this.canManageReview,
+  });
 
   final ReviewRequest review;
+  final bool canManageReview;
 
   bool get _isPlaceholder => review.id == 'empty';
 
@@ -51,86 +64,206 @@ class _ReviewDetailView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final versions = ref.watch(
-      firestoreDocumentVersionsProvider(review.documentId),
+    final document = ref.watch(
+      firestoreDocumentDetailStreamProvider(review.documentId),
     );
-    return ListView(
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+
+    if (review.status != 'Pendiente') {
+      return document.when(
+        data: (item) => _ClosedReviewView(review: review, document: item),
+        error: (_, _) =>
+            const ErrorStateView(message: 'No pudimos cargar el documento.'),
+        loading: () => const LoadingStateView(),
+      );
+    }
+
+    return document.when(
+      data: (item) {
+        final versions = ref.watch(
+          firestoreDocumentVersionsProvider(review.documentId),
+        );
+
+        return ListView(
           children: [
-            Text(
-              'Revisar documento',
-              style: Theme.of(context).textTheme.headlineMedium,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Revisar documento',
+                  style: Theme.of(context).textTheme.headlineMedium,
+                ),
+                if (!_isPlaceholder && canManageReview)
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 140,
+                        child: AppPrimaryButton(
+                          label: 'Aprobar',
+                          onPressed: () => _confirmApproveDialog(context, ref),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      SizedBox(
+                        width: 140,
+                        child: AppPrimaryButton(
+                          label: 'Rechazar',
+                          onPressed: () => _confirmRejectDialog(context, ref),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
             ),
-
-            if (!_isPlaceholder)
-              Row(
-                children: [
-                  SizedBox(
-                    width: 140,
-                    child: AppPrimaryButton(
-                      label: 'Aprobar',
-                      onPressed: () => _confirmApproveDialog(context, ref),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  SizedBox(
-                    width: 140,
-                    child: AppPrimaryButton(
-                      label: 'Rechazar',
-                      onPressed: () => _confirmRejectDialog(context, ref),
-                    ),
-                  ),
-                ],
+            const SizedBox(height: 24),
+            if (!_isPlaceholder) ...[
+              Text(
+                review.documentName,
+                style: Theme.of(context).textTheme.headlineSmall,
               ),
+              const SizedBox(height: 8),
+              if (review.reviewedVersionId != null &&
+                  review.reviewedVersionId!.isNotEmpty)
+                Text(
+                  'Versión revisada: ${review.reviewedVersionId}',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              const SizedBox(height: 24),
+              versions.when(
+                data: (items) {
+                  if (items.isEmpty) {
+                    return const EmptyStateView(
+                      title: 'Sin comparación',
+                      message: 'No hay versiones disponibles para esta revisión.',
+                    );
+                  }
+
+                  final reviewedVersion = _resolveReviewedVersion(items);
+                  if (reviewedVersion == null) {
+                    return const ErrorStateView(
+                      message:
+                          'No pudimos resolver la versión enviada a revisión.',
+                    );
+                  }
+
+                  final hasPublishedVersion =
+                      (item.publishedVersionId ?? '').trim().isNotEmpty;
+                  if (!hasPublishedVersion) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Versión enviada a revisión',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: 12),
+                        DocumentMarkdownCard(
+                          markdown: reviewedVersion.markdownContent ?? '',
+                          scrollable: true,
+                        ),
+                      ],
+                    );
+                  }
+
+                  final baseVersion = _resolveBaseVersion(items, reviewedVersion);
+                  if (baseVersion == null) {
+                    return const EmptyStateView(
+                      title: 'Sin comparación',
+                      message:
+                          'No hay una versión base disponible para comparar esta revisión.',
+                    );
+                  }
+
+                  final oldTitle = reviewedVersion.baseVersionId != null &&
+                          reviewedVersion.baseVersionId!.isNotEmpty
+                      ? 'Versión base'
+                      : 'Versión anterior';
+
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: _GitDiffPreview(
+                          oldTitle: oldTitle,
+                          newTitle: 'Versión enviada a revisión',
+                          oldContent: baseVersion.markdownContent ?? '',
+                          newContent: reviewedVersion.markdownContent ?? '',
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                    ],
+                  );
+                },
+                loading: () => const LoadingStateView(),
+                error: (_, _) =>
+                    const ErrorStateView(message: 'No pudimos cargar versiones.'),
+              ),
+            ],
           ],
-        ),
-
-        const SizedBox(height: 24),
-
-        if (!_isPlaceholder) ...[
-          Text(
-            review.documentName,
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
-          const SizedBox(height: 24),
-
-          versions.when(
-            data: (items) {
-              if (items.length < 2) {
-                return const EmptyStateView(
-                  title: 'Sin comparación',
-                  message: 'No hay suficientes versiones para comparar.',
-                );
-              }
-
-              final currentVersion = items.firstWhere((item) => item.isCurrent);
-
-              final previousVersion = items.firstWhere(
-                (item) => !item.isCurrent,
-              );
-
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: _GitDiffPreview(
-                      oldContent: previousVersion.markdownContent ?? '',
-                      newContent: currentVersion.markdownContent ?? '',
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                ],
-              );
-            },
-            loading: () => const LoadingStateView(),
-            error: (_, _) =>
-                const ErrorStateView(message: 'No pudimos cargar versiones.'),
-          ),
-        ],
-      ],
+        );
+      },
+      error: (_, _) =>
+          const ErrorStateView(message: 'No pudimos cargar el documento.'),
+      loading: () => const LoadingStateView(),
     );
+  }
+
+  DocumentVersion? _resolveReviewedVersion(List<DocumentVersion> versions) {
+    final reviewedVersionId = review.reviewedVersionId;
+    if (reviewedVersionId != null && reviewedVersionId.isNotEmpty) {
+      for (final version in versions) {
+        if (version.id == reviewedVersionId) {
+          return version;
+        }
+      }
+    }
+
+    for (final version in versions) {
+      if (version.isCurrent) {
+        return version;
+      }
+    }
+
+    return versions.isEmpty ? null : versions.first;
+  }
+
+  DocumentVersion? _resolveBaseVersion(
+    List<DocumentVersion> versions,
+    DocumentVersion reviewedVersion,
+  ) {
+    final baseVersionId = reviewedVersion.baseVersionId;
+    if (baseVersionId != null && baseVersionId.isNotEmpty) {
+      for (final version in versions) {
+        if (version.id == baseVersionId) {
+          return version;
+        }
+      }
+    }
+
+    final reviewedVersionNumber = reviewedVersion.versionNumber;
+    if (reviewedVersionNumber != null) {
+      final ordered = [...versions]
+        ..sort(
+          (a, b) => (b.versionNumber ?? 0).compareTo(a.versionNumber ?? 0),
+        );
+
+      for (final version in ordered) {
+        final versionNumber = version.versionNumber;
+        if (version.id == reviewedVersion.id || versionNumber == null) {
+          continue;
+        }
+        if (versionNumber < reviewedVersionNumber) {
+          return version;
+        }
+      }
+    }
+
+    for (final version in versions) {
+      if (version.id != reviewedVersion.id) {
+        return version;
+      }
+    }
+
+    return null;
   }
 
   Future<void> _confirmApproveDialog(BuildContext context, WidgetRef ref) {
@@ -204,9 +337,83 @@ class _ReviewDetailView extends ConsumerWidget {
   }
 }
 
-class _GitDiffPreview extends StatelessWidget {
-  const _GitDiffPreview({required this.oldContent, required this.newContent});
+class _ClosedReviewView extends ConsumerWidget {
+  const _ClosedReviewView({
+    required this.review,
+    required this.document,
+  });
 
+  final ReviewRequest review;
+  final DocumentDetail document;
+
+  String get _statusLabel => switch (review.status) {
+    'Rechazada' => 'Rechazado · no publicado',
+    'Aprobada' => 'Publicado',
+    _ => document.status,
+  };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (review.status == 'Aprobada') {
+      return _buildContent(context, document.publishedMarkdownContent);
+    }
+
+    final versions = ref.watch(firestoreDocumentVersionsProvider(review.documentId));
+
+    return versions.when(
+      data: (items) => _buildContent(context, _resolveRejectedMarkdown(items)),
+      error: (_, _) => const ErrorStateView(
+        message: 'No pudimos cargar el contenido de la revisión.',
+      ),
+      loading: () => const LoadingStateView(),
+    );
+  }
+
+  Widget _buildContent(BuildContext context, String markdown) {
+    return ListView(
+      children: [
+        Text(
+          'Documento final',
+          style: Theme.of(context).textTheme.headlineMedium,
+        ),
+        const SizedBox(height: 24),
+        DocumentMetadataCard(
+          document: document,
+          statusLabel: _statusLabel,
+        ),
+        const SizedBox(height: 24),
+        DocumentMarkdownCard(
+          markdown: markdown,
+          scrollable: true,
+        ),
+      ],
+    );
+  }
+
+  String _resolveRejectedMarkdown(List<DocumentVersion> versions) {
+    final reviewedVersionId = review.reviewedVersionId;
+    if (reviewedVersionId != null && reviewedVersionId.isNotEmpty) {
+      for (final version in versions) {
+        if (version.id == reviewedVersionId) {
+          return version.markdownContent ?? document.markdownContent;
+        }
+      }
+    }
+
+    return document.markdownContent;
+  }
+}
+
+class _GitDiffPreview extends StatelessWidget {
+  const _GitDiffPreview({
+    required this.oldTitle,
+    required this.newTitle,
+    required this.oldContent,
+    required this.newContent,
+  });
+
+  final String oldTitle;
+  final String newTitle;
   final String oldContent;
   final String newContent;
 
@@ -224,39 +431,37 @@ class _GitDiffPreview extends StatelessWidget {
       children: [
         Expanded(
           child: _DiffPanel(
-            title: 'Versión anterior',
+            title: oldTitle,
             lines: List.generate(maxLength, (index) {
               final oldLine = index < oldLines.length ? oldLines[index] : '';
               final newLine = index < newLines.length ? newLines[index] : '';
               final changed = oldLine != newLine;
 
-                return _DiffLine(
-                  prefix: changed ? '-' : ' ',
-                  text: oldLine,
-                  backgroundColor: changed
-                      ? AppColors.danger.withValues(alpha: 0.12)
-                      : null,
-                );
-              }),
+              return _DiffLine(
+                prefix: changed ? '-' : ' ',
+                text: oldLine,
+                backgroundColor:
+                    changed ? AppColors.danger.withValues(alpha: 0.12) : null,
+              );
+            }),
           ),
         ),
         const SizedBox(width: 16),
         Expanded(
           child: _DiffPanel(
-            title: 'Versión enviada a revisión',
+            title: newTitle,
             lines: List.generate(maxLength, (index) {
               final oldLine = index < oldLines.length ? oldLines[index] : '';
               final newLine = index < newLines.length ? newLines[index] : '';
               final changed = oldLine != newLine;
 
-                return _DiffLine(
-                  prefix: changed ? '+' : ' ',
-                  text: newLine,
-                  backgroundColor: changed
-                      ? AppColors.success.withValues(alpha: 0.12)
-                      : null,
-                );
-              }),
+              return _DiffLine(
+                prefix: changed ? '+' : ' ',
+                text: newLine,
+                backgroundColor:
+                    changed ? AppColors.success.withValues(alpha: 0.12) : null,
+              );
+            }),
           ),
         ),
       ],

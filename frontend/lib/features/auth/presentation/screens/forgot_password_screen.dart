@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:monk_doc/core/notifications/app_notifications.dart';
 import 'package:monk_doc/core/router/app_route_names.dart';
 import 'package:monk_doc/core/theme/app_colors.dart';
 import 'package:monk_doc/core/widgets/app_buttons.dart';
-import 'package:monk_doc/core/widgets/app_feedback.dart';
 import 'package:monk_doc/core/widgets/app_text_field.dart';
 import 'package:monk_doc/features/auth/presentation/widgets/auth_shell.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
@@ -84,12 +84,9 @@ class _ForgotPasswordScreenState
                     'mode': 'reset',
                   },
                 );
-              } catch (_) {
+              } catch (error) {
                 if (!context.mounted) return;
-                showAppSnackBar(
-                  context,
-                  'No pudimos enviar el email de recuperación.',
-                );
+                showAppError(context, error);
               }
             },
           ),

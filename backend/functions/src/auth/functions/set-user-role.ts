@@ -14,8 +14,7 @@ const repository = new FirestoreUserProfileRepository(getAdminFirestore());
 const ALLOWED_ROLES: ReadonlySet<UserRole> = new Set([
   'admin',
   'editor',
-  'reviewer',
-  'reader',
+  'lector',
 ]);
 
 /// Permite a un admin actualizar el rol interno de otro usuario.

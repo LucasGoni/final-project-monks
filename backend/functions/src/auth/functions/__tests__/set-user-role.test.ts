@@ -28,6 +28,18 @@ describe('setUserRoleLogic', () => {
     expect(updateUserRole).toHaveBeenCalledWith(expect.anything(), 'user-uid', 'editor');
   });
 
+  it('should normalize legacy role labels to lector', async () => {
+    const mockRequest = {
+      auth: { uid: 'admin-uid', token: {} },
+      data: { uid: 'user-uid', role: 'reviewer' },
+    } as unknown as CallableRequest;
+
+    const result = await setUserRoleLogic(mockRequest);
+
+    expect(result).toEqual({ success: true });
+    expect(updateUserRole).toHaveBeenCalledWith(expect.anything(), 'user-uid', 'lector');
+  });
+
   it('should throw on invalid role', async () => {
     const mockRequest = {
       auth: { uid: 'admin-uid', token: {} },

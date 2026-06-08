@@ -1,12 +1,14 @@
 export { onAuthUserCreated } from './auth/functions/on-auth-user-created.js';
 export { onAuthUserDeleted } from './auth/functions/on-auth-user-deleted.js';
 export { bootstrapUserSessionFunction as bootstrapUserSession } from './auth/functions/bootstrap-user-session.js';
+export { updateProfileFunction as updateProfile } from './auth/functions/update-profile.js';
 export { setUserRoleFunction as setUserRole } from './auth/functions/set-user-role.js';
 export { setUserStatusFunction as setUserStatus } from './auth/functions/set-user-status.js';
 export { saveDocument } from './documents/functions/save-document.js';
 export { searchDocuments } from './documents/functions/search-documents.js';
 export { createFolder } from './documents/functions/create-folder.js';
 export { renameFolder } from './documents/functions/rename-folder.js';
+export { deleteFolder } from './documents/functions/delete-folder.js';
 export { moveDocumentToFolder } from './documents/functions/move-document-to-folder.js';
 export { createDocument } from './documents/functions/create-document.js';
 export { createDocumentFromMarkdownFile } from './documents/functions/create-document-from-markdown-file.js';

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:monk_doc/core/notifications/app_notifications.dart';
 import 'package:monk_doc/core/widgets/app_buttons.dart';
-import 'package:monk_doc/core/widgets/app_feedback.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
+import 'package:monk_doc/shared/models/user_role.dart';
 import 'package:monk_doc/shared/models/app_user.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 
@@ -94,7 +95,7 @@ class _ProfileView extends ConsumerWidget {
         ),
         _ProfileRow(
           label: 'Rol',
-          value: user.role.isNotEmpty ? user.role : '—',
+          value: user.role.asUserRole?.label ?? (user.role.isNotEmpty ? user.role : '—'),
         ),
         _ProfileRow(
           label: 'Miembro desde',
@@ -119,8 +120,6 @@ class _ProfileView extends ConsumerWidget {
   ) {
     final nameController =
         TextEditingController(text: user.fullName);
-    final emailController =
-        TextEditingController(text: user.email);
 
     return showDialog<void>(
       context: context,
@@ -154,11 +153,9 @@ class _ProfileView extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: emailController,
-                  decoration: const InputDecoration(
-                    hintText: 'Correo electrónico',
-                  ),
+                Text(
+                  'Correo electrónico: ${user.email.isNotEmpty ? user.email : '—'}',
+                  style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 24),
                 AppPrimaryButton(
@@ -166,15 +163,11 @@ class _ProfileView extends ConsumerWidget {
                   onPressed: () async {
                     await ref
                         .read(appSessionProvider.notifier)
-                        .updateProfile(
-                          fullName: nameController.text,
-                          email: emailController.text,
-                        );
+                        .updateProfile(fullName: nameController.text);
 
                     if (!context.mounted) return;
                     Navigator.of(dialogContext).pop();
-                    showAppSnackBar(
-                        context, 'Perfil actualizado.');
+                    showAppSuccess(context, 'Perfil actualizado.');
                   },
                 ),
                 const SizedBox(height: 12),

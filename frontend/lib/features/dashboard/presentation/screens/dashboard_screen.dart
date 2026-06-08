@@ -5,8 +5,10 @@ import 'package:monk_doc/core/router/app_route_names.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
 import 'package:monk_doc/core/widgets/page_header.dart';
+import 'package:monk_doc/core/widgets/app_text_field.dart';
 import 'package:monk_doc/features/dashboard/presentation/widgets/dashboard_action_card.dart';
 import 'package:monk_doc/features/dashboard/presentation/widgets/recent_document_card.dart';
+import 'package:monk_doc/features/search/presentation/widgets/search_result_card.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/dashboard_item.dart';
 import 'package:monk_doc/shared/models/document_node.dart';
@@ -17,21 +19,31 @@ import 'package:monk_doc/shared/providers/app_providers.dart';
 /// - Acciones rápidas
 /// - Bienvenida con nombre real
 /// - Documentos recientes desde Firestore
-class DashboardScreen extends ConsumerWidget {
+class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({required this.variant, super.key});
 
   final UiStateVariant variant;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
     // Acciones rápidas (mock por ahora, no afecta)
-    final actions = ref.watch(dashboardActionsProvider(variant));
+    final actions = ref.watch(dashboardActionsProvider(widget.variant));
 
     // ✅ DOCUMENTOS RECIENTES REALES DESDE FIRESTORE
     final recentDocs = ref.watch(recentDocumentsFirestoreProvider);
 
     // ✅ Perfil real (fullName desde colección `users`)
-    final profile = ref.watch(profileProvider(variant));
+    final profile = ref.watch(profileProvider(widget.variant));
+
+    // Búsqueda (Cloud Function via provider)
+    final results = ref.watch(firestoreSearchProvider(_query));
 
     return PageContainer(
       child: ListView(
@@ -64,22 +76,68 @@ class DashboardScreen extends ConsumerWidget {
           const Text('¿Qué querés hacer hoy?'),
           const SizedBox(height: 24),
 
-          _buildActions(context, actions),
-
-          const SizedBox(height: 32),
-
-          PageHeader(
-            title: 'Documentos recientes',
-            action: TextButton(
-              onPressed: () =>
-                  context.goNamed(AppRouteNames.documentsExplorer),
-              child: const Text('Ver todos ›'),
-            ),
+          // Barra de búsqueda
+          AppTextField(
+            hintText: 'Buscar documentación...',
+            onChanged: (value) {
+              setState(() => _query = value.toLowerCase().trim());
+            },
           ),
 
           const SizedBox(height: 16),
 
-          _buildRecentDocuments(context, recentDocs),
+          // Si hay query, mostramos resultados inline
+          if (_query.isNotEmpty)
+            results.when(
+              loading: () => const LoadingStateView(),
+              error: (_, __) => const ErrorStateView(
+                message: 'No pudimos ejecutar la búsqueda.',
+              ),
+              data: (items) {
+                if (items.isEmpty) {
+                  return const EmptyStateView(
+                    title: 'Sin resultados',
+                    message: 'Probá con otra palabra clave.',
+                  );
+                }
+
+                return Column(
+                  children: items
+                      .map(
+                        (result) => Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: SearchResultCard(
+                            result: result,
+                            onTap: () => context.goNamed(
+                              AppRouteNames.documentDetail,
+                              pathParameters: <String, String>{
+                                'documentId': result.doc.id,
+                              },
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                );
+              },
+            )
+          else ...[
+            _buildActions(context, actions),
+
+            const SizedBox(height: 32),
+
+            PageHeader(
+              title: 'Documentos recientes',
+              action: TextButton(
+                onPressed: () => context.goNamed(AppRouteNames.documentsExplorer),
+                child: const Text('Ver todos ›'),
+              ),
+            ),
+
+            const SizedBox(height: 16),
+
+            _buildRecentDocuments(context, recentDocs),
+          ],
         ],
       ),
     );

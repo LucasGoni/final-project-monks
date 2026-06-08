@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:monk_doc/shared/models/app_user.dart';
@@ -6,10 +7,11 @@ import 'package:monk_doc/shared/models/user_role.dart';
 import 'package:monk_doc/shared/providers/firebase_client_providers.dart';
 
 class SessionAuthService {
-  SessionAuthService(this._auth, this._firestore);
+  SessionAuthService(this._auth, this._firestore, this._functions);
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
+  final FirebaseFunctions _functions;
 
   Future<void> signInWithPassword({
     required String email,
@@ -20,6 +22,26 @@ class SessionAuthService {
 
   Future<void> logout() async {
     await _auth.signOut();
+  }
+
+  Future<void> bootstrapUserSession() async {
+    await _functions.httpsCallable('bootstrapUserSession').call();
+  }
+
+  Future<AppUser?> updateProfileName({
+    required String fullName,
+  }) async {
+    final callable = _functions.httpsCallable('updateProfile');
+    await callable.call(<String, dynamic>{
+      'fullName': fullName,
+    });
+
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) {
+      return null;
+    }
+
+    return loadUserProfile(uid);
   }
 
   Future<AppUser?> loadUserProfile(String uid) async {
@@ -58,5 +80,6 @@ final sessionAuthServiceProvider = Provider<SessionAuthService>((ref) {
   return SessionAuthService(
     ref.read(firebaseAuthProvider),
     ref.read(firebaseFirestoreProvider),
+    ref.read(firebaseFunctionsProvider),
   );
 });

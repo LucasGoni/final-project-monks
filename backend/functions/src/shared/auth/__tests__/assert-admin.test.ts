@@ -25,7 +25,7 @@ describe('assertAdmin', () => {
   it('should throw AppError if Firestore role is not admin', async () => {
     const mockAuth = { uid: 'test-uid', token: {} };
     const mockRequest = { auth: mockAuth } as unknown as CallableRequest;
-    const mockGet = jest.fn().mockResolvedValue({ data: () => ({ role: 'reader' }) });
+    const mockGet = jest.fn().mockResolvedValue({ data: () => ({ role: 'lector' }) });
     const mockDoc = jest.fn().mockReturnValue({ get: mockGet });
     const mockCollection = jest.fn().mockReturnValue({ doc: mockDoc });
 

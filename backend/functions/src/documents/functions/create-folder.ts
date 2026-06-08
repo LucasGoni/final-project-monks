@@ -1,18 +1,30 @@
 import { onCall, CallableRequest } from 'firebase-functions/v2/https';
 import * as admin from 'firebase-admin';
 import { getAdminFirestore } from '../../core/firebase/admin-app.js';
+import { assertAdmin } from '../../shared/auth/assert-admin.js';
 import { assertAuthenticated } from '../../shared/auth/assert-authenticated.js';
 import { AppError, toHttpsError } from '../../shared/errors/app-error.js';
 import { getUserFullName } from '../../shared/users/get-user-full-name.js';
-import { assertCanMutateNode, assertFolderNode } from './document-mutation-guards.js';
+import { canManageAnyDocument } from '../../shared/auth/user-role.js';
+import {
+  assertCanMutateNode,
+  assertFolderNode,
+  FolderScope,
+  resolveFolderScope,
+} from './document-mutation-guards.js';
+
+function normalizeFolderScope(value: unknown): FolderScope {
+  return value === 'shared' ? 'shared' : 'personal';
+}
 
 export async function createFolderLogic(request: CallableRequest): Promise<{ success: boolean }> {
   const auth = assertAuthenticated(request);
   const db = getAdminFirestore();
 
-  const { name, parentId = '' } = request.data as {
+  const { name, parentId = '', folderScope: requestedScope } = request.data as {
     name?: string;
     parentId?: string;
+    folderScope?: string;
   };
 
   const folderName = (name ?? '').trim();
@@ -21,13 +33,19 @@ export async function createFolderLogic(request: CallableRequest): Promise<{ suc
   }
 
   const parentFolderId = (parentId ?? '').trim();
+  let resolvedScope = normalizeFolderScope(requestedScope);
+
+  if (resolvedScope === 'shared') {
+    await assertAdmin(request);
+  }
+
   const displayName = (await getUserFullName(db, auth.uid)).trim() || auth.uid;
   const folderRef = db.collection('documents').doc();
 
   await db.runTransaction(async (tx) => {
     const userSnap = await tx.get(db.collection('users').doc(auth.uid));
     const userRole = userSnap.data()?.role ?? '';
-    const isAdmin = userRole === 'admin';
+    const canBypassOwnership = canManageAnyDocument(userRole);
 
     if (parentFolderId) {
       const parentRef = db.collection('documents').doc(parentFolderId);
@@ -43,7 +61,15 @@ export async function createFolderLogic(request: CallableRequest): Promise<{ suc
         throw new AppError('failed-precondition', 'La carpeta padre está eliminada');
       }
 
-      assertCanMutateNode(parent, auth.uid, isAdmin, 'No tenés permisos para usar esta carpeta');
+      const parentScope = resolveFolderScope(parent);
+      if (resolvedScope !== parentScope) {
+        throw new AppError(
+          'invalid-argument',
+          'El alcance de la carpeta debe coincidir con su carpeta padre',
+        );
+      }
+
+      assertCanMutateNode(parent, auth.uid, canBypassOwnership, 'No tenés permisos para usar esta carpeta');
     }
 
     tx.set(folderRef, {
@@ -51,6 +77,7 @@ export async function createFolderLogic(request: CallableRequest): Promise<{ suc
       title: folderName,
       isFolder: true,
       parentId: parentFolderId,
+      folderScope: resolvedScope,
       isDeleted: false,
       ownerId: auth.uid,
       ownerName: displayName,
@@ -77,4 +104,3 @@ export const createFolder = onCall(async (request) => {
     throw toHttpsError(error);
   }
 });
-

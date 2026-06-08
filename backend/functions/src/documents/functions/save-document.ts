@@ -4,6 +4,7 @@ import { getAdminFirestore } from "../../core/firebase/admin-app.js";
 import { assertAuthenticated } from "../../shared/auth/assert-authenticated.js";
 import { AppError, toHttpsError } from "../../shared/errors/app-error.js";
 import { getUserFullName } from "../../shared/users/get-user-full-name.js";
+import { canManageAnyDocument } from "../../shared/auth/user-role.js";
 
 export async function saveDocumentLogic(request: CallableRequest): Promise<{ success: boolean }> {
   const auth = assertAuthenticated(request);
@@ -38,9 +39,9 @@ export async function saveDocumentLogic(request: CallableRequest): Promise<{ suc
     const userSnap = await tx.get(db.collection("users").doc(auth.uid));
     const userRole = userSnap.data()?.role ?? "";
     const isOwner = doc.ownerId === auth.uid;
-    const isAdmin = userRole === "admin";
+    const canBypassOwnership = canManageAnyDocument(userRole);
 
-    if (!isOwner && !isAdmin) {
+    if (!isOwner && !canBypassOwnership) {
       throw new AppError("permission-denied", "No tenés permisos para editar este documento");
     }
 
@@ -51,7 +52,8 @@ export async function saveDocumentLogic(request: CallableRequest): Promise<{ suc
       throw new AppError("failed-precondition", "Documento en edición");
     }
 
-    let currentVersion = doc.versionNumber || 1;
+    let currentVersion =
+      typeof doc.versionNumber === "number" ? doc.versionNumber : 1;
     const match = (doc.versionLabel || "").match(/^v(\d+)/);
     if (!doc.versionNumber && match) {
       currentVersion = parseInt(match[1]);
@@ -59,6 +61,10 @@ export async function saveDocumentLogic(request: CallableRequest): Promise<{ suc
 
     const nextVersion = currentVersion + 1;
     const versionLabel = `v${nextVersion}.0`;
+    const baseVersionId =
+      typeof doc.publishedVersionId === "string" && doc.publishedVersionId.trim() !== ""
+        ? doc.publishedVersionId
+        : null;
 
     tx.set(versionRef, {
       id: versionRef.id,
@@ -67,6 +73,7 @@ export async function saveDocumentLogic(request: CallableRequest): Promise<{ suc
       markdownContent: markdown,
       authorUid: auth.uid,
       author: userName,
+      baseVersionId,
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
     });
 

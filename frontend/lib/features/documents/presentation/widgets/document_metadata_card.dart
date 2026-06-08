@@ -4,9 +4,18 @@ import 'package:monk_doc/core/widgets/status_chip.dart';
 import 'package:monk_doc/shared/models/document_detail.dart';
 
 class DocumentMetadataCard extends StatelessWidget {
-  const DocumentMetadataCard({required this.document, super.key});
+  const DocumentMetadataCard({
+    required this.document,
+    this.statusLabel,
+    this.versionLabel,
+    this.versionHelperText,
+    super.key,
+  });
 
   final DocumentDetail document;
+  final String? statusLabel;
+  final String? versionLabel;
+  final String? versionHelperText;
 
   @override
   Widget build(BuildContext context) {
@@ -21,14 +30,18 @@ class DocumentMetadataCard extends StatelessWidget {
         children: <Widget>[
           _MetadataItem(
             label: 'Estado',
-            valueWidget: StatusChip(document.status),
+            valueWidget: StatusChip(statusLabel ?? document.status),
           ),
           _MetadataItem(label: 'Categoria', value: document.category),
           _MetadataItem(
             label: 'Owner',
             value: document.ownerName.isEmpty ? 'Sin owner' : document.ownerName,
           ),
-          _MetadataItem(label: 'Version', value: document.versionLabel),
+          _MetadataItem(
+            label: 'Version',
+            value: versionLabel ?? document.versionLabel,
+            helperText: versionHelperText,
+          ),
           _MetadataItem(label: 'Ultima actualizacion', value: updatedLabel),
         ],
       ),
@@ -41,11 +54,13 @@ class _MetadataItem extends StatelessWidget {
     required this.label,
     this.value,
     this.valueWidget,
+    this.helperText,
   });
 
   final String label;
   final String? value;
   final Widget? valueWidget;
+  final String? helperText;
 
   @override
   Widget build(BuildContext context) {
@@ -57,6 +72,13 @@ class _MetadataItem extends StatelessWidget {
           Text(label, style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 8),
           valueWidget ?? Text(value ?? '-'),
+          if (helperText != null && helperText!.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              helperText!,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
         ],
       ),
     );

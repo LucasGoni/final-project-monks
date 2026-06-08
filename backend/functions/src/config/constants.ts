@@ -7,7 +7,7 @@ export const COLLECTIONS = {
 export const DEFAULT_WORKSPACE_ID = 'default';
 
 /// Define el rol inicial asignado a usuarios creados por email o Google.
-export const DEFAULT_ROLE = 'reader';
+export const DEFAULT_ROLE = 'lector';
 
 /// Define el estado inicial de acceso para usuarios nuevos.
 export const DEFAULT_STATUS = 'active';
