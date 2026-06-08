@@ -1,4 +1,3 @@
-/// Expone los nombres usados por GoRouter en toda la app.
 abstract final class AppRouteNames {
   static const splash = 'splash';
   static const login = 'login';
@@ -8,7 +7,6 @@ abstract final class AppRouteNames {
   static const dashboard = 'dashboard';
   static const documentsExplorer = 'documentsExplorer';
   static const documentDetail = 'documentDetail';
-  static const documentEditor = 'documentEditor';
   static const versionsHistory = 'versionsHistory';
   static const versionsCompare = 'versionsCompare';
   static const versionsRestore = 'versionsRestore';

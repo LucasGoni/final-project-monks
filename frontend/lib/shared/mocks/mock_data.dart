@@ -32,12 +32,6 @@ abstract final class MockData {
       description: 'Accedé a toda tu documentación.',
       iconKey: 'document',
     ),
-    DashboardItem(
-      id: 'search',
-      title: 'Buscar documentación',
-      description: 'Encontrá lo que necesitás.',
-      iconKey: 'search',
-    ),
   ];
 
   // ---------------------------------------------------------------------------
