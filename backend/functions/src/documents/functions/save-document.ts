@@ -51,7 +51,8 @@ export async function saveDocumentLogic(request: CallableRequest): Promise<{ suc
       throw new AppError("failed-precondition", "Documento en edición");
     }
 
-    let currentVersion = doc.versionNumber || 1;
+    let currentVersion =
+      typeof doc.versionNumber === "number" ? doc.versionNumber : 1;
     const match = (doc.versionLabel || "").match(/^v(\d+)/);
     if (!doc.versionNumber && match) {
       currentVersion = parseInt(match[1]);

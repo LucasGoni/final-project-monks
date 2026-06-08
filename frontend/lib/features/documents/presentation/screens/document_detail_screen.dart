@@ -12,8 +12,10 @@ import 'package:monk_doc/features/documents/presentation/widgets/document_metada
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/document_detail.dart';
 import 'package:monk_doc/shared/errors/review_already_pending_exception.dart';
+import 'package:monk_doc/shared/models/user_role.dart';
 import 'package:monk_doc/shared/providers/document_access_policy_provider.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
+import 'package:monk_doc/shared/models/document_version.dart';
 
 class DocumentDetailScreen extends ConsumerWidget {
   const DocumentDetailScreen({
@@ -54,10 +56,15 @@ class _DocumentView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final currentUser = ref.read(appSessionProvider).currentUser;
     final policy = ref.read(documentAccessPolicyProvider);
+    final versionsAsync = ref.watch(
+      firestoreDocumentVersionsProvider(document.id),
+    );
     final canEditNow = policy.canEditNow(document, currentUser);
     final canUnlock = policy.canUnlockDocument(document, currentUser);
     final isLockedByOther = policy.isLockedByOther(document, currentUser);
 
+    final isOwner = document.isOwnedBy(currentUser.id);
+    final canSeeWorkingCopy = isOwner || currentUser.role.canEditDocuments;
     final hasUnpublishedChanges =
         document.markdownContent.trim().isNotEmpty &&
         document.markdownContent.trim() !=
@@ -68,14 +75,35 @@ class _DocumentView extends ConsumerWidget {
         : 'Este documento tiene cambios sin publicar. Enviá el documento a revisión para que puedan aprobarlos.';
 
     ///////////////////////////////////////////////////////////////////////////////////////////////////////
-final isSharedView = !document.isOwnedBy(currentUser.id);
+    final isSharedView = !canSeeWorkingCopy;
 
-final contentToShow =
-    isSharedView
-        ? document.publishedMarkdownContent
-        : document.status == 'Publicado'
+    final contentToShow =
+        isSharedView
             ? document.publishedMarkdownContent
-            : document.markdownContent;
+            : hasUnpublishedChanges
+                ? document.markdownContent
+                : document.publishedMarkdownContent;
+
+    final publishedVersionLabel = versionsAsync.maybeWhen(
+      data: (versions) => _findPublishedVersionLabel(
+        versions,
+        document.publishedVersionId,
+      ),
+      orElse: () => null,
+    );
+    final isViewingWorkingCopy = canSeeWorkingCopy && hasUnpublishedChanges;
+    final statusLabel = isViewingWorkingCopy
+        ? 'Cambios sin publicar'
+        : document.status;
+    final visibleVersionLabel = isViewingWorkingCopy
+        ? document.versionLabel
+        : (publishedVersionLabel ?? document.versionLabel);
+    final versionHelperText = isViewingWorkingCopy
+        ? _buildVisibleVersionHelperText(
+            currentVersionLabel: document.versionLabel,
+            publishedVersionLabel: publishedVersionLabel,
+          )
+        : null;
 
 
     return ListView(
@@ -134,7 +162,12 @@ final contentToShow =
           ),
         const SizedBox(height: 20),
 
-        DocumentMetadataCard(document: document),
+        DocumentMetadataCard(
+          document: document,
+          statusLabel: statusLabel,
+          versionLabel: visibleVersionLabel,
+          versionHelperText: versionHelperText,
+        ),
 
         if (hasUnpublishedChanges) ...[
           const SizedBox(height: 16),
@@ -152,7 +185,12 @@ final contentToShow =
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    unpublishedChangesMessage,
+                    canSeeWorkingCopy
+                        ? _buildWorkingCopyMessage(
+                            currentVersionLabel: document.versionLabel,
+                            publishedVersionLabel: publishedVersionLabel,
+                          )
+                        : unpublishedChangesMessage,
                     style: const TextStyle(
                       color: Colors.orange,
                       fontWeight: FontWeight.w600,
@@ -272,6 +310,39 @@ DocumentMarkdownCard(
       ],
     );
   }
+}
+
+String? _findPublishedVersionLabel(
+  List<DocumentVersion> versions,
+  String? publishedVersionId,
+) {
+  if (publishedVersionId == null || publishedVersionId.isEmpty) {
+    return null;
+  }
+
+  for (final version in versions) {
+    if (version.id == publishedVersionId) {
+      return version.versionLabel;
+    }
+  }
+
+  return null;
+}
+
+String _buildWorkingCopyMessage({
+  required String currentVersionLabel,
+  required String? publishedVersionLabel,
+}) {
+  final publishedLabel = publishedVersionLabel ?? 'sin versión publicada';
+  return 'Cambios sin publicar. Estás viendo la versión de trabajo más reciente ($currentVersionLabel). Última versión publicada: $publishedLabel.';
+}
+
+String _buildVisibleVersionHelperText({
+  required String currentVersionLabel,
+  required String? publishedVersionLabel,
+}) {
+  final publishedLabel = publishedVersionLabel ?? 'sin versión publicada';
+  return 'Borrador actual: $currentVersionLabel. Última versión publicada: $publishedLabel.';
 }
 
 Future<void> _onSendToReview(

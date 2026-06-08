@@ -49,6 +49,22 @@ export async function sendDocumentToReviewLogic(request: CallableRequest): Promi
     }
 
     const reviewedVersion = reviewedVersionSnap.data() ?? {};
+    const reviewedVersionNumber =
+      typeof reviewedVersion.versionNumber === "number"
+        ? reviewedVersion.versionNumber
+        : null;
+    const reviewedVersionLabel =
+      typeof reviewedVersion.versionLabel === "string"
+        ? reviewedVersion.versionLabel.trim()
+        : "";
+
+    if (reviewedVersionNumber === 0 || reviewedVersionLabel === "v0.0") {
+      throw new AppError(
+        "failed-precondition",
+        "El documento todavía no tiene una versión con contenido para enviar a revisión. Guardá los cambios antes de enviarlo.",
+      );
+    }
+
     const publishedVersionId =
       typeof doc.publishedVersionId === "string" && doc.publishedVersionId.trim() !== ""
         ? doc.publishedVersionId

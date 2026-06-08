@@ -57,7 +57,8 @@ describe("document creation callables", () => {
       updatedBy: "Ana García",
       status: "Borrador",
       currentVersionId: "ver-1",
-      versionNumber: 1,
+      versionNumber: 0,
+      versionLabel: "v0.0",
     });
     expect(mockTx.set).toHaveBeenCalledTimes(2);
   });
@@ -80,6 +81,8 @@ describe("document creation callables", () => {
       ownerName: "Ana García",
       status: "Borrador",
       currentVersionId: "ver-1",
+      versionNumber: 0,
+      versionLabel: "v0.0",
     });
   });
 
@@ -87,4 +90,3 @@ describe("document creation callables", () => {
     await expect(createDocumentLogic(makeRequest({}))).rejects.toThrow(AppError);
   });
 });
-

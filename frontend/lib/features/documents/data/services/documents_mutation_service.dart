@@ -119,7 +119,7 @@ class DocumentsMutationService {
   }) async {
     final now = Timestamp.now();
     final docRef = _firestore.collection('documents').doc();
-    const initialVersionLabel = 'v1.0';
+    const initialVersionLabel = 'v0.0';
 
     final detail = DocumentDetail(
       id: docRef.id,
@@ -142,7 +142,7 @@ class DocumentsMutationService {
 
     batch.set(docRef, {
       ...detail.toFirestore(),
-      'versionNumber': 1,
+      'versionNumber': 0,
       'versionLabel': initialVersionLabel,
       'currentVersionId': initialVersionRef.id,
       'publishedVersionId': null,
@@ -157,7 +157,7 @@ class DocumentsMutationService {
 
     batch.set(initialVersionRef, {
       'id': initialVersionRef.id,
-      'versionNumber': 1,
+      'versionNumber': 0,
       'versionLabel': initialVersionLabel,
       'markdownContent': detail.markdownContent,
       'author': ownerName,
@@ -180,7 +180,7 @@ class DocumentsMutationService {
   }) async {
     final now = Timestamp.now();
     final docRef = _firestore.collection('documents').doc();
-    const initialVersionLabel = 'v1.0';
+    const initialVersionLabel = 'v0.0';
 
     final detail = DocumentDetail(
       id: docRef.id,
@@ -203,7 +203,7 @@ class DocumentsMutationService {
 
     batch.set(docRef, {
       ...detail.toFirestore(),
-      'versionNumber': 1,
+      'versionNumber': 0,
       'versionLabel': initialVersionLabel,
       'currentVersionId': initialVersionRef.id,
       'publishedVersionId': null,
@@ -218,7 +218,7 @@ class DocumentsMutationService {
 
     batch.set(initialVersionRef, {
       'id': initialVersionRef.id,
-      'versionNumber': 1,
+      'versionNumber': 0,
       'versionLabel': initialVersionLabel,
       'markdownContent': markdownContent,
       'author': ownerName,
