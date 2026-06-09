@@ -38,3 +38,8 @@ build/
 backend/functions/lib/
 backend/functions/node_modules/
 node_modules/
+
+# Environment files
+.env
+.env.*
+!.env.example
