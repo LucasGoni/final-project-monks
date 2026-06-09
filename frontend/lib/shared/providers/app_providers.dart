@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:monk_doc/shared/domain/document_access_policy.dart';
 import 'package:monk_doc/core/utils/mock_async.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
-import 'package:monk_doc/shared/mocks/mock_data.dart';
 import 'package:monk_doc/features/auth/data/services/session_auth_service.dart';
 import 'package:monk_doc/features/auth/data/services/user_admin_service.dart';
 import 'package:monk_doc/shared/models/app_user.dart';
@@ -67,18 +66,32 @@ class AppSessionState {
   factory AppSessionState.initial({bool isAuthenticated = false}) {
     return AppSessionState(
       isAuthenticated: isAuthenticated,
-      currentUser: MockData.currentUser,
-      dashboardActions: MockData.dashboardActions,
-      documentTree: MockData.documentTree,
-      documentListing: MockData.documentListing,
-      recentDocuments: MockData.recentDocuments,
-      documents: {MockData.documentDetail.id: MockData.documentDetail},
-      documentVersions: {MockData.documentDetail.id: MockData.versions},
-      pendingReviews: MockData.pendingReviewRequests,
-      submittedReviews: MockData.submittedReviewRequests,
-      completedReviews: MockData.completedReviewRequests,
-      roles: MockData.roles,
-      settings: MockData.settings,
+      currentUser: const AppUser(
+        id: '',
+        email: '',
+        fullName: '',
+        initials: '',
+        role: '',
+        memberSince: '',
+      ),
+      dashboardActions: const <DashboardItem>[
+        DashboardItem(
+          id: 'docs',
+          title: 'Mis documentos',
+          description: 'Accedé a toda tu documentación.',
+          iconKey: 'document',
+        ),
+      ],
+      documentTree: const [],
+      documentListing: const [],
+      recentDocuments: const [],
+      documents: const {},
+      documentVersions: const {},
+      pendingReviews: const [],
+      submittedReviews: const [],
+      completedReviews: const [],
+      roles: const [],
+      settings: const [],
     );
   }
 
@@ -486,61 +499,12 @@ final appSessionProvider =
       AppSessionController.new,
     );
 
-final documentDetailProvider =
-    FutureProvider.family<
-      DocumentDetail,
-      ({String id, UiStateVariant variant})
-    >((ref, args) {
-      final session = ref.watch(appSessionProvider);
-      return resolveMockState(
-        variant: args.variant,
-        success: () => session.documents[args.id] ?? MockData.documentDetail,
-        empty: () => session.documents[args.id] ?? MockData.documentDetail,
-      );
-    });
-
-final editableDocumentProvider =
-    FutureProvider.family<
-      DocumentDetail,
-      ({String id, UiStateVariant variant})
-    >((ref, args) {
-      final session = ref.watch(appSessionProvider);
-      return resolveMockState(
-        variant: args.variant,
-        success: () => session.documents[args.id] ?? MockData.documentDetail,
-        empty: () => session.documents[args.id] ?? MockData.documentDetail,
-      );
-    });
-
-final versionsProvider =
-    FutureProvider.family<
-      List<DocumentVersion>,
-      ({String id, UiStateVariant variant})
-    >((ref, args) {
-      final session = ref.watch(appSessionProvider);
-      return resolveMockState(
-        variant: args.variant,
-        success: () => session.documentVersions[args.id] ?? const [],
-        empty: () => const [],
-      );
-    });
-
 final settingsItemsProvider =
     FutureProvider.family<List<SettingsItem>, UiStateVariant>((ref, variant) {
       final session = ref.watch(appSessionProvider);
       return resolveMockState(
         variant: variant,
         success: () => session.settings,
-        empty: () => const [],
-      );
-    });
-
-final rolesProvider =
-    FutureProvider.family<List<RolePermission>, UiStateVariant>((ref, variant) {
-      final session = ref.watch(appSessionProvider);
-      return resolveMockState(
-        variant: variant,
-        success: () => session.roles,
         empty: () => const [],
       );
     });
@@ -569,24 +533,3 @@ final dashboardActionsProvider =
       );
     });
 
-final recentDocumentsProvider =
-    FutureProvider.family<List<DocumentNode>, UiStateVariant>((ref, variant) {
-      final session = ref.watch(appSessionProvider);
-
-      return resolveMockState<List<DocumentNode>>(
-        variant: variant,
-        success: () => session.recentDocuments,
-        empty: () => const <DocumentNode>[],
-      );
-    });
-
-final documentListingProvider =
-    FutureProvider.family<List<DocumentNode>, UiStateVariant>((ref, variant) {
-      final session = ref.watch(appSessionProvider);
-
-      return resolveMockState<List<DocumentNode>>(
-        variant: variant,
-        success: () => session.documentListing,
-        empty: () => const <DocumentNode>[],
-      );
-    });

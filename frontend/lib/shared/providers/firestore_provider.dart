@@ -345,7 +345,11 @@ final recentDocumentsFirestoreProvider = StreamProvider<List<DocumentNode>>((
   ref,
 ) {
   final firestore = ref.read(firebaseFirestoreProvider);
-  final currentUid = ref.read(firebaseAuthProvider).currentUser?.uid;
+  final currentUid = ref.watch(firebaseAuthStateProvider).valueOrNull?.uid;
+
+  if (currentUid == null) {
+    return Stream<List<DocumentNode>>.value(const []);
+  }
 
   return firestore
       .collection('documents')
