@@ -10,7 +10,8 @@ Repositorio del MVP de MonkDoc dividido por capas:
 ```bash
 cd frontend
 flutter pub get
-flutter run -d chrome
+cp .env.example .env
+flutter run -d chrome --dart-define-from-file=.env
 ```
 
 ## Estado actual

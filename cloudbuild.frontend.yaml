@@ -2,8 +2,17 @@
 #
 # Triggers on push to `main` when files under frontend/ change.
 # Steps (sequential):
-#   1. flutter pub get + flutter build web --release
+#   1. flutter pub get + build web with Firebase config from trigger substitutions
 #   2. gcloud app deploy → App Engine Standard
+#
+# Required trigger substitutions:
+#   _FIREBASE_WEB_API_KEY
+#   _FIREBASE_WEB_APP_ID
+#   _FIREBASE_WEB_MESSAGING_SENDER_ID
+#   _FIREBASE_WEB_PROJECT_ID
+#   _FIREBASE_WEB_AUTH_DOMAIN
+#   _FIREBASE_WEB_STORAGE_BUCKET
+#   _FIREBASE_WEB_MEASUREMENT_ID
 #
 # Required roles on the Cloud Build SA (<project-number>@cloudbuild.gserviceaccount.com):
 #   roles/appengine.deployer
@@ -23,7 +32,18 @@ steps:
     entrypoint: bash
     args:
       - '-c'
-      - 'flutter pub get && flutter build web --release'
+      - |-
+        flutter pub get
+        cat > .env <<'EOF'
+        FIREBASE_WEB_API_KEY=${_FIREBASE_WEB_API_KEY}
+        FIREBASE_WEB_APP_ID=${_FIREBASE_WEB_APP_ID}
+        FIREBASE_WEB_MESSAGING_SENDER_ID=${_FIREBASE_WEB_MESSAGING_SENDER_ID}
+        FIREBASE_WEB_PROJECT_ID=${_FIREBASE_WEB_PROJECT_ID}
+        FIREBASE_WEB_AUTH_DOMAIN=${_FIREBASE_WEB_AUTH_DOMAIN}
+        FIREBASE_WEB_STORAGE_BUCKET=${_FIREBASE_WEB_STORAGE_BUCKET}
+        FIREBASE_WEB_MEASUREMENT_ID=${_FIREBASE_WEB_MEASUREMENT_ID}
+        EOF
+        flutter build web --release --dart-define-from-file=.env
 
   # ── Step 2: Deploy to App Engine Standard ────────────────────────────────────
   # app.yaml lives in frontend/ and references build/web/ (relative to frontend/).
