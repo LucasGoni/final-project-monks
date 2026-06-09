@@ -40,6 +40,13 @@ enum UserRole {
 extension UserRoleX on String {
   UserRole? get asUserRole => UserRole.fromStoredValue(this);
   bool get isAdminRole => asUserRole == UserRole.admin;
+  bool get canCreateOwnDocuments {
+    final role = asUserRole;
+    return role == UserRole.admin ||
+        role == UserRole.editor ||
+        role == UserRole.lector;
+  }
+
   bool get canEditDocuments {
     final role = asUserRole;
     return role == UserRole.admin || role == UserRole.editor;
