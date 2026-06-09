@@ -5,18 +5,20 @@ import 'package:monk_doc/main.dart';
 import 'package:monk_doc/shared/models/app_user.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 
+const _kTestUser = AppUser(
+  id: 'user-1',
+  email: 'user@example.com',
+  fullName: 'Test User',
+  initials: 'TU',
+  role: 'editor',
+  memberSince: '2025',
+);
+
 class _AuthenticatedSessionController extends AppSessionController {
   @override
   AppSessionState build() {
     return AppSessionState.initial(isAuthenticated: true).copyWith(
-      currentUser: const AppUser(
-        id: 'user-1',
-        email: 'user@example.com',
-        fullName: 'Test User',
-        initials: 'TU',
-        role: 'editor',
-        memberSince: '2025',
-      ),
+      currentUser: _kTestUser,
     );
   }
 
@@ -51,15 +53,25 @@ Future<void> _bootApp(
     tester.view.resetDevicePixelRatio();
   });
 
+  final overrides = <Override>[
+    appSessionProvider.overrideWith(
+      authenticated
+          ? _AuthenticatedSessionController.new
+          : _UnauthenticatedSessionController.new,
+    ),
+  ];
+
+  if (authenticated) {
+    overrides.add(
+      firestoreCurrentUserProvider.overrideWith(
+        (ref) => Stream.value(_kTestUser),
+      ),
+    );
+  }
+
   await tester.pumpWidget(
     ProviderScope(
-      overrides: <Override>[
-        appSessionProvider.overrideWith(
-          authenticated
-              ? _AuthenticatedSessionController.new
-              : _UnauthenticatedSessionController.new,
-        ),
-      ],
+      overrides: overrides,
       child: const MonkDocApp(),
     ),
   );
