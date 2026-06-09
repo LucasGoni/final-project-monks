@@ -10,7 +10,7 @@ import 'package:monk_doc/shared/models/review_request.dart';
 import 'package:monk_doc/shared/models/search_result_item.dart';
 import 'package:monk_doc/shared/models/user_role.dart';
 import 'package:monk_doc/shared/providers/firebase_client_providers.dart';
-import 'package:monk_doc/shared/utils/timestamp_utils.dart';
+import 'package:monk_doc/core/utils/date_utils.dart';
 
 final firebaseAuthStateProvider = StreamProvider<User?>((ref) {
   return ref.read(firebaseAuthProvider).authStateChanges();
@@ -32,14 +32,21 @@ final firestoreCurrentUserProvider = StreamProvider<AppUser?>((ref) {
     final data = doc.data() ?? <String, dynamic>{};
     final fullName = (data['fullName'] ?? '').toString();
 
-    return AppUser(
-      id: doc.id,
-      email: (data['email'] ?? '').toString(),
-      fullName: fullName,
-      initials: (data['initials'] ?? _buildInitials(fullName)).toString(),
-      role: UserRole.normalizeStoredValue((data['role'] ?? '').toString()),
-      memberSince: (data['memberSince'] ?? '').toString(),
-    );
+
+final createdAt = data['createdAt'];
+
+return AppUser(
+  id: doc.id,
+  email: (data['email'] ?? '').toString(),
+  fullName: fullName,
+  initials: (data['initials'] ?? _buildInitials(fullName)).toString(),
+  role: UserRole.normalizeStoredValue((data['role'] ?? '').toString()),
+  memberSince: createdAt is Timestamp
+      ? formatTimestamp(createdAt.toDate())
+      : '',
+);
+
+
   });
 });
 
@@ -140,10 +147,6 @@ final firestoreDocumentsByParentProvider =
       });
 });
 
-String _normalizeStoredRole(dynamic value) {
-  return UserRole.normalizeStoredValue((value ?? '').toString());
-}
-
 final usersProvider = StreamProvider<List<AppUser>>((ref) {
   final firestore = ref.read(firebaseFirestoreProvider);
 
@@ -158,15 +161,20 @@ final usersProvider = StreamProvider<List<AppUser>>((ref) {
           if (status != 'active' || email.isEmpty || fullName.isEmpty) {
             return null;
           }
+       
+final createdAt = data['createdAt'];
 
-          return AppUser(
-            id: doc.id,
-            email: email,
-            fullName: fullName,
-            initials: (data['initials'] ?? _buildInitials(fullName)).toString(),
-            role: _normalizeStoredRole(data['role']),
-            memberSince: (data['memberSince'] ?? '').toString(),
-          );
+return AppUser(
+  id: doc.id,
+  email: (data['email'] ?? '').toString(),
+  fullName: fullName,
+  initials: (data['initials'] ?? _buildInitials(fullName)).toString(),
+  role: UserRole.normalizeStoredValue((data['role'] ?? '').toString()),
+  memberSince: createdAt is Timestamp
+      ? formatTimestamp(createdAt.toDate())
+      : '',
+);
+
         })
         .whereType<AppUser>()
         .toList()

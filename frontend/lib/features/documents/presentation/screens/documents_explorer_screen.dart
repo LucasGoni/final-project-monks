@@ -110,11 +110,12 @@ class _DocumentsExplorerScreenState
     );
     final currentUser = ref.watch(firestoreCurrentUserProvider).valueOrNull;
     final isAdmin = currentUser?.role.isAdminRole ?? false;
-    final canEditDocuments = currentUser?.role.canEditDocuments ?? false;
+    final canCreateOwnDocuments =
+        currentUser?.role.canCreateOwnDocuments ?? false;
     final isSharedTab = _filter == DocumentFilter.shared;
     final showCreateFolder = !isSharedTab || isAdmin;
-    final showCreateDocument = !isSharedTab && canEditDocuments;
-    final showUploadMarkdown = !isSharedTab && canEditDocuments;
+    final showCreateDocument = !isSharedTab && canCreateOwnDocuments;
+    final showUploadMarkdown = !isSharedTab && canCreateOwnDocuments;
     final canManageFolder = _canManageCurrentFolder(isAdmin);
 
     return PageContainer(
