@@ -5,6 +5,8 @@ import { toHttpsError } from '../../shared/errors/app-error.js';
 import { getUserFullName } from '../../shared/users/get-user-full-name.js';
 import { createDocumentRecord } from './create-document.shared.js';
 
+// Cloud Function para crear documentos nuevos desde la aplicación
+// Valida autenticación y delega la creación real a createDocumentRecord
 export async function createDocumentLogic(request: CallableRequest) {
   const auth = assertAuthenticated(request);
   const db = getAdminFirestore();

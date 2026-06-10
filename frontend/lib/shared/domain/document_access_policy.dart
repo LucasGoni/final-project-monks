@@ -2,10 +2,7 @@ import 'package:monk_doc/shared/models/app_user.dart';
 import 'package:monk_doc/shared/models/document_detail.dart';
 import 'package:monk_doc/shared/models/user_role.dart';
 
-/// Encapsula reglas puras de acceso sobre documentos.
-///
-/// Mantener estas decisiones fuera de las pantallas ayuda a que la UI solo
-/// renderice y dispare acciones, sin repetir reglas de negocio.
+// Encapsula reglas de acceso sobre documentos
 class DocumentAccessPolicy {
   const DocumentAccessPolicy();
 

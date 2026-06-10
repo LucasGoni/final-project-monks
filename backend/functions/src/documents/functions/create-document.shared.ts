@@ -3,6 +3,8 @@ import type { Firestore } from 'firebase-admin/firestore';
 import { AppError } from '../../shared/errors/app-error.js';
 import { assertCanMutateNode, resolveFolderScope } from './document-mutation-guards.js';
 
+// Lógica compartida para la creación de documentos
+// Reutilizada por distintas Cloud Functions que generan documentos
 export type DocumentResponsePayload = {
   id: string;
   title: string;

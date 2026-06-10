@@ -16,6 +16,10 @@ import 'package:monk_doc/shared/providers/app_providers.dart';
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 
+
+// Explorar documentos //Crear documentos //Crear carpetas
+//Mover documentos //Buscar documentos //Subir archivos Markdown
+
 class DocumentsExplorerScreen extends ConsumerStatefulWidget {
   const DocumentsExplorerScreen({required this.variant, super.key});
 
@@ -26,14 +30,14 @@ class DocumentsExplorerScreen extends ConsumerStatefulWidget {
       _DocumentsExplorerScreenState();
 }
 
-enum DocumentFilter { mine, shared }
+enum DocumentFilter { mine, shared } // Filtros para documentos propios y compartidos
 
 class _DocumentsExplorerScreenState
     extends ConsumerState<DocumentsExplorerScreen> {
   DocumentFilter _filter = DocumentFilter.mine;
   String _query = '';
 
-  final List<DocumentNode> _folderStack = [];
+  final List<DocumentNode> _folderStack = []; // Representa la navegación por carpetas
 
   String get currentFolderId =>
       _folderStack.isEmpty ? '' : _folderStack.last.id;
@@ -41,6 +45,7 @@ class _DocumentsExplorerScreenState
   String? get currentFolderName =>
       _folderStack.isEmpty ? null : _folderStack.last.name;
 
+  // Filtra qué mostrar, Mis doccs (cosas porpias), compartidos (cosas publicadas) 
   List<DocumentNode> _filterItems(
     List<DocumentNode> items,
     String? currentUid,
@@ -61,6 +66,7 @@ class _DocumentsExplorerScreenState
     }).toList();
   }
 
+  // Verifica si el usuario puede gestionar la carpeta actual
   bool _canManageCurrentFolder(bool isAdmin) {
     if (_folderStack.isEmpty) return false;
     final folder = _folderStack.last;
@@ -78,6 +84,7 @@ class _DocumentsExplorerScreenState
     return sortedItems;
   }
 
+  // Libera el bloqueo si expiró
   void _releaseLockIfNeeded(DocumentNode node) {
     if (!node.isLockExpired) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -86,6 +93,7 @@ class _DocumentsExplorerScreenState
     });
   }
 
+  // Cuando el usuario hace click, si es carpeta entra a la carpeta, si es documento abre el documento
   void _openNode(BuildContext context, DocumentNode node) {
     if (node.isFolder) {
       setState(() {
@@ -104,6 +112,7 @@ class _DocumentsExplorerScreenState
   }
 
   @override
+  // Construye la UI de la pantalla
   Widget build(BuildContext context) {
     final listing = ref.watch(
       firestoreDocumentsByParentProvider(currentFolderId),
@@ -267,6 +276,7 @@ class _DocumentsExplorerScreenState
     );
   }
 
+  // Muestra la lista de documentos y carpetas
   Widget _buildListing(AsyncValue<List<DocumentNode>> listing) {
     return listing.when(
       data: (items) {
@@ -390,7 +400,7 @@ class _DocumentsExplorerScreenState
               );
             }
 
-            return DragTarget<String>(
+            return DragTarget<String>( // permite arrastrar y soltar documentos en carpetas
               onWillAcceptWithDetails: (_) => true,
               onAcceptWithDetails: (details) async {
                 await ref
@@ -422,7 +432,7 @@ class _DocumentsExplorerScreenState
         if (currentFolderId.isNotEmpty) {
           return Column(
             children: [
-              DragTarget<DocumentNode>(
+              DragTarget<DocumentNode>( // permite arrastrar y soltar carpetas en la raíz
                 onWillAcceptWithDetails: (details) {
                   return !details.data.isFolder;
                 },
@@ -477,6 +487,7 @@ class _DocumentsExplorerScreenState
     );
   }
 
+  // Muestra una ventana de confirmación antes de eliminar una carpeta
   Future<void> _showDeleteFolderDialog(BuildContext context) async {
     if (_folderStack.isEmpty) return;
     final folder = _folderStack.last;
@@ -522,6 +533,7 @@ class _DocumentsExplorerScreenState
     );
   }
 
+  // Muestra una ventana de confirmación antes de renombrar una carpeta
   Future<void> _showRenameFolderDialog(
     BuildContext context,
     DocumentNode folder,
@@ -584,6 +596,7 @@ class _DocumentsExplorerScreenState
     );
   }
 
+  // Muestra una ventana de creación de carpeta
   Future<void> _showCreateFolderDialog(BuildContext context) {
     final controller = TextEditingController();
 
@@ -651,6 +664,7 @@ class _DocumentsExplorerScreenState
     );
   }
 
+  // Muestra una ventana de creación de documento
   Future<void> _showCreateDocumentDialog(BuildContext context) {
     final controller = TextEditingController();
 
@@ -725,6 +739,7 @@ class _DocumentsExplorerScreenState
     );
   }
 
+  // Muestra una ventana de subida de archivo Markdown
   Future<void> _uploadMarkdownFile(BuildContext context) async {
     try {
       final result = await FilePicker.platform.pickFiles(

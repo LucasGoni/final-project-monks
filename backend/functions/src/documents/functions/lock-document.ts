@@ -6,6 +6,8 @@ import { AppError, toHttpsError } from "../../shared/errors/app-error.js";
 import { getUserFullName } from "../../shared/users/get-user-full-name.js";
 import { canManageAnyDocument } from "../../shared/auth/user-role.js";
 
+// Bloquea un documento cuando un usuario entra en modo edición
+// Registra quién lo está editando y cuándo comenzó el bloqueo
 export async function lockDocumentLogic(request: CallableRequest): Promise<{ success: boolean }> {
   const auth = assertAuthenticated(request);
   const db = getAdminFirestore();

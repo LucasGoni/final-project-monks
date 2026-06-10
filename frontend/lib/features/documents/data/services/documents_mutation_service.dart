@@ -6,10 +6,10 @@ import 'package:monk_doc/shared/providers/firebase_client_providers.dart';
 
 class DocumentsMutationService {
   DocumentsMutationService(this._functions);
-
+  // Para funcionar, esta clase necesita Firebase Fx (Cloud Fx)
   final FirebaseFunctions _functions;
 
-  /// ✅ NORMALIZACIÓN (🔥 CLAVE)
+  // Normalizacion de texto para evitar problemas de formato
   String _normalize(String text) {
     return text
         .trim()
@@ -17,6 +17,7 @@ class DocumentsMutationService {
         .replaceAll(RegExp(r'\n{3,}'), '\n\n');
   }
 
+  // Convierte la respuesta de Firebase a un objeto DocumentDetail
   DocumentDetail _documentFromResponse(Map<dynamic, dynamic> raw) {
     final createdAtMillis = (raw['createdAtMillis'] as num?)?.toInt() ?? 0;
     final updatedAtMillis = (raw['updatedAtMillis'] as num?)?.toInt() ?? 0;
@@ -45,7 +46,7 @@ class DocumentsMutationService {
     );
   }
 
-  /// ✅ SAVE + UNLOCK (usa misma CF unificada)
+  // Guarda y desbloquea el documento
   Future<void> saveDocumentAndUnlock({
     required String documentId,
     required String markdown,
@@ -56,7 +57,7 @@ class DocumentsMutationService {
 
     final payload = <String, dynamic>{
       'documentId': documentId,
-      'markdown': _normalize(markdown), // ✅ normalizado
+      'markdown': _normalize(markdown), 
       'releaseLock': true,
     };
 
@@ -71,7 +72,7 @@ class DocumentsMutationService {
     await callable.call(payload);
   }
 
-  /// ✅ SAVE SIN UNLOCK
+  // Guarda el documento sin desbloquear (caso alternativo por ahora lo ideal es saveDocumentAndUnlock)
   Future<void> saveDocument({
     required String documentId,
     required String markdown,
@@ -82,7 +83,7 @@ class DocumentsMutationService {
 
     final payload = <String, dynamic>{
       'documentId': documentId,
-      'markdown': _normalize(markdown), // ✅ normalizado
+      'markdown': _normalize(markdown),
       'releaseLock': false,
     };
 
@@ -97,28 +98,28 @@ class DocumentsMutationService {
     await callable.call(payload);
   }
 
-  /// 🔓 unlock manual
+  // Desbloquea el documento manualmente
   Future<void> unlockDocument({required String documentId}) async {
     await _functions.httpsCallable('unlockDocument').call({
       'documentId': documentId,
     });
   }
 
-  /// 🔒 lock manual
+  // Bloquea el documento 
   Future<void> lockDocument({required String documentId}) async {
     await _functions.httpsCallable('lockDocument').call({
       'documentId': documentId,
     });
   }
 
-  /// 🗑️ delete
+  // Elimina el documento
   Future<void> deleteDocument(String documentId) async {
     await _functions.httpsCallable('deleteDocument').call({
       'documentId': documentId,
     });
   }
 
-  /// ♻️ restore version
+  // Restaura una version del documento
   Future<void> restoreDocumentVersion({
     required String documentId,
     required String versionId,
@@ -129,7 +130,7 @@ class DocumentsMutationService {
     });
   }
 
-  /// 📁 move
+  // Mueve el documento a una carpeta
   Future<void> moveDocumentToFolder({
     required String documentId,
     required String folderId,
@@ -142,7 +143,7 @@ class DocumentsMutationService {
     });
   }
 
-  /// 📁 create folder
+  // Crea una carpeta
   Future<void> createFolder({
     required String name,
     required String parentId,
@@ -155,14 +156,14 @@ class DocumentsMutationService {
     });
   }
 
-  /// 🗑️ delete empty folder
+  // Elimina una carpeta vacia (por ahora solo se puede eliminar una carpeta vacia)
   Future<void> deleteFolder({required String folderId}) async {
     await _functions.httpsCallable('deleteFolder').call({
       'folderId': folderId,
     });
   }
 
-  /// ✏️ rename folder
+  // Renombra una carpeta
   Future<void> renameFolder({
     required String folderId,
     required String newName,
@@ -173,13 +174,13 @@ class DocumentsMutationService {
     });
   }
 
-  /// 📄 create document
+  // Crea un documento
   Future<DocumentDetail> createDocument({
     required String name,
-    String parentId = '',
-    String category = 'Documentación',
+    String parentId = '', //carpeta donde se va a crear
+    String category = 'Documentación', // categoría por defecto
   }) async {
-    final callable = _functions.httpsCallable('createDocument');
+    final callable = _functions.httpsCallable('createDocument'); //llamamos a la Cloud Fx
     final response = await callable.call(<String, dynamic>{
       'name': name,
       'parentId': parentId,
@@ -193,7 +194,7 @@ class DocumentsMutationService {
     );
   }
 
-  /// 📄 create desde markdown file
+  // Crea un documento desde un archivo markdown
   Future<DocumentDetail> createDocumentFromMarkdownFile({
     required String name,
     required String markdownContent,
@@ -216,6 +217,7 @@ class DocumentsMutationService {
   }
 }
 
+// conecta el servicio con Riverpod que lo usa el provider para que cualquier pantalla pueda usar DocumentsMutationService
 final documentsMutationServiceProvider =
     Provider<DocumentsMutationService>((ref) {
   return DocumentsMutationService(ref.read(firebaseFunctionsProvider));

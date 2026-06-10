@@ -11,6 +11,8 @@ import {
   resolveFolderScope,
 } from './document-mutation-guards.js';
 
+// Elimina carpetas del árbol documental
+// Solo permite borrar carpetas vacías y respeta las reglas de ownership y administración
 export async function deleteFolderLogic(request: CallableRequest): Promise<{ success: boolean }> {
   const auth = assertAuthenticated(request);
   const db = getAdminFirestore();

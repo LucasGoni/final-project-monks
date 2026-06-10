@@ -4,6 +4,8 @@ import { getAdminFirestore } from "../../core/firebase/admin-app.js";
 import { assertAuthenticated } from "../../shared/auth/assert-authenticated.js";
 import { AppError, toHttpsError } from "../../shared/errors/app-error.js";
 
+// Permite quitar el bloqueo de un documento
+// Verifica permisos y actualiza el estado del lock en Firestore
 export async function unlockDocumentLogic(request: CallableRequest): Promise<{ success: boolean }> {
   const auth = assertAuthenticated(request);
   const db = getAdminFirestore();

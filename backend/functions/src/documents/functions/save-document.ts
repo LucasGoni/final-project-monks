@@ -6,6 +6,8 @@ import { AppError, toHttpsError } from "../../shared/errors/app-error.js";
 import { getUserFullName } from "../../shared/users/get-user-full-name.js";
 import { canManageAnyDocument } from "../../shared/auth/user-role.js";
 
+// Persiste los cambios realizados sobre un documento.
+// Mantiene el historial creando una nueva versión en cada guardado.
 export async function saveDocumentLogic(request: CallableRequest): Promise<{ success: boolean }> {
   const auth = assertAuthenticated(request);
   const db = getAdminFirestore();

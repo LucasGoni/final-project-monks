@@ -3,8 +3,7 @@ import 'package:monk_doc/core/theme/app_colors.dart';
 import 'package:monk_doc/core/widgets/app_card.dart';
 import 'package:monk_doc/shared/models/document_node.dart';
 
-/// Renderiza el panel izquierdo del explorador documental.
-class DocumentTreePanel extends StatelessWidget {
+/// Este file no se utiliza es para eliminar 
   const DocumentTreePanel({
     required this.tree,
     required this.onCreateFolder,

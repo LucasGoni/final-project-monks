@@ -1,7 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Reúne el contenido y metadatos necesarios para ver y editar un documento.
-/// ✅ Representa 1:1 el esquema real del documento en Firestore.
 class DocumentDetail {
   const DocumentDetail({
     required this.id,
@@ -20,7 +19,7 @@ class DocumentDetail {
     this.publishedMarkdownContent = '',
     this.publishedVersionId,
 
-    // 🔒 Lock de edición
+    // Lock de edición
     this.isLocked = false,
     this.lockedByUserId,
     this.lockedByFullName,
@@ -43,16 +42,15 @@ class DocumentDetail {
   final String publishedMarkdownContent;
   final String? publishedVersionId;
 
-  // 🔒 Estado de edición
+  // Estado de edición
   final bool isLocked;
   final String? lockedByUserId;
   final String? lockedByFullName;
   final Timestamp? lockedAt;
 
-  // ---------------------------------------------------------------------------
-  // 🔄 Firestore mapping
-  // ---------------------------------------------------------------------------
-
+  // Firestore mapping
+  
+  // convierte un documento de firestore a un DocumentDetail
   factory DocumentDetail.fromFirestore(
     DocumentSnapshot<Map<String, dynamic>> snapshot,
   ) {
@@ -75,7 +73,7 @@ class DocumentDetail {
       publishedMarkdownContent: data['publishedMarkdownContent'] as String? ?? '',
       publishedVersionId: data['publishedVersionId'] as String?,
 
-      // 🔒 Lock
+      // Lock
       isLocked: data['isLocked'] as bool? ?? false,
       lockedByUserId: data['lockedByUserId'] as String?,
       lockedByFullName: data['lockedByFullName'] as String?,
@@ -100,7 +98,7 @@ class DocumentDetail {
       'publishedMarkdownContent': publishedMarkdownContent,
       'publishedVersionId': publishedVersionId,
 
-      // 🔒 Lock
+      // Lock
       'isLocked': isLocked,
       'lockedByUserId': lockedByUserId,
       'lockedByFullName': lockedByFullName,
@@ -108,10 +106,7 @@ class DocumentDetail {
     };
   }
 
-  // ---------------------------------------------------------------------------
-  // 🧬 Inmutabilidad
-  // ---------------------------------------------------------------------------
-
+  // Inmutabilidad
   DocumentDetail copyWith({
     String? id,
     String? title,
@@ -129,7 +124,7 @@ class DocumentDetail {
     String? publishedMarkdownContent,
     String? publishedVersionId,
 
-    // 🔒 Lock
+    // Lock
     bool? isLocked,
     String? lockedByUserId,
     String? lockedByFullName,
@@ -159,11 +154,9 @@ class DocumentDetail {
       lockedAt: lockedAt ?? this.lockedAt,
     );
   }
-  // =======================================================
-  // 🔒 LÓGICA DERIVADA DE LOCK (CLAVE)
-  // =======================================================
+  // LÓGICA DERIVADA DE LOCK 
 
-  /// 🔒 lock válido (NO expirado)
+  // lock válido 
   bool get isLockedValid {
     if (!isLocked || lockedAt == null) return false;
 
@@ -173,7 +166,7 @@ class DocumentDetail {
     return now.difference(lockDate) <= const Duration(hours: 1);
   }
 
-  /// ⏳ lock expirado
+  // lock expirado
   bool get isLockExpired {
     if (!isLocked || lockedAt == null) return false;
 
@@ -183,7 +176,7 @@ class DocumentDetail {
     return now.difference(lockDate) > const Duration(hours: 1);
   }
 
-  /// 🔒 texto para UI
+  // texto para UI
   String? get lockLabel {
     if (!isLockedValid) return null;
 
@@ -194,7 +187,7 @@ class DocumentDetail {
     return 'En edición por $lockedByFullName';
   }
 
-  /// 📝 estado visible cuando el documento se abre para editarlo.
+  // estado visible cuando el documento se abre para editarlo.
   String get editorStatusLabel {
     if (isCurrentContentPublished) {
       return 'Publicado';
@@ -220,6 +213,6 @@ class DocumentDetail {
     return markdownContent.trim() == publishedContent;
   }
 
- // Helper: ¿el documento pertenece al usuario?
+ // el doc pertenece al usuario?
   bool isOwnedBy(String userId) => ownerId == userId;
 }

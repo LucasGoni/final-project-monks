@@ -5,6 +5,9 @@ import { assertAuthenticated } from "../../shared/auth/assert-authenticated.js";
 import { AppError, toHttpsError } from "../../shared/errors/app-error.js";
 import { normalizeUserRole } from "../../users/domain/user-profile.js";
 
+// Cloud Function encargada de eliminar documentos
+// Valida permisos, verifica bloqueos activos y realiza un borrado lógico en Firestore
+//Soft Delete (no lo borra del Firestore, solo marca como eliminado)
 export async function deleteDocumentLogic(request: CallableRequest): Promise<{ success: boolean }> {
   const auth = assertAuthenticated(request);
   const db = getAdminFirestore();

@@ -4,6 +4,8 @@ import { getAdminFirestore } from '../../core/firebase/admin-app.js';
 import { assertAuthenticated } from '../../shared/auth/assert-authenticated.js';
 import { toHttpsError } from '../../shared/errors/app-error.js';
 
+// Implementa la búsqueda documental del sistema
+// Filtra documentos por título o categoría respetando la visibilidad del usuario
 function formatTimestamp(timestamp: admin.firestore.Timestamp | null | undefined): string {
   if (!timestamp) {
     return '';

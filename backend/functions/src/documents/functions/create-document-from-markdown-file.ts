@@ -5,6 +5,9 @@ import { toHttpsError } from '../../shared/errors/app-error.js';
 import { getUserFullName } from '../../shared/users/get-user-full-name.js';
 import { createDocumentRecord } from './create-document.shared.js';
 
+// Crea documentos a partir de archivos Markdown.
+// Valida auth, obtiene los datos del usuario y persiste el documento en Firestore.
+// Procesa la solicitud de creación, construye los datos del documento y delega el guardado a createDocumentRecord.
 export async function createDocumentFromMarkdownFileLogic(request: CallableRequest) {
   const auth = assertAuthenticated(request);
   const db = getAdminFirestore();

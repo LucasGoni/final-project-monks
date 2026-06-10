@@ -1,7 +1,7 @@
 import 'package:monk_doc/shared/models/document_detail.dart';
 import 'package:monk_doc/shared/models/document_node.dart';
 
-/// Define la interfaz futura para documentos remotos.
+/// Define la interfaz de lectura de documentos
 abstract class DocumentsRemoteDataSource {
   Future<List<DocumentNode>> getTree();
 

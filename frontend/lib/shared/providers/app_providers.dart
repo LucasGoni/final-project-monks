@@ -32,6 +32,7 @@ String _buildInitials(String fullName) {
   return (parts[0][0] + parts[1][0]).toUpperCase();
 }
 
+// estado global de la sesión
 class AppSessionState {
   const AppSessionState({
     required this.isAuthenticated,
@@ -128,6 +129,7 @@ class AppSessionState {
   }
 }
 
+// controlador de la sesión delega operaciones a los servicios que ejecutan Cloud Functions
 class AppSessionController extends Notifier<AppSessionState> {
   FirebaseAuth get _auth => ref.read(firebaseAuthProvider);
   DocumentAccessPolicy get _documentAccessPolicy =>
@@ -157,6 +159,7 @@ class AppSessionController extends Notifier<AppSessionState> {
     return AppSessionState.initial(isAuthenticated: false);
   }
 
+  // carga el perfil del usuario o lo crea si no existe
   Future<void> _bootstrapOrLoadProfile(String uid) async {
     final authService = ref.read(sessionAuthServiceProvider);
     var profile = await authService.loadUserProfile(uid);
@@ -174,25 +177,27 @@ class AppSessionController extends Notifier<AppSessionState> {
     }
   }
 
+  // puede editar el documento ahora (shared - domain - policy)
   bool canEditNow(DocumentDetail doc) {
     return _documentAccessPolicy.canEditNow(doc, state.currentUser);
   }
 
-  /////////////////////////////////////////////////////////////////////////////////
+  // puede desbloquear el documento ahora (shared - domain - policy)
   bool canUnlockDocument(DocumentDetail doc) {
     return _documentAccessPolicy.canUnlockDocument(doc, state.currentUser);
   }
 
-  /////////////////////////////////////////////////////////////////////////////////
+  // puede enviar el documento a revisión (shared - domain - policy)
   bool canSubmitReview(DocumentDetail doc) {
     return _documentAccessPolicy.canSubmitReview(doc, state.currentUser);
   }
 
-  /////////////////////////////////////////////////////////////
+  // está bloqueado por otro usuario (shared - domain - policy)
   bool isLockedByOther(DocumentDetail doc) {
     return _documentAccessPolicy.isLockedByOther(doc, state.currentUser);
   }
 
+  // intenta editar el documento (features - documents - services - documents_mutation_service.dart)
   Future<void> tryEditDocument({required DocumentDetail document}) async {
     final user = _auth.currentUser;
 
@@ -205,6 +210,7 @@ class AppSessionController extends Notifier<AppSessionState> {
         .lockDocument(documentId: document.id);
   }
 
+  // intenta desbloquear el documento 
   Future<void> tryUnlockDocument(DocumentDetail document) async {
     final user = _auth.currentUser;
 
@@ -221,6 +227,7 @@ class AppSessionController extends Notifier<AppSessionState> {
         .unlockDocument(documentId: document.id);
   }
 
+  // intenta eliminar el documento 
   Future<void> tryDeleteDocument(String documentId) async {
     final user = _auth.currentUser;
 
@@ -231,15 +238,14 @@ class AppSessionController extends Notifier<AppSessionState> {
     await ref.read(documentsMutationServiceProvider).deleteDocument(documentId);
   }
 
+  // intenta enviar el documento a revisión
   Future<void> trySendDocumentToReview(DocumentDetail document) async {
     await ref
         .read(reviewMutationServiceProvider)
         .sendDocumentToReview(document.id);
   }
 
-  // Save document with all validations
-  ////////////////////////////////////////////////////////////////////////////////////////////////
-
+  // actualiza el estado de la sesión cuando el usuario cambia
   void _onAuthChanged(User? user) {
     if (user == null) {
       state = AppSessionState.initial(isAuthenticated: false);
@@ -265,7 +271,7 @@ class AppSessionController extends Notifier<AppSessionState> {
     await _bootstrapOrLoadProfile(uid);
   }
 
-  /////////////////////////////////////////////////////Cloud Functions para guardar documento (con unlock automático)
+  // guarda el documento y desbloquea
   Future<void> saveDocumentAndUnlock({
     required String documentId,
     required String markdown,
@@ -281,14 +287,15 @@ class AppSessionController extends Notifier<AppSessionState> {
           parentId: parentId,
         );
   }
-  /////////////////////////////////////////////////////////////////////////////////////Cloud Function para guardar documento (con unlock automático)
 
+  // desbloquea el documento
   Future<void> unlockDocument({required String documentId}) async {
     await ref
         .read(documentsMutationServiceProvider)
         .unlockDocument(documentId: documentId);
   }
 
+  // mueve el documento a una carpeta
   Future<void> moveDocumentToFolder({
     required String documentId,
     required String folderId,
@@ -303,6 +310,7 @@ class AppSessionController extends Notifier<AppSessionState> {
         );
   }
 
+  // crea una carpeta
   Future<void> createFolder({
     required String name,
     required String parentId,
@@ -317,12 +325,14 @@ class AppSessionController extends Notifier<AppSessionState> {
         );
   }
 
+  // elimina una carpeta
   Future<void> deleteFolder({required String folderId}) async {
     await ref
         .read(documentsMutationServiceProvider)
         .deleteFolder(folderId: folderId);
   }
 
+  // renombra una carpeta
   Future<void> renameFolder({
     required String folderId,
     required String newName,
@@ -332,6 +342,7 @@ class AppSessionController extends Notifier<AppSessionState> {
         .renameFolder(folderId: folderId, newName: newName);
   }
 
+  // actualiza el perfil del usuario
   Future<void> updateProfile({
     required String fullName,
   }) async {
@@ -344,6 +355,7 @@ class AppSessionController extends Notifier<AppSessionState> {
     }
   }
 
+  // inicia la sesión
   Future<void> bootstrapSession() async {
     final user = _auth.currentUser;
     if (user == null) {
@@ -366,6 +378,7 @@ class AppSessionController extends Notifier<AppSessionState> {
     await _bootstrapOrLoadProfile(user.uid);
   }
 
+  // inicia sesión con email y contraseña
   Future<void> signInWithPassword({
     required String email,
     required String password,
@@ -375,6 +388,7 @@ class AppSessionController extends Notifier<AppSessionState> {
         .signInWithPassword(email: email, password: password);
   }
 
+  // crea un documento
   Future<DocumentDetail> createDocument(
     String name, {
     String parentId = '',
@@ -396,6 +410,7 @@ class AppSessionController extends Notifier<AppSessionState> {
     return detail;
   }
 
+  // crea un documento desde un archivo markdown
   Future<DocumentDetail> createDocumentFromMarkdownFile({
     required String name,
     required String markdownContent,
@@ -416,9 +431,8 @@ class AppSessionController extends Notifier<AppSessionState> {
     state = state.copyWith(documents: {...state.documents, detail.id: detail});
     return detail;
   }
-  ////////////////////////////Cloud/////////////////////////////////////
-  ///
-
+  
+  // guarda el documento
   Future<void> saveDocument({
     required String documentId,
     required String markdown,
@@ -427,8 +441,8 @@ class AppSessionController extends Notifier<AppSessionState> {
         .read(documentsMutationServiceProvider)
         .saveDocument(documentId: documentId, markdown: markdown);
   }
-  ////////////////////////Cloud/////////////////////////////////////////
 
+  // restaura una versión del documento
   Future<void> restoreDocumentVersion({
     required String documentId,
     required String versionId,
@@ -438,29 +452,35 @@ class AppSessionController extends Notifier<AppSessionState> {
         .restoreDocumentVersion(documentId: documentId, versionId: versionId);
   }
 
+  // bloquea el documento
   Future<void> lockDocument({required String documentId}) async {
     await ref
         .read(documentsMutationServiceProvider)
         .lockDocument(documentId: documentId);
   }
 
+  // elimina el documento
   Future<void> deleteDocument(String documentId) async {
     await ref.read(documentsMutationServiceProvider).deleteDocument(documentId);
   }
 
+  // aprueba una revisión
   Future<void> approveReview(String reviewId) async {
     await ref.read(reviewMutationServiceProvider).approveReview(reviewId);
   }
 
+  // rechaza una revisión
   Future<void> rejectReview(String reviewId) async {
     await ref.read(reviewMutationServiceProvider).rejectReview(reviewId);
   }
 
+  // cierra la sesión
   Future<void> logout() async {
     await ref.read(sessionAuthServiceProvider).logout();
     state = AppSessionState.initial(isAuthenticated: false);
   }
 
+  // envía el documento a revisión
   Future<void> sendDocumentToReview(String documentId) async {
     await ref
         .read(reviewMutationServiceProvider)
@@ -469,6 +489,7 @@ class AppSessionController extends Notifier<AppSessionState> {
 
   bool get isCurrentUserAdmin => state.currentUser.role.isAdminRole;
 
+  // asigna un rol al usuario
   Future<void> assignUserRole({
     required String userId,
     required UserRole role,
@@ -494,6 +515,7 @@ class AppSessionController extends Notifier<AppSessionState> {
   }
 }
 
+// proveedor de la sesión de la aplicación
 final appSessionProvider =
     NotifierProvider<AppSessionController, AppSessionState>(
       AppSessionController.new,

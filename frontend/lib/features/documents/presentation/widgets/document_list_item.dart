@@ -4,17 +4,16 @@ import 'package:monk_doc/core/router/app_route_names.dart';
 import 'package:monk_doc/core/widgets/app_card.dart';
 import 'package:monk_doc/shared/models/document_node.dart';
 
-/// Renderiza una fila navegable del explorador o listados de documentos.
-class DocumentListItem extends StatelessWidget {
+// Reutilizable para ver documentos o carpetas
   const DocumentListItem({required this.document, super.key});
 
   final DocumentNode document;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return InkWell( // sirve para detectar clicks
       onTap: () {
-        if (!document.isFolder) {
+        if (!document.isFolder) { // si es documento lo navega 
           context.goNamed(
             AppRouteNames.documentDetail,
             pathParameters: <String, String>{'documentId': document.id},

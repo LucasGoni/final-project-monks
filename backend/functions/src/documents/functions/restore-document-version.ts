@@ -6,6 +6,8 @@ import { AppError, toHttpsError } from "../../shared/errors/app-error.js";
 import { getUserFullName } from "../../shared/users/get-user-full-name.js";
 import { canManageAnyDocument } from "../../shared/auth/user-role.js";
 
+// Cloud Function encargada de restaurar versiones anteriores de un documento.
+// Recupera el contenido de una versión seleccionada y genera una nueva versión activa en Firestore.
 export async function restoreDocumentVersionLogic(request: CallableRequest): Promise<{ success: boolean }> {
   const auth = assertAuthenticated(request);
   const db = getAdminFirestore();

@@ -13,6 +13,8 @@ import {
   resolveFolderScope,
 } from './document-mutation-guards.js';
 
+// Crea carpetas personales o compartidas dentro del árbol documental.
+// Aplica validaciones de permisos y estructura antes de persistir los datos.
 function normalizeFolderScope(value: unknown): FolderScope {
   return value === 'shared' ? 'shared' : 'personal';
 }

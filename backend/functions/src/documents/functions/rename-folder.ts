@@ -8,6 +8,8 @@ import { canManageAnyDocument } from '../../shared/auth/user-role.js';
 import { normalizeUserRole } from '../../users/domain/user-profile.js';
 import { assertCanMutateNode, assertFolderNode, resolveFolderScope } from './document-mutation-guards.js';
 
+// Permite cambiar el nombre de una carpeta del árbol documental
+// Aplica validaciones de ownership y administración antes de guardar los cambios
 export async function renameFolderLogic(request: CallableRequest): Promise<{ success: boolean }> {
   const auth = assertAuthenticated(request);
   const db = getAdminFirestore();

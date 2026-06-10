@@ -12,6 +12,9 @@ import {
 } from './document-mutation-guards.js';
 import { normalizeUserRole } from '../../users/domain/user-profile.js';
 
+
+// Permite reorganizar documentos dentro del árbol documental
+// Actualiza la carpeta padre y la categoría manteniendo las reglas de acceso del sistema
 export async function moveDocumentToFolderLogic(request: CallableRequest): Promise<{ success: boolean }> {
   const auth = assertAuthenticated(request);
   const db = getAdminFirestore();

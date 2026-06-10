@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 
+// Muestra el contenido Markdown de un documento
 class DocumentMarkdownCard extends StatelessWidget {
   const DocumentMarkdownCard({
     required this.markdown,
@@ -18,7 +19,7 @@ class DocumentMarkdownCard extends StatelessWidget {
     final trimmedMarkdown = markdown.trim();
     final child = trimmedMarkdown.isEmpty
         ? Center(child: Text(emptyMessage))
-        : MarkdownBody(
+        : MarkdownBody( // flutter_markdown convierte Markdown a HTML visual
             data: trimmedMarkdown,
             selectable: true,
           );

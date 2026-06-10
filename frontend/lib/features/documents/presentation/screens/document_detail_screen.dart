@@ -19,8 +19,13 @@ import 'package:monk_doc/shared/models/document_node.dart';
 import 'package:monk_doc/shared/providers/document_access_policy_provider.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 
-enum _DocMode { view, edit }
-enum DocumentOpenContext { defaultContext, mine, shared }
+// Ver documento
+// Editar documento
+// Guardar documento
+
+
+enum _DocMode { view, edit } // define dos estados internos de la pantalla lectura y edicion 
+enum DocumentOpenContext { defaultContext, mine, shared } // 3 contextos de apertura del documento: default, mine y shared
 
 class DocumentDetailScreen extends ConsumerStatefulWidget {
   const DocumentDetailScreen({
@@ -54,12 +59,13 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
 
     return PageContainer(
       child: docAsync.when(
-        loading: () => const LoadingStateView(),
+        loading: () => const LoadingStateView(), // firesote sigue cragando 
         error: (_, _) =>
-            const ErrorStateView(message: 'No pudimos cargar el documento.'),
-        data: (doc) {
+            const ErrorStateView(message: 'No pudimos cargar el documento.'), // no pudo traer el doc
+        data: (doc) { // llego el doc 
           _latestDoc = doc;
 
+          // Entra en edicion
           if (widget.startInEdit && !_startInEditTriggered) {
             _startInEditTriggered = true;
             WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -71,14 +77,15 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
             return _EditBody(
               key: ValueKey(doc.id + doc.versionLabel),
               document: doc,
-              onSaved: () => setState(() => _mode = _DocMode.view),
+              onSaved: () => setState(() => _mode = _DocMode.view), // si guarda vuelve a modo vista
               onCancel: _cancelEdit,
             );
           }
 
+          // Si no estoy editando - documento en modo vista 
           return _ViewBody(
             document: doc,
-            openedFrom: widget.openedFrom,
+            openedFrom: widget.openedFrom, // desde donde se abrio el doc
             onEditPressed: () => _enterEditMode(doc),
           );
         },
@@ -86,6 +93,7 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
     );
   }
 
+  // Entra en edicion
   Future<void> _enterEditMode(DocumentDetail doc) async {
     try {
       await ref
@@ -99,6 +107,7 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
     }
   }
 
+  // Cancela la edicion, saco el bloqueo y vuelve al modo vista
   Future<void> _cancelEdit() async {
     try {
       final doc = _latestDoc;
@@ -114,8 +123,8 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
 class _ViewBody extends ConsumerWidget {
   const _ViewBody({
     required this.document,
-    required this.openedFrom,
-    required this.onEditPressed,
+    required this.openedFrom, // desde donde se abrio el doc
+    required this.onEditPressed, // Fx que se ejecuta al tocar Editar
   });
 
   final DocumentDetail document;
@@ -125,11 +134,12 @@ class _ViewBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currentUser = ref.read(appSessionProvider).currentUser;
-    final policy = ref.read(documentAccessPolicyProvider);
-    final canEditNow = policy.canEditNow(document, currentUser);
-    final canUnlock = policy.canUnlockDocument(document, currentUser);
+    final policy = ref.read(documentAccessPolicyProvider); // reglas de permisos
+    final canEditNow = policy.canEditNow(document, currentUser); // puede editar este documento ahora?
+    final canUnlock = policy.canUnlockDocument(document, currentUser); // puede desbloquear este documento?
     final isLockedByOther = policy.isLockedByOther(document, currentUser);
 
+    // Ve si tiene cambios sin publicar
     final hasUnpublishedChanges = openedFrom != DocumentOpenContext.shared &&
         document.markdownContent.trim().isNotEmpty &&
         document.markdownContent.trim() !=
@@ -143,6 +153,7 @@ class _ViewBody extends ConsumerWidget {
         openedFrom == DocumentOpenContext.defaultContext &&
         !document.isOwnedBy(currentUser.id);
 
+    // decide si el usuario ve el contenido actual o el publicado
     final contentToShow = switch (openedFrom) {
       DocumentOpenContext.shared => document.publishedMarkdownContent,
       DocumentOpenContext.mine => document.markdownContent,
@@ -155,6 +166,7 @@ class _ViewBody extends ConsumerWidget {
         ? document.status
         : document.editorStatusLabel;
 
+    // UI de la pantalla
     return ListView(
       children: [
         Breadcrumbs(text: '${document.category} / ${document.title}'),
@@ -338,6 +350,8 @@ class _ViewBody extends ConsumerWidget {
   }
 }
 
+// Pantalla de edición de documentos
+// Permite modificar contenido Markdown, categoría y guardar cambios en Firestore
 class _EditBody extends ConsumerStatefulWidget {
   const _EditBody({
     required this.document,
@@ -354,6 +368,8 @@ class _EditBody extends ConsumerStatefulWidget {
   ConsumerState<_EditBody> createState() => _EditBodyState();
 }
 
+// Controla la lógica de edición del documento
+// Maneja cambios de contenido, categorías, vista previa y persistencia
 class _EditBodyState extends ConsumerState<_EditBody> {
   late final FocusScopeNode _focusScope;
   late final FocusNode _editorFocusNode;
@@ -420,6 +436,8 @@ class _EditBodyState extends ConsumerState<_EditBody> {
 
   bool get _hasValidContent => _controller.text.trim().isNotEmpty;
 
+  // Valida los cambios y guarda el documento por Cloud Fx
+  //Termina y libera el bloqueo
   Future<void> _saveChanges() async {
     if (!_hasValidContent) {
       showAppError(context, 'Contenido no puede estar vacío.');
@@ -937,6 +955,8 @@ class _EditBodyState extends ConsumerState<_EditBody> {
   }
 }
 
+// Envia el documento a revisión
+// Valida el estado actual y notifica al usuario el resultado
 Future<void> _onSendToReview(
   BuildContext context,
   WidgetRef ref,
@@ -975,6 +995,7 @@ Future<void> _onSendToReview(
   }
 }
 
+// Desbloquea el documento
 Future<void> _onUnlockPressed(
   BuildContext context,
   WidgetRef ref,
@@ -992,6 +1013,7 @@ Future<void> _onUnlockPressed(
   }
 }
 
+// Confirma la eliminación del documento
 Future<void> _confirmDelete(
   BuildContext context,
   WidgetRef ref,
@@ -1024,6 +1046,7 @@ Future<void> _confirmDelete(
   await _onDeletePressed(context, ref, document.id);
 }
 
+// Elimina el documento
 Future<void> _onDeletePressed(
   BuildContext context,
   WidgetRef ref,

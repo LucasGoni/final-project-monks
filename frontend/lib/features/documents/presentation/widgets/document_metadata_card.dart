@@ -3,6 +3,8 @@ import 'package:monk_doc/core/widgets/app_card.dart';
 import 'package:monk_doc/core/widgets/status_chip.dart';
 import 'package:monk_doc/shared/models/document_detail.dart';
 
+// Mostrar la información resumida del documento
+// Estado, Categoria, Owner, Version, Ultima actualizacion
 class DocumentMetadataCard extends StatelessWidget {
   const DocumentMetadataCard({
     required this.document,

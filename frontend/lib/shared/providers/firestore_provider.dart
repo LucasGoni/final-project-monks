@@ -12,10 +12,12 @@ import 'package:monk_doc/shared/models/user_role.dart';
 import 'package:monk_doc/shared/providers/firebase_client_providers.dart';
 import 'package:monk_doc/core/utils/date_utils.dart';
 
+// proveedor de Firebase Auth State
 final firebaseAuthStateProvider = StreamProvider<User?>((ref) {
   return ref.read(firebaseAuthProvider).authStateChanges();
 });
 
+// proveedor de Firebase Firestore Current User
 final firestoreCurrentUserProvider = StreamProvider<AppUser?>((ref) {
   final firestore = ref.read(firebaseFirestoreProvider);
   final currentUid = ref.watch(firebaseAuthStateProvider).valueOrNull?.uid;
@@ -50,6 +52,7 @@ return AppUser(
   });
 });
 
+// construye las iniciales del nombre
 String _buildInitials(String fullName) {
   final parts = fullName.trim().split(' ');
   if (parts.isEmpty || parts.first.isEmpty) return '';
@@ -59,7 +62,7 @@ String _buildInitials(String fullName) {
   return (parts[0][0] + parts[1][0]).toUpperCase();
 }
 
-/// 📁 Lista todas las carpetas (isFolder == true, no eliminadas)
+// Lista todas las carpetas
 final firestoreFoldersProvider =
     StreamProvider<List<DocumentNode>>((ref) {
   final firestore = ref.read(firebaseFirestoreProvider);
@@ -95,7 +98,7 @@ final firestoreFoldersProvider =
       });
 });
 
-/// 📁 Lista documentos y carpetas según parentId
+// Lista documentos y carpetas según parentId
 final firestoreDocumentsByParentProvider =
     StreamProvider.family<List<DocumentNode>, String>((ref, parentId) {
   final firestore = ref.read(firebaseFirestoreProvider);
@@ -132,12 +135,12 @@ final firestoreDocumentsByParentProvider =
             updatedAt: formatTimestamp(data['updatedAt']),
             createdBy: data['createdBy'] as String?,
 
-            // ✅ ✅ CLAVE (ESTO SOLUCIONA TODO)
+          
             ownerId: data['ownerId'] as String?,
             status: data['status'] as String?,
             folderScope: data['folderScope'] as String?,
 
-            // 🔒 lock
+          
             isLocked: data['isLocked'] == true,
             lockedByUserId: data['lockedByUserId'] as String?,
             lockedByFullName: data['lockedByFullName'] as String?,
@@ -147,6 +150,7 @@ final firestoreDocumentsByParentProvider =
       });
 });
 
+// Lista de usuarios
 final usersProvider = StreamProvider<List<AppUser>>((ref) {
   final firestore = ref.read(firebaseFirestoreProvider);
 
@@ -184,6 +188,7 @@ return AppUser(
   });
 });
 
+// Lista de documentos
 final firestoreDocumentListingProvider = StreamProvider<List<DocumentNode>>((
   ref,
 ) {
@@ -217,6 +222,7 @@ final firestoreDocumentListingProvider = StreamProvider<List<DocumentNode>>((
       });
 });
 
+// Lista de revisiones
 final firestoreReviewsStreamProvider = StreamProvider<List<ReviewRequest>>((
   ref,
 ) {
@@ -228,6 +234,7 @@ final firestoreReviewsStreamProvider = StreamProvider<List<ReviewRequest>>((
       .map((snap) => snap.docs.map(_reviewFromDoc).toList());
 });
 
+// Detalle de revisión
 final reviewDetailProvider =
     Provider.family<
       AsyncValue<ReviewRequest>,
@@ -251,6 +258,7 @@ final reviewDetailProvider =
       });
     });
 
+// Lista de revisiones pendientes
 final pendingReviewProvider =
     Provider.family<AsyncValue<List<ReviewRequest>>, UiStateVariant>((ref, _) {
       final currentUser = ref.watch(firestoreCurrentUserProvider).valueOrNull;
@@ -264,6 +272,7 @@ final pendingReviewProvider =
           );
     });
 
+// Lista de revisiones aprobadas
 final approvedReviewProvider =
     Provider.family<AsyncValue<List<ReviewRequest>>, UiStateVariant>((ref, _) {
       final currentUser = ref.watch(firestoreCurrentUserProvider).valueOrNull;
@@ -277,6 +286,7 @@ final approvedReviewProvider =
           );
     });
 
+// Lista de revisiones rechazadas
 final rejectedReviewProvider =
     Provider.family<AsyncValue<List<ReviewRequest>>, UiStateVariant>((ref, _) {
       final currentUser = ref.watch(firestoreCurrentUserProvider).valueOrNull;
@@ -291,6 +301,7 @@ final rejectedReviewProvider =
           );
     });
 
+// Lista de revisiones enviadas
 final submittedReviewProvider =
     Provider.family<AsyncValue<List<ReviewRequest>>, UiStateVariant>((ref, _) {
       final currentUser = ref.watch(firestoreCurrentUserProvider).valueOrNull;
@@ -304,6 +315,7 @@ final submittedReviewProvider =
           );
     });
 
+// Lista de revisiones completadas
 final completedReviewProvider =
     Provider.family<AsyncValue<List<ReviewRequest>>, UiStateVariant>((ref, _) {
       final currentUser = ref.watch(firestoreCurrentUserProvider).valueOrNull;
@@ -341,6 +353,7 @@ bool _isReviewVisibleToUser(ReviewRequest review, AppUser? currentUser) {
   return currentUser.role.isAdminRole || review.requestedById == currentUser.id;
 }
 
+// Lista de documentos recientes
 final recentDocumentsFirestoreProvider = StreamProvider<List<DocumentNode>>((
   ref,
 ) {
@@ -415,6 +428,7 @@ final recentDocumentsFirestoreProvider = StreamProvider<List<DocumentNode>>((
       });
 });
 
+// Busca documentos
 final firestoreSearchProvider =
     FutureProvider.family<List<SearchResultItem>, String>((ref, query) async {
       final functions = ref.read(firebaseFunctionsProvider);
@@ -472,6 +486,7 @@ final firestoreDocumentDetailProvider =
       return DocumentDetail.fromFirestore(docSnap);
     });
 
+// Detalle de documento
 final firestoreDocumentDetailStreamProvider =
     StreamProvider.family<DocumentDetail, String>((ref, documentId) {
       final firestore = ref.read(firebaseFirestoreProvider);
@@ -486,6 +501,7 @@ final firestoreDocumentDetailStreamProvider =
       });
     });
 
+// Lista de versiones de documento
 final firestoreDocumentVersionsProvider =
     StreamProvider.family<List<DocumentVersion>, String>((ref, documentId) {
       final firestore = ref.read(firebaseFirestoreProvider);
@@ -520,6 +536,7 @@ final firestoreDocumentVersionsProvider =
           });
     });
 
+// Detalle de versión de documento
 final firestoreDocumentVersionProvider =
     Provider.family<
       AsyncValue<DocumentVersion>,
@@ -542,6 +559,7 @@ final firestoreDocumentVersionProvider =
       });
     });
 
+// Servicio de lock
 final lockServiceProvider = Provider<LockService>((ref) {
   final firestore = ref.read(firebaseFirestoreProvider);
   return LockService(firestore);

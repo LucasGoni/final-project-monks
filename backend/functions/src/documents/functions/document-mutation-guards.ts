@@ -4,6 +4,9 @@ import { AppError } from '../../shared/errors/app-error.js';
 
 const LOCK_EXPIRATION_MS = 60 * 60 * 1000;
 
+// Funciones auxiliares utilizadas por las Cloud Functions de documentos.
+// Validan permisos, bloqueos, carpetas y ownership antes de modificar datos.
+
 export type FolderScope = 'personal' | 'shared';
 
 type MutableDocument = {
