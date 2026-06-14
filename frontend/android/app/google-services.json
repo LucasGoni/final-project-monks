@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "775473671372",
+    "project_id": "monkdoc-17a9f",
+    "storage_bucket": "monkdoc-17a9f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:775473671372:android:a52a091825fc395d282669",
+        "android_client_info": {
+          "package_name": "com.example.monk_doc"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "775473671372-cdnsa310b5kb8puedt8mfflh9vncdan6.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCGtJMLYP2rYTuex383xe8WiQqG798Kx14"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "775473671372-cdnsa310b5kb8puedt8mfflh9vncdan6.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

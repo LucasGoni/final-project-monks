@@ -15,19 +15,14 @@ class _StubSessionController extends AppSessionController {
     return AppSessionState.initial(isAuthenticated: true);
   }
 
-  @override
   Future<void> bootstrapSession() async {}
 
-  @override
   Future<void> lockDocument({required String documentId}) async {}
 
-  @override
   Future<void> unlockDocument({required String documentId}) async {}
 
-  @override
   Future<void> tryEditDocument({required DocumentDetail document}) async {}
 
-  @override
   Future<void> saveDocumentAndUnlock({
     required String documentId,
     required String markdown,

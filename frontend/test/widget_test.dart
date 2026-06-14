@@ -20,7 +20,6 @@ class _AuthenticatedSessionController extends AppSessionController {
     );
   }
 
-  @override
   Future<void> bootstrapSession() async {}
 
   @override
@@ -35,7 +34,6 @@ class _UnauthenticatedSessionController extends AppSessionController {
     return AppSessionState.initial(isAuthenticated: false);
   }
 
-  @override
   Future<void> bootstrapSession() async {}
 }
 

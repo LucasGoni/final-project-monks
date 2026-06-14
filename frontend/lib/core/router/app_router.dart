@@ -10,8 +10,6 @@ import 'package:monk_doc/features/auth/presentation/screens/login_screen.dart';
 import 'package:monk_doc/features/auth/presentation/screens/register_screen.dart';
 import 'package:monk_doc/features/auth/presentation/screens/splash_screen.dart';
 import 'package:monk_doc/features/dashboard/presentation/screens/dashboard_screen.dart';
-import 'package:monk_doc/features/documents/presentation/screens/document_detail_screen.dart';
-import 'package:monk_doc/features/documents/presentation/screens/documents_explorer_screen.dart';
 import 'package:monk_doc/features/profile/presentation/screens/profile_screen.dart';
 import 'package:monk_doc/features/review/presentation/screens/review_detail_screen.dart';
 import 'package:monk_doc/features/review/presentation/screens/review_requests_screen.dart';
@@ -22,6 +20,8 @@ import 'package:monk_doc/features/versions/presentation/screens/compare_versions
 import 'package:monk_doc/features/versions/presentation/screens/restore_version_screen.dart';
 import 'package:monk_doc/features/versions/presentation/screens/version_history_screen.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
+import 'package:monk_doc/features/documents/presentation/screens/document_detail/document_detail_screen.dart';
+import 'package:monk_doc/features/documents/presentation/screens/documents_explorer/documents_explorer_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final isAuthenticated = ref.watch(

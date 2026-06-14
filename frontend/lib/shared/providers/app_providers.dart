@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:monk_doc/shared/domain/document_access_policy.dart';
 import 'package:monk_doc/core/utils/mock_async.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/mocks/mock_data.dart';
@@ -16,7 +15,6 @@ import 'package:monk_doc/shared/models/review_request.dart';
 import 'package:monk_doc/shared/models/role_permission.dart';
 import 'package:monk_doc/shared/models/settings_item.dart';
 import 'package:monk_doc/shared/models/user_role.dart';
-import 'package:monk_doc/features/documents/data/services/documents_mutation_service.dart';
 import 'package:monk_doc/features/review/data/services/review_mutation_service.dart';
 import 'package:monk_doc/shared/providers/firebase_client_providers.dart';
 import 'package:monk_doc/shared/providers/firestore_provider.dart';
@@ -117,9 +115,6 @@ class AppSessionState {
 
 class AppSessionController extends Notifier<AppSessionState> {
   FirebaseAuth get _auth => ref.read(firebaseAuthProvider);
-  DocumentAccessPolicy get _documentAccessPolicy =>
-      const DocumentAccessPolicy();
-
   StreamSubscription<User?>? _authSub;
 
   @override
@@ -161,162 +156,34 @@ class AppSessionController extends Notifier<AppSessionState> {
     }
   }
 
-  bool canEditNow(DocumentDetail doc) {
-    return _documentAccessPolicy.canEditNow(doc, state.currentUser);
-  }
-
-  /////////////////////////////////////////////////////////////////////////////////
-  bool canUnlockDocument(DocumentDetail doc) {
-    return _documentAccessPolicy.canUnlockDocument(doc, state.currentUser);
-  }
-
-  /////////////////////////////////////////////////////////////////////////////////
-  bool canSubmitReview(DocumentDetail doc) {
-    return _documentAccessPolicy.canSubmitReview(doc, state.currentUser);
-  }
-
-  /////////////////////////////////////////////////////////////
-  bool isLockedByOther(DocumentDetail doc) {
-    return _documentAccessPolicy.isLockedByOther(doc, state.currentUser);
-  }
-
-  Future<void> tryEditDocument({required DocumentDetail document}) async {
-    final user = _auth.currentUser;
-
-    if (user == null) {
-      throw Exception('Usuario no autenticado');
-    }
-
-    await ref
-        .read(documentsMutationServiceProvider)
-        .lockDocument(documentId: document.id);
-  }
-
-  Future<void> tryUnlockDocument(DocumentDetail document) async {
-    final user = _auth.currentUser;
-
-    if (user == null) {
-      throw Exception('Usuario no autenticado');
-    }
-
-    if (!canUnlockDocument(document)) {
-      throw Exception('No tenés permisos para desbloquear.');
-    }
-
-    await ref
-        .read(documentsMutationServiceProvider)
-        .unlockDocument(documentId: document.id);
-  }
-
-  Future<void> tryDeleteDocument(String documentId) async {
-    final user = _auth.currentUser;
-
-    if (user == null) {
-      throw Exception('Usuario no autenticado');
-    }
-
-    await ref.read(documentsMutationServiceProvider).deleteDocument(documentId);
-  }
-
-  Future<void> trySendDocumentToReview(DocumentDetail document) async {
-    await ref
-        .read(reviewMutationServiceProvider)
-        .sendDocumentToReview(document.id);
-  }
-
   // Save document with all validations
   ////////////////////////////////////////////////////////////////////////////////////////////////
 
-  void _onAuthChanged(User? user) {
-    if (user == null) {
-      state = AppSessionState.initial(isAuthenticated: false);
-      return;
-    }
 
-    state = state.copyWith(
-      isAuthenticated: true,
-      currentUser: AppUser(
-        id: user.uid,
-        email: user.email ?? '',
-        fullName: user.displayName ?? '',
-        initials: _buildInitials(user.displayName ?? ''),
-        role: '',
-        memberSince: '',
-      ),
-    );
-
-    _syncUserProfile(user.uid);
+void _onAuthChanged(User? user) {
+  if (user == null) {
+    state = AppSessionState.initial(isAuthenticated: false);
+    return;
   }
+
+  state = state.copyWith(
+    isAuthenticated: true,
+    currentUser: AppUser(
+      id: user.uid,
+      email: user.email ?? '',
+      fullName: user.displayName ?? '',
+      initials: _buildInitials(user.displayName ?? ''),
+      role: '',
+      memberSince: '',
+    ),
+  );
+
+  _syncUserProfile(user.uid);
+}
+
 
   Future<void> _syncUserProfile(String uid) async {
     await _bootstrapOrLoadProfile(uid);
-  }
-
-  /////////////////////////////////////////////////////Cloud Functions para guardar documento (con unlock automático)
-  Future<void> saveDocumentAndUnlock({
-    required String documentId,
-    required String markdown,
-    String? category,
-    String? parentId,
-  }) async {
-    await ref
-        .read(documentsMutationServiceProvider)
-        .saveDocumentAndUnlock(
-          documentId: documentId,
-          markdown: markdown,
-          category: category,
-          parentId: parentId,
-        );
-  }
-  /////////////////////////////////////////////////////////////////////////////////////Cloud Function para guardar documento (con unlock automático)
-
-  Future<void> unlockDocument({required String documentId}) async {
-    await ref
-        .read(documentsMutationServiceProvider)
-        .unlockDocument(documentId: documentId);
-  }
-
-  Future<void> moveDocumentToFolder({
-    required String documentId,
-    required String folderId,
-    required String category,
-  }) async {
-    await ref
-        .read(documentsMutationServiceProvider)
-        .moveDocumentToFolder(
-          documentId: documentId,
-          folderId: folderId,
-          category: category,
-        );
-  }
-
-  Future<void> createFolder({
-    required String name,
-    required String parentId,
-    String folderScope = 'personal',
-  }) async {
-    await ref
-        .read(documentsMutationServiceProvider)
-        .createFolder(
-          name: name,
-          parentId: parentId,
-          folderScope: folderScope,
-        );
-  }
-
-  Future<void> deleteFolder({required String folderId}) async {
-    await ref
-        .read(documentsMutationServiceProvider)
-        .deleteFolder(folderId: folderId);
-  }
-
-  Future<void> renameFolder({
-    required String folderId,
-    required String newName,
-  }) async {
-    await ref
-        .read(documentsMutationServiceProvider)
-        .renameFolder(folderId: folderId, newName: newName);
   }
 
   Future<void> updateProfile({
@@ -362,78 +229,7 @@ class AppSessionController extends Notifier<AppSessionState> {
         .signInWithPassword(email: email, password: password);
   }
 
-  Future<DocumentDetail> createDocument(
-    String name, {
-    String parentId = '',
-    String category = 'Documentación',
-  }) async {
-    if (_auth.currentUser == null) {
-      throw Exception('Usuario no autenticado');
-    }
 
-    final detail = await ref
-        .read(documentsMutationServiceProvider)
-        .createDocument(
-          name: name,
-          parentId: parentId,
-          category: category,
-        );
-
-    state = state.copyWith(documents: {...state.documents, detail.id: detail});
-    return detail;
-  }
-
-  Future<DocumentDetail> createDocumentFromMarkdownFile({
-    required String name,
-    required String markdownContent,
-    String parentId = '',
-    String category = 'Guías',
-  }) async {
-    if (_auth.currentUser == null) throw Exception('Usuario no autenticado');
-
-    final detail = await ref
-        .read(documentsMutationServiceProvider)
-        .createDocumentFromMarkdownFile(
-          name: name,
-          markdownContent: markdownContent,
-          parentId: parentId,
-          category: category,
-        );
-
-    state = state.copyWith(documents: {...state.documents, detail.id: detail});
-    return detail;
-  }
-  ////////////////////////////Cloud/////////////////////////////////////
-  ///
-
-  Future<void> saveDocument({
-    required String documentId,
-    required String markdown,
-  }) async {
-    await ref
-        .read(documentsMutationServiceProvider)
-        .saveDocument(documentId: documentId, markdown: markdown);
-  }
-  ////////////////////////Cloud/////////////////////////////////////////
-
-  Future<void> restoreDocumentVersion({
-    required String documentId,
-    required String versionId,
-  }) async {
-    await ref
-        .read(documentsMutationServiceProvider)
-        .restoreDocumentVersion(documentId: documentId, versionId: versionId);
-  }
-
-  Future<void> lockDocument({required String documentId}) async {
-    await ref
-        .read(documentsMutationServiceProvider)
-        .lockDocument(documentId: documentId);
-  }
-
-  Future<void> deleteDocument(String documentId) async {
-    await ref.read(documentsMutationServiceProvider).deleteDocument(documentId);
-  }
 
   Future<void> approveReview(String reviewId) async {
     await ref.read(reviewMutationServiceProvider).approveReview(reviewId);

@@ -27,36 +27,38 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   }
 
   /// Inicializa la sesión y resuelve la redirección inicial.
-  Future<void> _scheduleRedirect() async {
-    try {
-      await ref
-          .read(appSessionProvider.notifier)
-          .bootstrapSession()
-          .timeout(const Duration(seconds: 10));
+Future<void> _scheduleRedirect() async {
+  try {
+    // Esperamos a que Firebase emita el estado de auth
+    await ref
+        .read(firebaseAuthProvider)
+        .authStateChanges()
+        .first
+        .timeout(const Duration(seconds: 10));
 
-      // Pequeño delay para UX
-      await Future<void>.delayed(const Duration(milliseconds: 600));
+    // Pequeño delay para UX
+    await Future<void>.delayed(const Duration(milliseconds: 600));
 
-      if (!mounted) return;
+    if (!mounted) return;
 
-      final isAuthenticated = ref.read(
-        appSessionProvider.select((state) => state.isAuthenticated),
-      );
+    final isAuthenticated = ref.read(
+      appSessionProvider.select((state) => state.isAuthenticated),
+    );
 
-      context.goNamed(
-        isAuthenticated ? AppRouteNames.dashboard : AppRouteNames.login,
-      );
-    } catch (_) {
-      if (!mounted) return;
+    context.goNamed(
+      isAuthenticated ? AppRouteNames.dashboard : AppRouteNames.login,
+    );
+  } catch (_) {
+    if (!mounted) return;
 
-      showAppErrorMessage(
-        context,
-        'No pudimos inicializar la sesión. Continuá desde login.',
-      );
+    showAppErrorMessage(
+      context,
+      'No pudimos inicializar la sesión. Continuá desde login.',
+    );
 
-      context.goNamed(AppRouteNames.login);
-    }
+    context.goNamed(AppRouteNames.login);
   }
+}
 
   @override
   Widget build(BuildContext context) {
