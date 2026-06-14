@@ -139,26 +139,6 @@ class AppSessionController extends Notifier<AppSessionState> {
     return AppSessionState.initial(isAuthenticated: false);
   }
 
-  Future<void> _bootstrapOrLoadProfile(String uid) async {
-    final authService = ref.read(sessionAuthServiceProvider);
-    var profile = await authService.loadUserProfile(uid);
-
-    if (profile == null) {
-      await authService.bootstrapUserSession();
-      profile = await authService.loadUserProfile(uid);
-    }
-
-    if (profile != null) {
-      state = state.copyWith(
-        isAuthenticated: true,
-        currentUser: profile,
-      );
-    }
-  }
-
-  // Save document with all validations
-  ////////////////////////////////////////////////////////////////////////////////////////////////
-
 
 void _onAuthChanged(User? user) {
   if (user == null) {
@@ -177,14 +157,8 @@ void _onAuthChanged(User? user) {
       memberSince: '',
     ),
   );
-
-  _syncUserProfile(user.uid);
 }
 
-
-  Future<void> _syncUserProfile(String uid) async {
-    await _bootstrapOrLoadProfile(uid);
-  }
 
   Future<void> updateProfile({
     required String fullName,
@@ -198,27 +172,7 @@ void _onAuthChanged(User? user) {
     }
   }
 
-  Future<void> bootstrapSession() async {
-    final user = _auth.currentUser;
-    if (user == null) {
-      state = AppSessionState.initial(isAuthenticated: false);
-      return;
-    }
 
-    state = state.copyWith(
-      isAuthenticated: true,
-      currentUser: AppUser(
-        id: user.uid,
-        email: user.email ?? '',
-        fullName: user.displayName ?? '',
-        initials: _buildInitials(user.displayName ?? ''),
-        role: '',
-        memberSince: '',
-      ),
-    );
-
-    await _bootstrapOrLoadProfile(user.uid);
-  }
 
   Future<void> signInWithPassword({
     required String email,
