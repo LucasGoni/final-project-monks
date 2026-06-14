@@ -17,7 +17,6 @@ import 'package:monk_doc/features/documents/presentation/screens/documents_explo
 import 'package:monk_doc/features/documents/presentation/screens/documents_explorer/widgets/explorer_tile.dart';
 import 'package:monk_doc/features/documents/presentation/screens/documents_explorer/dialogs/explorer_dialogs.dart';
 
-
 class DocumentsExplorerScreen extends ConsumerStatefulWidget {
   const DocumentsExplorerScreen({required this.variant, super.key});
 
@@ -78,7 +77,6 @@ class _DocumentsExplorerScreenState
     return sortedItems;
   }
 
-
   void _openNode(BuildContext context, DocumentNode node) {
     if (node.isFolder) {
       setState(() {
@@ -114,103 +112,101 @@ class _DocumentsExplorerScreenState
     return PageContainer(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [ExplorerHeader(
-  title: currentFolderName ?? 'Documentación',
-  canManageFolder: currentFolderId.isNotEmpty && canManageFolder,
-  showCreateFolder: showCreateFolder,
-  showCreateDocument: showCreateDocument,
-  showUploadMarkdown: showUploadMarkdown,
-  onRename: () {
-    if (_folderStack.isNotEmpty) {
-      _showRenameFolderDialog(context, _folderStack.last);
-    }
-  },
-  onDelete: listing.maybeWhen(
-    data: (items) => items.isEmpty
-        ? () => _showDeleteFolderDialog(context)
-        : null,
-    orElse: () => null,
-  ),
+        children: [
+          ExplorerHeader(
+            title: currentFolderName ?? 'Documentación',
+            canManageFolder: currentFolderId.isNotEmpty && canManageFolder,
+            showCreateFolder: showCreateFolder,
+            showCreateDocument: showCreateDocument,
+            showUploadMarkdown: showUploadMarkdown,
+            onRename: () {
+              if (_folderStack.isNotEmpty) {
+                _showRenameFolderDialog(context, _folderStack.last);
+              }
+            },
+            onDelete: listing.maybeWhen(
+              data: (items) =>
+                  items.isEmpty ? () => _showDeleteFolderDialog(context) : null,
+              orElse: () => null,
+            ),
 
-onCreateFolder: () => showCreateFolderDialog(
-  context: context,
-  ref: ref,
-  parentId: currentFolderId,
-  isShared: _filter == DocumentFilter.shared,
-),
+            onCreateFolder: () => showCreateFolderDialog(
+              context: context,
+              ref: ref,
+              parentId: currentFolderId,
+              isShared: _filter == DocumentFilter.shared,
+            ),
 
+            onCreateDocument: () => showCreateDocumentDialog(
+              context: context,
+              ref: ref,
+              parentId: currentFolderId,
+              category: currentFolderName ?? 'Documentación',
+            ),
 
-onCreateDocument: () => showCreateDocumentDialog(
-  context: context,
-  ref: ref,
-  parentId: currentFolderId,
-  category: currentFolderName ?? 'Documentación',
-),
-
- 
-onUploadMarkdown: () => uploadMarkdown(
-  context: context,
-  ref: ref,
-  parentId: currentFolderId,
-  category: currentFolderName ?? 'Documentación',
-),
-
-),
+            onUploadMarkdown: () => uploadMarkdown(
+              context: context,
+              ref: ref,
+              parentId: currentFolderId,
+              category: currentFolderName ?? 'Documentación',
+            ),
+          ),
 
           const SizedBox(height: 20),
 
-          
-ExplorerSearchInput(
-  onChanged: (value) {
-    setState(() {
-      _query = value.toLowerCase().trim();
-    });
-  },
-),
+          ExplorerSearchInput(
+            onChanged: (value) {
+              setState(() {
+                _query = value.toLowerCase().trim();
+              });
+            },
+          ),
 
-ExplorerFilterChips(
-  selected: _filter,
-  onChanged: (newFilter) {
-    setState(() {
-      _filter = newFilter;
-      _folderStack.clear();
-    });
-  },
-),
+          ExplorerFilterChips(
+            selected: _filter,
+            onChanged: (newFilter) {
+              setState(() {
+                _filter = newFilter;
+                _folderStack.clear();
+              });
+            },
+          ),
 
           const SizedBox(height: 16),
 
           if (_query.isNotEmpty)
             Expanded(
-              child: ref.watch(firestoreSearchProvider(_query)).when(
-                loading: () => const LoadingStateView(),
-                error: (_, _) => const ErrorStateView(
-                  message: 'No pudimos ejecutar la búsqueda.',
-                ),
-                data: (items) {
-                  if (items.isEmpty) {
-                    return const EmptyStateView(
-                      title: 'Sin resultados',
-                      message: 'Probá con otra palabra clave.',
-                    );
-                  }
+              child: ref
+                  .watch(firestoreSearchProvider(_query))
+                  .when(
+                    loading: () => const LoadingStateView(),
+                    error: (_, _) => const ErrorStateView(
+                      message: 'No pudimos ejecutar la búsqueda.',
+                    ),
+                    data: (items) {
+                      if (items.isEmpty) {
+                        return const EmptyStateView(
+                          title: 'Sin resultados',
+                          message: 'Probá con otra palabra clave.',
+                        );
+                      }
 
-                  return ListView.separated(
-                    itemCount: items.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 12),
-                    itemBuilder: (context, index) {
-                      final result = items[index];
-                      return SearchResultCard(
-                        result: result,
-                        onTap: () => context.goNamed(
-                          AppRouteNames.documentDetail,
-                          pathParameters: {'documentId': result.doc.id},
-                        ),
+                      return ListView.separated(
+                        itemCount: items.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 12),
+                        itemBuilder: (context, index) {
+                          final result = items[index];
+                          return SearchResultCard(
+                            result: result,
+                            onTap: () => context.goNamed(
+                              AppRouteNames.documentDetail,
+                              pathParameters: {'documentId': result.doc.id},
+                            ),
+                          );
+                        },
                       );
                     },
-                  );
-                },
-              ),
+                  ),
             )
           else
             Expanded(child: _buildListing(listing)),
@@ -235,93 +231,107 @@ ExplorerFilterChips(
 
         final sortedItems = _sortItems(filteredItems);
 
-    Widget listView = ListView.separated(
-  itemCount: sortedItems.length + (currentFolderId.isNotEmpty ? 1 : 0),
-  separatorBuilder: (_, _) => const SizedBox(height: 12),
-  itemBuilder: (context, index) {
-    if (currentFolderId.isNotEmpty && index == 0) {
-      return DragTarget<String>(
-        onWillAcceptWithDetails: (_) => true,
-        onAcceptWithDetails: (details) async {
-          await ref.read(documentsControllerProvider).move(
-            documentId: details.data,
-            folderId: '',
-            category: 'Documentación',
-          );
+        Widget listView = ListView.separated(
+          itemCount: sortedItems.length + (currentFolderId.isNotEmpty ? 1 : 0),
+          separatorBuilder: (_, _) => const SizedBox(height: 12),
+          itemBuilder: (context, index) {
+            if (currentFolderId.isNotEmpty && index == 0) {
+              return DragTarget<String>(
+                onWillAcceptWithDetails: (_) => true,
+                onAcceptWithDetails: (details) async {
+                  try {
+                    await ref
+                        .read(documentsControllerProvider)
+                        .move(
+                          documentId: details.data,
+                          folderId: '',
+                          category: 'Documentación',
+                        );
+                  } catch (error) {
+                    if (!context.mounted) return;
+                    showAppError(context, error);
+                    return;
+                  }
 
-          setState(() {
-            _folderStack.clear();
-          });
-        },
-        builder: (context, candidateData, _) {
-          final isHovering = candidateData.isNotEmpty;
+                  if (!mounted) return;
+                  setState(() {
+                    _folderStack.clear();
+                  });
+                },
+                builder: (context, candidateData, _) {
+                  final isHovering = candidateData.isNotEmpty;
 
-          return Container(
-            decoration: BoxDecoration(
-              color: isHovering
-                  ? Theme.of(context)
-                      .colorScheme
-                      .primary
-                      .withValues(alpha: 0.12)
-                  : Theme.of(context)
-                      .colorScheme
-                      .surfaceContainerHighest
-                      .withValues(alpha: 0.3),
-              border: Border.all(
-                color: Theme.of(context).colorScheme.primary,
-                width: 2,
-              ),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: ListTile(
-              leading: const Icon(Icons.home),
-              title: const Text(
-                'Documentación',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              subtitle: const Text('Carpeta raíz'),
-              onTap: () {
-                setState(() {
-                  _folderStack.clear();
-                });
-              },
-            ),
-          );
-        },
-      );
-    }
+                  return Container(
+                    decoration: BoxDecoration(
+                      color: isHovering
+                          ? Theme.of(
+                              context,
+                            ).colorScheme.primary.withValues(alpha: 0.12)
+                          : Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerHighest
+                                .withValues(alpha: 0.3),
+                      border: Border.all(
+                        color: Theme.of(context).colorScheme.primary,
+                        width: 2,
+                      ),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: ListTile(
+                      leading: const Icon(Icons.home),
+                      title: const Text(
+                        'Documentación',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      subtitle: const Text('Carpeta raíz'),
+                      onTap: () {
+                        setState(() {
+                          _folderStack.clear();
+                        });
+                      },
+                    ),
+                  );
+                },
+              );
+            }
 
-    final adjustedIndex =
-        currentFolderId.isNotEmpty ? index - 1 : index;
+            final adjustedIndex = currentFolderId.isNotEmpty
+                ? index - 1
+                : index;
 
-    final node = sortedItems[adjustedIndex];
+            final node = sortedItems[adjustedIndex];
 
+            // ✅ TILE SIMPLIFICADO (CAMBIO CLAVE)
+            return ExplorerTile(
+              node: node,
+              onTap: () => _openNode(context, node),
+            );
+          },
+        );
 
-    // ✅ TILE SIMPLIFICADO (CAMBIO CLAVE)
-    return ExplorerTile(
-  node: node,
-  onTap: () => _openNode(context, node),
-);
-  },
-);
+        if (currentFolderId.isNotEmpty) {
+          return Column(
+            children: [
+              DragTarget<DocumentNode>(
+                onWillAcceptWithDetails: (details) {
+                  return !details.data.isFolder;
+                },
+                onAcceptWithDetails: (details) async {
+                  final dragged = details.data;
 
-    
-if (currentFolderId.isNotEmpty) {
-  return Column(
-    children: [
-      DragTarget<DocumentNode>(
-        onWillAcceptWithDetails: (details) {
-          return !details.data.isFolder;
-        },
-        onAcceptWithDetails: (details) async {
-          final dragged = details.data;
-
-          await ref.read(documentsControllerProvider).move(
-            documentId: dragged.id,
-            folderId: '',
-            category: 'Documentación',
-          );
-        },
+                  try {
+                    await ref
+                        .read(documentsControllerProvider)
+                        .move(
+                          documentId: dragged.id,
+                          folderId: '',
+                          category: 'Documentación',
+                        );
+                  } catch (error) {
+                    if (!mounted) return;
+                    showAppError(context, error);
+                  }
+                },
 
                 builder: (context, candidateData, _) {
                   if (candidateData.isEmpty) {
@@ -380,15 +390,13 @@ if (currentFolderId.isNotEmpty) {
               onPressed: () => Navigator.of(dialogContext).pop(),
               child: const Text('Cancelar'),
             ),
-        
-ElevatedButton(
-          onPressed: () async {
-            try {
-              await ref
-                  .read(documentsControllerProvider)
-                  .deleteFolder(
-                    folderId: folder.id,
-                  );
+
+            ElevatedButton(
+              onPressed: () async {
+                try {
+                  await ref
+                      .read(documentsControllerProvider)
+                      .deleteFolder(folderId: folder.id);
 
                   if (!mounted) return;
 
@@ -441,10 +449,15 @@ ElevatedButton(
                   return;
                 }
 
-await ref.read(documentsControllerProvider).renameFolder(
-  folderId: folder.id,
-  newName: newName,
-);
+                try {
+                  await ref
+                      .read(documentsControllerProvider)
+                      .renameFolder(folderId: folder.id, newName: newName);
+                } catch (error) {
+                  if (!dialogContext.mounted) return;
+                  showAppError(dialogContext, error);
+                  return;
+                }
 
                 if (_folderStack.isNotEmpty &&
                     _folderStack.last.id == folder.id) {
@@ -473,4 +486,4 @@ await ref.read(documentsControllerProvider).renameFolder(
       },
     );
   }
-    }
+}

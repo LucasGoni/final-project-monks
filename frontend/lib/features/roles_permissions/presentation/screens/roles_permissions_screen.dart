@@ -72,9 +72,7 @@ class _UsersRoleTable extends ConsumerWidget {
       error: (error, stackTrace) {
         debugPrint('Error al cargar usuarios: $error');
         debugPrintStack(stackTrace: stackTrace);
-        return const ErrorStateView(
-          message: 'No pudimos cargar los usuarios.',
-        );
+        return const ErrorStateView(message: 'No pudimos cargar los usuarios.');
       },
       loading: () => const LoadingStateView(),
     );
@@ -198,10 +196,7 @@ class _UserRoleCardState extends ConsumerState<_UserRoleCard> {
       setState(() {
         _selectedRole = widget.user.role.asUserRole ?? UserRole.lector;
       });
-      showAppErrorMessage(
-        context,
-        'No pudimos actualizar el rol. Verifica permisos y Cloud Functions.',
-      );
+      showAppError(context, error);
     } finally {
       if (mounted) {
         setState(() {

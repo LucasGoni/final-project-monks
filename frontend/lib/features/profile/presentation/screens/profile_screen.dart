@@ -21,17 +21,11 @@ class ProfileScreen extends ConsumerWidget {
     /// ✅ Condición CORRECTA de loading
     /// - No autenticado
     /// - Usuario todavía es el mock
-    if (!session.isAuthenticated ||
-        user.id.isEmpty ||
-        user.id == 'mock') {
-      return const PageContainer(
-        child: LoadingStateView(),
-      );
+    if (!session.isAuthenticated || user.id.isEmpty || user.id == 'mock') {
+      return const PageContainer(child: LoadingStateView());
     }
 
-    return PageContainer(
-      child: _ProfileView(user: user),
-    );
+    return PageContainer(child: _ProfileView(user: user));
   }
 }
 
@@ -66,9 +60,7 @@ class _ProfileView extends ConsumerWidget {
                     style: Theme.of(context).textTheme.headlineMedium,
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    user.email.isNotEmpty ? user.email : '—',
-                  ),
+                  Text(user.email.isNotEmpty ? user.email : '—'),
                 ],
               ),
             ),
@@ -76,8 +68,7 @@ class _ProfileView extends ConsumerWidget {
               width: 170,
               child: AppSecondaryButton(
                 label: 'Editar perfil',
-                onPressed: () =>
-                    _showEditProfileDialog(context, ref, user),
+                onPressed: () => _showEditProfileDialog(context, ref, user),
               ),
             ),
           ],
@@ -95,13 +86,13 @@ class _ProfileView extends ConsumerWidget {
         ),
         _ProfileRow(
           label: 'Rol',
-          value: user.role.asUserRole?.label ?? (user.role.isNotEmpty ? user.role : '—'),
+          value:
+              user.role.asUserRole?.label ??
+              (user.role.isNotEmpty ? user.role : '—'),
         ),
         _ProfileRow(
           label: 'Miembro desde',
-          value: user.memberSince.isNotEmpty
-              ? user.memberSince
-              : '—',
+          value: user.memberSince.isNotEmpty ? user.memberSince : '—',
         ),
       ],
     );
@@ -118,8 +109,7 @@ class _ProfileView extends ConsumerWidget {
     WidgetRef ref,
     AppUser user,
   ) {
-    final nameController =
-        TextEditingController(text: user.fullName);
+    final nameController = TextEditingController(text: user.fullName);
 
     return showDialog<void>(
       context: context,
@@ -131,9 +121,7 @@ class _ProfileView extends ConsumerWidget {
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surface,
-              border: Border.all(
-                color: Theme.of(context).dividerColor,
-              ),
+              border: Border.all(color: Theme.of(context).dividerColor),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -141,9 +129,7 @@ class _ProfileView extends ConsumerWidget {
               children: <Widget>[
                 Text(
                   'Editar perfil',
-                  style: Theme.of(context)
-                      .textTheme
-                      .headlineMedium,
+                  style: Theme.of(context).textTheme.headlineMedium,
                 ),
                 const SizedBox(height: 18),
                 TextField(
@@ -161,9 +147,15 @@ class _ProfileView extends ConsumerWidget {
                 AppPrimaryButton(
                   label: 'Guardar cambios',
                   onPressed: () async {
-                    await ref
-                        .read(appSessionProvider.notifier)
-                        .updateProfile(fullName: nameController.text);
+                    try {
+                      await ref
+                          .read(appSessionProvider.notifier)
+                          .updateProfile(fullName: nameController.text);
+                    } catch (error) {
+                      if (!dialogContext.mounted) return;
+                      showAppError(dialogContext, error);
+                      return;
+                    }
 
                     if (!context.mounted) return;
                     Navigator.of(dialogContext).pop();
@@ -173,8 +165,7 @@ class _ProfileView extends ConsumerWidget {
                 const SizedBox(height: 12),
                 AppSecondaryButton(
                   label: 'Cancelar',
-                  onPressed: () =>
-                      Navigator.of(dialogContext).pop(),
+                  onPressed: () => Navigator.of(dialogContext).pop(),
                 ),
               ],
             ),
@@ -199,10 +190,7 @@ class _ProfileRow extends StatelessWidget {
         children: <Widget>[
           SizedBox(width: 220, child: Text(label)),
           Expanded(
-            child: Text(
-              value,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            child: Text(value, style: Theme.of(context).textTheme.titleLarge),
           ),
         ],
       ),

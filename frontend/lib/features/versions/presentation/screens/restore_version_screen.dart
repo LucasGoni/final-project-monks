@@ -154,10 +154,9 @@ class _RestoreVersionScreenState extends ConsumerState<RestoreVersionScreen> {
     try {
       /// ✅ NUEVA ARQUITECTURA:
       /// UI → Controller → Service → Cloud Function
-      await ref.read(documentsControllerProvider).restoreVersion(
-        documentId: widget.documentId,
-        versionId: version.id,
-      );
+      await ref
+          .read(documentsControllerProvider)
+          .restoreVersion(documentId: widget.documentId, versionId: version.id);
 
       if (!mounted) {
         return;
@@ -172,20 +171,15 @@ class _RestoreVersionScreenState extends ConsumerState<RestoreVersionScreen> {
       /// 🔁 Redirección al documento actualizado
       context.goNamed(
         AppRouteNames.documentDetail,
-        pathParameters: <String, String>{
-          'documentId': widget.documentId,
-        },
+        pathParameters: <String, String>{'documentId': widget.documentId},
       );
-    } catch (_) {
+    } catch (error) {
       if (!mounted) {
         return;
       }
 
       /// ❌ Feedback de error
-      showAppErrorMessage(
-        context,
-        'No pudimos restaurar la versión seleccionada.',
-      );
+      showAppError(context, error);
     } finally {
       if (mounted) {
         setState(() => _isRestoring = false);
@@ -273,9 +267,7 @@ class _RestoreView extends StatelessWidget {
               label: 'Cancelar',
               onPressed: () => context.goNamed(
                 AppRouteNames.versionsHistory,
-                pathParameters: <String, String>{
-                  'documentId': documentId
-                },
+                pathParameters: <String, String>{'documentId': documentId},
               ),
             ),
           ],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:monk_doc/core/notifications/app_notifications.dart';
 import 'package:monk_doc/core/router/app_route_names.dart';
 import 'package:monk_doc/core/theme/app_colors.dart';
 import 'package:monk_doc/core/widgets/app_buttons.dart';
@@ -34,10 +35,17 @@ Future<void> showLogoutDialog(BuildContext context) {
               AppPrimaryButton(
                 label: 'Cerrar sesión',
                 onPressed: () async {
-                  await ProviderScope.containerOf(
-                    context,
-                    listen: false,
-                  ).read(appSessionProvider.notifier).logout();
+                  try {
+                    await ProviderScope.containerOf(
+                      context,
+                      listen: false,
+                    ).read(appSessionProvider.notifier).logout();
+                  } catch (error) {
+                    if (!dialogContext.mounted) return;
+                    showAppError(dialogContext, error);
+                    return;
+                  }
+
                   if (!context.mounted) {
                     return;
                   }

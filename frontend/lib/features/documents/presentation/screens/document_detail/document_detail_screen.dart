@@ -111,7 +111,11 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
       if (doc != null) {
         await ref.read(documentsControllerProvider).unlock(doc.id);
       }
-    } catch (_) {}
+    } catch (error) {
+      if (mounted) {
+        showAppError(context, error);
+      }
+    }
     if (!mounted) return;
     setState(() => _mode = _DocMode.view);
   }
@@ -609,64 +613,62 @@ class _EditBodyState extends ConsumerState<_EditBody> {
             ),
 
             const SizedBox(height: 18),
-_buildEditorHeader(context),
-const SizedBox(height: 16),
+            _buildEditorHeader(context),
+            const SizedBox(height: 16),
 
+            Align(
+              alignment: Alignment.centerLeft,
+              child: EditorToolbar(
+                onBold: () => MarkdownEditorUtils.applyWrappedFormat(
+                  controller: _controller,
+                  focusNode: _editorFocusNode,
+                  selection: _effectiveSelection(),
+                  prefix: '**',
+                  suffix: '**',
+                  placeholder: 'texto en negrita',
+                ),
+                onItalic: () => MarkdownEditorUtils.applyWrappedFormat(
+                  controller: _controller,
+                  focusNode: _editorFocusNode,
+                  selection: _effectiveSelection(),
+                  prefix: '*',
+                  suffix: '*',
+                  placeholder: 'texto en cursiva',
+                ),
+                onHeading: () => MarkdownEditorUtils.applyHeading(
+                  controller: _controller,
+                  focusNode: _editorFocusNode,
+                  selection: _effectiveSelection(),
+                ),
+                onList: () => MarkdownEditorUtils.applyList(
+                  controller: _controller,
+                  focusNode: _editorFocusNode,
+                  selection: _effectiveSelection(),
+                ),
+                onCode: () => MarkdownEditorUtils.applyWrappedFormat(
+                  controller: _controller,
+                  focusNode: _editorFocusNode,
+                  selection: _effectiveSelection(),
+                  prefix: '`',
+                  suffix: '`',
+                  placeholder: 'código',
+                ),
+                onNormal: () => MarkdownEditorUtils.applyNormalText(
+                  controller: _controller,
+                  focusNode: _editorFocusNode,
+                  selection: _effectiveSelection(),
+                ),
+              ),
+            ),
 
-Align(
-  alignment: Alignment.centerLeft,
-  child: EditorToolbar(
-    onBold: () => MarkdownEditorUtils.applyWrappedFormat(
-      controller: _controller,
-      focusNode: _editorFocusNode,
-      selection: _effectiveSelection(),
-      prefix: '**',
-      suffix: '**',
-      placeholder: 'texto en negrita',
-    ),
-    onItalic: () => MarkdownEditorUtils.applyWrappedFormat(
-      controller: _controller,
-      focusNode: _editorFocusNode,
-      selection: _effectiveSelection(),
-      prefix: '*',
-      suffix: '*',
-      placeholder: 'texto en cursiva',
-    ),
-    onHeading: () => MarkdownEditorUtils.applyHeading(
-      controller: _controller,
-      focusNode: _editorFocusNode,
-      selection: _effectiveSelection(),
-    ),
-    onList: () => MarkdownEditorUtils.applyList(
-      controller: _controller,
-      focusNode: _editorFocusNode,
-      selection: _effectiveSelection(),
-    ),
-    onCode: () => MarkdownEditorUtils.applyWrappedFormat(
-      controller: _controller,
-      focusNode: _editorFocusNode,
-      selection: _effectiveSelection(),
-      prefix: '`',
-      suffix: '`',
-      placeholder: 'código',
-    ),
-    onNormal: () => MarkdownEditorUtils.applyNormalText(
-      controller: _controller,
-      focusNode: _editorFocusNode,
-      selection: _effectiveSelection(),
-    ),
-  ),
-),
+            const SizedBox(height: 12),
 
-const SizedBox(height: 12),
-
-Expanded(
-  child: EditorContent(
-    controller: _controller,
-    focusNode: _editorFocusNode,
-  ),
-),
-
+            Expanded(
+              child: EditorContent(
+                controller: _controller,
+                focusNode: _editorFocusNode,
+              ),
+            ),
           ],
         ),
       ),
