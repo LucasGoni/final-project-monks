@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:monk_doc/core/notifications/app_notifications.dart';
 import 'package:monk_doc/core/router/app_route_names.dart';
 import 'package:monk_doc/core/theme/app_colors.dart';
 import 'package:monk_doc/core/widgets/app_buttons.dart';
@@ -133,7 +134,8 @@ class _ReviewDetailView extends ConsumerWidget {
                   if (items.isEmpty) {
                     return const EmptyStateView(
                       title: 'Sin comparación',
-                      message: 'No hay versiones disponibles para esta revisión.',
+                      message:
+                          'No hay versiones disponibles para esta revisión.',
                     );
                   }
 
@@ -145,8 +147,9 @@ class _ReviewDetailView extends ConsumerWidget {
                     );
                   }
 
-                  final hasPublishedVersion =
-                      (item.publishedVersionId ?? '').trim().isNotEmpty;
+                  final hasPublishedVersion = (item.publishedVersionId ?? '')
+                      .trim()
+                      .isNotEmpty;
                   if (!hasPublishedVersion) {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -164,7 +167,10 @@ class _ReviewDetailView extends ConsumerWidget {
                     );
                   }
 
-                  final baseVersion = _resolveBaseVersion(items, reviewedVersion);
+                  final baseVersion = _resolveBaseVersion(
+                    items,
+                    reviewedVersion,
+                  );
                   if (baseVersion == null) {
                     return const EmptyStateView(
                       title: 'Sin comparación',
@@ -173,7 +179,8 @@ class _ReviewDetailView extends ConsumerWidget {
                     );
                   }
 
-                  final oldTitle = reviewedVersion.baseVersionId != null &&
+                  final oldTitle =
+                      reviewedVersion.baseVersionId != null &&
                           reviewedVersion.baseVersionId!.isNotEmpty
                       ? 'Versión base'
                       : 'Versión anterior';
@@ -194,8 +201,9 @@ class _ReviewDetailView extends ConsumerWidget {
                   );
                 },
                 loading: () => const LoadingStateView(),
-                error: (_, _) =>
-                    const ErrorStateView(message: 'No pudimos cargar versiones.'),
+                error: (_, _) => const ErrorStateView(
+                  message: 'No pudimos cargar versiones.',
+                ),
               ),
             ],
           ],
@@ -241,10 +249,9 @@ class _ReviewDetailView extends ConsumerWidget {
 
     final reviewedVersionNumber = reviewedVersion.versionNumber;
     if (reviewedVersionNumber != null) {
-      final ordered = [...versions]
-        ..sort(
-          (a, b) => (b.versionNumber ?? 0).compareTo(a.versionNumber ?? 0),
-        );
+      final ordered = [
+        ...versions,
+      ]..sort((a, b) => (b.versionNumber ?? 0).compareTo(a.versionNumber ?? 0));
 
       for (final version in ordered) {
         final versionNumber = version.versionNumber;
@@ -280,9 +287,15 @@ class _ReviewDetailView extends ConsumerWidget {
             ),
             FilledButton(
               onPressed: () async {
-                final controller = ref.read(appSessionProvider.notifier);
-                await controller.approveReview(review.id);
-                _refreshReviewedDocument(ref);
+                try {
+                  final controller = ref.read(appSessionProvider.notifier);
+                  await controller.approveReview(review.id);
+                  _refreshReviewedDocument(ref);
+                } catch (error) {
+                  if (!dialogContext.mounted) return;
+                  showAppError(dialogContext, error);
+                  return;
+                }
 
                 if (!context.mounted) return;
 
@@ -315,9 +328,15 @@ class _ReviewDetailView extends ConsumerWidget {
             ),
             FilledButton(
               onPressed: () async {
-                final controller = ref.read(appSessionProvider.notifier);
-                await controller.rejectReview(review.id);
-                _refreshReviewedDocument(ref);
+                try {
+                  final controller = ref.read(appSessionProvider.notifier);
+                  await controller.rejectReview(review.id);
+                  _refreshReviewedDocument(ref);
+                } catch (error) {
+                  if (!dialogContext.mounted) return;
+                  showAppError(dialogContext, error);
+                  return;
+                }
 
                 if (!context.mounted) return;
 
@@ -338,10 +357,7 @@ class _ReviewDetailView extends ConsumerWidget {
 }
 
 class _ClosedReviewView extends ConsumerWidget {
-  const _ClosedReviewView({
-    required this.review,
-    required this.document,
-  });
+  const _ClosedReviewView({required this.review, required this.document});
 
   final ReviewRequest review;
   final DocumentDetail document;
@@ -358,7 +374,9 @@ class _ClosedReviewView extends ConsumerWidget {
       return _buildContent(context, document.publishedMarkdownContent);
     }
 
-    final versions = ref.watch(firestoreDocumentVersionsProvider(review.documentId));
+    final versions = ref.watch(
+      firestoreDocumentVersionsProvider(review.documentId),
+    );
 
     return versions.when(
       data: (items) => _buildContent(context, _resolveRejectedMarkdown(items)),
@@ -377,15 +395,9 @@ class _ClosedReviewView extends ConsumerWidget {
           style: Theme.of(context).textTheme.headlineMedium,
         ),
         const SizedBox(height: 24),
-        DocumentMetadataCard(
-          document: document,
-          statusLabel: _statusLabel,
-        ),
+        DocumentMetadataCard(document: document, statusLabel: _statusLabel),
         const SizedBox(height: 24),
-        DocumentMarkdownCard(
-          markdown: markdown,
-          scrollable: true,
-        ),
+        DocumentMarkdownCard(markdown: markdown, scrollable: true),
       ],
     );
   }
@@ -440,8 +452,9 @@ class _GitDiffPreview extends StatelessWidget {
               return _DiffLine(
                 prefix: changed ? '-' : ' ',
                 text: oldLine,
-                backgroundColor:
-                    changed ? AppColors.danger.withValues(alpha: 0.12) : null,
+                backgroundColor: changed
+                    ? AppColors.danger.withValues(alpha: 0.12)
+                    : null,
               );
             }),
           ),
@@ -458,8 +471,9 @@ class _GitDiffPreview extends StatelessWidget {
               return _DiffLine(
                 prefix: changed ? '+' : ' ',
                 text: newLine,
-                backgroundColor:
-                    changed ? AppColors.success.withValues(alpha: 0.12) : null,
+                backgroundColor: changed
+                    ? AppColors.success.withValues(alpha: 0.12)
+                    : null,
               );
             }),
           ),
@@ -470,10 +484,7 @@ class _GitDiffPreview extends StatelessWidget {
 }
 
 class _DiffPanel extends StatelessWidget {
-  const _DiffPanel({
-    required this.title,
-    required this.lines,
-  });
+  const _DiffPanel({required this.title, required this.lines});
 
   final String title;
   final List<_DiffLine> lines;
@@ -491,18 +502,11 @@ class _DiffPanel extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Text(
-              title,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            child: Text(title, style: Theme.of(context).textTheme.titleLarge),
           ),
           const Divider(height: 1),
           Expanded(
-            child: SingleChildScrollView(
-              child: Column(
-                children: lines,
-              ),
-            ),
+            child: SingleChildScrollView(child: Column(children: lines)),
           ),
         ],
       ),

@@ -25,9 +25,7 @@ Future<void> showCreateFolderDialog({
         title: const Text('Nueva carpeta'),
         content: TextField(
           controller: controller,
-          decoration: const InputDecoration(
-            hintText: 'Nombre de la carpeta',
-          ),
+          decoration: const InputDecoration(hintText: 'Nombre de la carpeta'),
         ),
         actions: [
           TextButton(
@@ -39,11 +37,19 @@ Future<void> showCreateFolderDialog({
               final name = controller.text.trim();
               if (name.isEmpty) return;
 
-              await ref.read(documentsControllerProvider).createFolder(
-                name: name,
-                parentId: parentId,
-                folderScope: isShared ? 'shared' : 'personal',
-              );
+              try {
+                await ref
+                    .read(documentsControllerProvider)
+                    .createFolder(
+                      name: name,
+                      parentId: parentId,
+                      folderScope: isShared ? 'shared' : 'personal',
+                    );
+              } catch (error) {
+                if (!dialogContext.mounted) return;
+                showAppError(dialogContext, error);
+                return;
+              }
 
               if (dialogContext.mounted) {
                 Navigator.pop(dialogContext);
@@ -73,9 +79,7 @@ Future<void> showCreateDocumentDialog({
         title: const Text('Nuevo documento'),
         content: TextField(
           controller: controller,
-          decoration: const InputDecoration(
-            hintText: 'Nombre del documento',
-          ),
+          decoration: const InputDecoration(hintText: 'Nombre del documento'),
         ),
         actions: [
           TextButton(
@@ -91,11 +95,7 @@ Future<void> showCreateDocumentDialog({
               try {
                 final detail = await ref
                     .read(documentsControllerProvider)
-                    .create(
-                      name: name,
-                      parentId: parentId,
-                      category: category,
-                    );
+                    .create(name: name, parentId: parentId, category: category);
 
                 if (!context.mounted) return;
 
@@ -137,6 +137,7 @@ Future<void> uploadMarkdown({
     final file = result.files.first;
 
     if (file.bytes == null) {
+      if (!context.mounted) return;
       showAppErrorMessage(context, 'No pudimos leer el archivo.');
       return;
     }
@@ -164,6 +165,7 @@ Future<void> uploadMarkdown({
       queryParameters: {'edit': 'true'},
     );
   } catch (e) {
+    if (!context.mounted) return;
     showAppError(context, e);
   }
 }
