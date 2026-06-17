@@ -31,15 +31,25 @@ class SessionAuthService {
   Future<AppUser?> updateProfileName({
     required String fullName,
   }) async {
-    final callable = _functions.httpsCallable('updateProfile');
-    await callable.call(<String, dynamic>{
-      'fullName': fullName,
-    });
-
     final uid = _auth.currentUser?.uid;
     if (uid == null) {
       return null;
     }
+
+    final normalizedName = fullName.trim();
+    if (normalizedName.isEmpty) {
+      throw Exception('El nombre no puede estar vacío');
+    }
+
+    final initials = _buildInitials(normalizedName);
+
+    await Future.wait([
+      _firestore.collection('users').doc(uid).update({
+        'fullName': normalizedName,
+        'initials': initials,
+      }),
+      _auth.currentUser!.updateDisplayName(normalizedName),
+    ]);
 
     return loadUserProfile(uid);
   }

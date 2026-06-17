@@ -417,43 +417,68 @@ final recentDocumentsFirestoreProvider = StreamProvider<List<DocumentNode>>((
 
 final firestoreSearchProvider =
     FutureProvider.family<List<SearchResultItem>, String>((ref, query) async {
-      final functions = ref.read(firebaseFunctionsProvider);
+      final firestore = ref.read(firebaseFirestoreProvider);
+      final auth = ref.read(firebaseAuthProvider);
       final normalizedQuery = query.trim().toLowerCase();
 
       if (normalizedQuery.isEmpty) {
         return [];
       }
 
-      final callable = functions.httpsCallable('searchDocuments');
-      final result = await callable.call(<String, dynamic>{
-        'query': normalizedQuery,
-      });
-
-      final rawItems = (result.data as Map<String, dynamic>)['items'] as List<dynamic>?;
-      if (rawItems == null) {
+      final uid = auth.currentUser?.uid;
+      if (uid == null) {
         return [];
       }
 
-      return rawItems.map((item) {
-        final data = Map<String, dynamic>.from(item as Map<dynamic, dynamic>);
+      final documentsCollection = firestore.collection('documents');
 
-        return SearchResultItem(
+      final snapshots = await Future.wait([
+        documentsCollection
+            .where('ownerId', isEqualTo: uid)
+            .where('isDeleted', isEqualTo: false)
+            .get(),
+        documentsCollection
+            .where('status', isEqualTo: 'Publicado')
+            .where('isDeleted', isEqualTo: false)
+            .get(),
+      ]);
+
+      // Merge por id para deduplicar (un doc puede ser owned y publicado)
+      final mergedDocs = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
+      for (final snap in snapshots) {
+        for (final doc in snap.docs) {
+          mergedDocs[doc.id] = doc;
+        }
+      }
+
+      final results = <SearchResultItem>[];
+      for (final doc in mergedDocs.values) {
+        final data = doc.data();
+        final title = (data['title'] ?? '').toString().toLowerCase();
+        final category = (data['category'] ?? '').toString().toLowerCase();
+
+        if (!title.contains(normalizedQuery) && !category.contains(normalizedQuery)) {
+          continue;
+        }
+
+        final categoryStr = (data['category'] ?? '').toString();
+        results.add(SearchResultItem(
           doc: DocumentNode(
-            id: data['id'] as String? ?? '',
-            name: data['title'] as String? ?? 'Sin título',
-            path: data['category'] != null && (data['category'] as String).isNotEmpty
-                ? 'En ${data['category'] as String}'
-                : 'Documentación',
+            id: doc.id,
+            name: (data['title'] ?? 'Sin título').toString(),
+            path: categoryStr.isNotEmpty ? 'En $categoryStr' : 'Documentación',
             isFolder: false,
-            parentId: data['parentId'] as String?,
-            updatedAt: data['updatedAt'] as String? ?? '',
-            createdBy: data['updatedBy'] as String? ?? '',
+            parentId: data['parentId']?.toString(),
+            updatedAt: formatTimestampWithTime(data['updatedAt']),
+            createdBy: (data['updatedBy'] ?? '').toString(),
             isLocked: data['isLocked'] as bool? ?? false,
-            lockedByUserId: data['lockedByUserId'] as String?,
-            lockedByFullName: data['lockedByFullName'] as String?,
+            lockedByUserId: data['lockedByUserId']?.toString(),
+            lockedByFullName: data['lockedByFullName']?.toString(),
           ),
-        );
-      }).toList();
+        ));
+      }
+
+      return results;
     });
 
 final firestoreDocumentDetailProvider =
