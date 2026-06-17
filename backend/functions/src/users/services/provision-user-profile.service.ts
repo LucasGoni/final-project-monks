@@ -170,27 +170,3 @@ export async function updateUserStatus(
   });
 }
 
-export async function updateUserFullName(
-  repository: UserProfileRepository,
-  uid: string,
-  fullName: string,
-) {
-  const profile = await repository.findById(uid);
-  if (!profile) {
-    throw new AppError('not-found', 'Internal user profile was not found.');
-  }
-
-  const normalizedFullName = fullName.trim();
-  if (!normalizedFullName) {
-    throw new AppError('invalid-argument', 'Full name is required.');
-  }
-
-  await repository.update(uid, {
-    fullName: normalizedFullName,
-    initials: buildInitials(normalizedFullName),
-  });
-
-  await getAdminAuth().updateUser(uid, {
-    displayName: normalizedFullName,
-  });
-}
