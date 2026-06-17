@@ -1,13 +1,16 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:monk_doc/shared/models/document_detail.dart';
 import 'package:monk_doc/shared/providers/firebase_client_providers.dart';
 
 class DocumentsMutationService {
-  DocumentsMutationService(this._functions);
+  DocumentsMutationService(this._functions, this._firestore, this._auth);
 
   final FirebaseFunctions _functions;
+  final FirebaseFirestore _firestore;
+  final FirebaseAuth _auth;
 
   /// ✅ NORMALIZACIÓN (🔥 CLAVE)
   String _normalize(String text) {
@@ -97,10 +100,39 @@ class DocumentsMutationService {
     await callable.call(payload);
   }
 
-  /// 🔓 unlock manual
+  /// 🔓 unlock manual (directo a Firestore, sin Cloud Function)
   Future<void> unlockDocument({required String documentId}) async {
-    await _functions.httpsCallable('unlockDocument').call({
-      'documentId': documentId,
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) throw Exception('No autenticado');
+
+    final docRef = _firestore.collection('documents').doc(documentId);
+
+    await _firestore.runTransaction((tx) async {
+      final snap = await tx.get(docRef);
+      if (!snap.exists) {
+        throw Exception('Documento no encontrado');
+      }
+
+      final data = snap.data()!;
+      final lockedAt = data['lockedAt'] as Timestamp?;
+      final isExpired = lockedAt != null &&
+          DateTime.now().difference(lockedAt.toDate()).inMilliseconds > 3600000;
+      final isOwner = data['lockedByUserId'] == uid;
+      final isLocked = data['isLocked'] as bool? ?? false;
+
+      if (isLocked && !isExpired && !isOwner) {
+        throw Exception('No podés desbloquear este documento');
+      }
+
+      if (!isLocked) return;
+
+      tx.update(docRef, {
+        'isLocked': false,
+        'lockedByUserId': null,
+        'lockedByFullName': null,
+        'lockedAt': null,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
     });
   }
 
@@ -218,5 +250,9 @@ class DocumentsMutationService {
 
 final documentsMutationServiceProvider =
     Provider<DocumentsMutationService>((ref) {
-  return DocumentsMutationService(ref.read(firebaseFunctionsProvider));
+  return DocumentsMutationService(
+    ref.read(firebaseFunctionsProvider),
+    ref.read(firebaseFirestoreProvider),
+    ref.read(firebaseAuthProvider),
+  );
 });

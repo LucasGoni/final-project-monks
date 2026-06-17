@@ -7,7 +7,6 @@ import {
   bootstrapUserSession,
   buildInitialProfile,
   provisionUserProfile,
-  updateUserFullName,
   updateUserRole,
   updateUserStatus,
 } from '../provision-user-profile.service';
@@ -232,54 +231,6 @@ describe('provision-user-profile.service', () => {
         status: 'disabled',
         workspaceId: 'default',
       });
-    });
-  });
-
-  describe('updateUserFullName', () => {
-    it('should update full name, initials and auth displayName', async () => {
-      const profile: any = {
-        uid: 'test-uid',
-        email: 'test@example.com',
-        fullName: 'Test User',
-        role: 'lector',
-        status: 'active',
-        workspaceId: 'default',
-      };
-      mockRepository.findById.mockResolvedValue(profile);
-
-      await updateUserFullName(mockRepository, 'test-uid', 'New Name');
-
-      expect(mockRepository.update).toHaveBeenCalledWith('test-uid', {
-        fullName: 'New Name',
-        initials: 'NN',
-      });
-      expect(mockAuth.updateUser).toHaveBeenCalledWith('test-uid', {
-        displayName: 'New Name',
-      });
-    });
-
-    it('should throw if profile not found', async () => {
-      mockRepository.findById.mockResolvedValue(null);
-
-      await expect(
-        updateUserFullName(mockRepository, 'test-uid', 'New Name'),
-      ).rejects.toThrow('Internal user profile was not found.');
-    });
-
-    it('should throw on empty full name', async () => {
-      const profile: any = {
-        uid: 'test-uid',
-        email: 'test@example.com',
-        fullName: 'Test User',
-        role: 'lector',
-        status: 'active',
-        workspaceId: 'default',
-      };
-      mockRepository.findById.mockResolvedValue(profile);
-
-      await expect(
-        updateUserFullName(mockRepository, 'test-uid', '   '),
-      ).rejects.toThrow('Full name is required.');
     });
   });
 

@@ -4,22 +4,49 @@ service cloud.firestore {
 
     // Unauthenticated reads allowed: the pre-auth email-allowlist check
     // (loginWithAllowedEmail) queries this collection before signing in.
-    // Writes are restricted to the authenticated owner only.
+    // Writes are restricted to the authenticated owner, and only for the
+    // profile fields the client can update (fullName, initials).
+    // Role/status changes must go through the setUserRole/setUserStatus
+    // Cloud Functions (admin-only, they bypass these rules).
     match /users/{userId} {
       allow read: if true;
-      allow write: if request.auth != null && request.auth.uid == userId;
+      allow create, delete: if false;
+      allow update: if request.auth != null
+                    && request.auth.uid == userId
+                    && request.resource.data.diff(resource.data).affectedKeys()
+                        .hasOnly(['fullName', 'initials']);
     }
 
     match /documents/{docId} {
-      allow read, write: if request.auth != null;
+      allow read: if request.auth != null;
+      allow create, delete: if false;
+
+      // The only client-side write allowed on a document is releasing a lock:
+      // - only the lock fields (+ updatedAt) may change
+      // - the new state must be fully unlocked (all lock fields null/false)
+      // - the caller must own the lock OR the lock must be older than 1 hour
+      // All other writes (create, save, rename, move, delete, version restore)
+      // go through Cloud Functions that bypass these rules.
+      allow update: if request.auth != null
+                    && request.resource.data.diff(resource.data).affectedKeys()
+                        .hasOnly(['isLocked', 'lockedByUserId', 'lockedByFullName', 'lockedAt', 'updatedAt'])
+                    && request.resource.data.isLocked == false
+                    && request.resource.data.lockedByUserId == null
+                    && request.resource.data.lockedByFullName == null
+                    && request.resource.data.lockedAt == null
+                    && (resource.data.lockedByUserId == request.auth.uid
+                        || (resource.data.lockedAt != null
+                            && request.time > resource.data.lockedAt + duration.value(1, 'h')));
 
       match /versions/{versionId} {
-        allow read, write: if request.auth != null;
+        allow read: if request.auth != null;
+        allow write: if false;
       }
     }
 
     match /reviews/{reviewId} {
-      allow read, write: if request.auth != null;
+      allow read: if request.auth != null;
+      allow write: if false;
     }
   }
 }
