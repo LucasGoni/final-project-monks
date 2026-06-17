@@ -9,7 +9,7 @@ import 'package:monk_doc/shared/models/user_role.dart';
 import 'package:monk_doc/shared/models/app_user.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
 
-/// Muestra la informaciÃ³n principal del usuario actual.
+/// Muestra la información principal del usuario actual.
 /// âœ… Datos reales desde Firestore (/users)
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -19,9 +19,9 @@ class ProfileScreen extends ConsumerWidget {
     final session = ref.watch(appSessionProvider);
     final user = session.currentUser;
 
-    /// âœ… CondiciÃ³n CORRECTA de loading
+    /// âœ… Condición CORRECTA de loading
     /// - No autenticado
-    /// - Usuario todavÃ­a es el mock
+    /// - Usuario todaví­a es el mock
     if (!session.isAuthenticated || user.id.isEmpty || user.id == 'mock') {
       return const PageContainer(child: LoadingStateView());
     }
@@ -111,7 +111,7 @@ class _ProfileView extends ConsumerWidget {
               value: user.fullName.isNotEmpty ? user.fullName : 'â€”',
             ),
             _ProfileRow(
-              label: 'Correo electrÃ³nico',
+              label: 'Correo electronico',
               value: user.email.isNotEmpty ? user.email : 'â€”',
             ),
             _ProfileRow(
@@ -174,7 +174,7 @@ class _ProfileView extends ConsumerWidget {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Correo electrÃ³nico: ${user.email.isNotEmpty ? user.email : 'â€”'}',
+                    'Correo electronico: ${user.email.isNotEmpty ? user.email : 'â€”'}',
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                   const SizedBox(height: 24),

@@ -148,8 +148,8 @@ class _ViewBody extends ConsumerWidget {
             document.publishedMarkdownContent.trim();
 
     final unpublishedChangesMessage = document.status == 'Rechazado'
-        ? 'Este documento tiene cambios rechazados. RevisÃ¡ el feedback y corregilo antes de volver a enviarlo a revisiÃ³n.'
-        : 'Este documento tiene cambios sin publicar. EnviÃ¡ el documento a revisiÃ³n para que puedan aprobarlos.';
+        ? 'Este documento tiene cambios rechazados. RevisÁ¡ el feedback y corregilo antes de volver a enviarlo a revisión.'
+        : 'Este documento tiene cambios sin publicar. EnviÁ¡ el documento a revisión para que puedan aprobarlos.';
 
     final isLegacySharedView =
         openedFrom == DocumentOpenContext.defaultContext &&
@@ -186,7 +186,7 @@ class _ViewBody extends ConsumerWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Documento en ediciÃ³n por '
+                    'Documento en edición por '
                     '${document.lockedByFullName ?? 'otro usuario'}',
                     style: const TextStyle(
                       color: Colors.orange,
@@ -207,8 +207,8 @@ class _ViewBody extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     currentUser.id == document.lockedByUserId
-                        ? 'EstÃ¡s editando este documento.'
-                        : 'Documento en ediciÃ³n.',
+                        ? 'EstA¡s editando este documento.'
+                        : 'Documento en edición.',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: Colors.blueGrey,
                       fontWeight: FontWeight.w500,
@@ -275,7 +275,7 @@ class _ViewBody extends ConsumerWidget {
                 compact: compact,
                 width: 200,
                 child: AppSecondaryButton(
-                  label: 'Enviar a revisiÃ³n',
+                  label: 'Enviar a revisión',
                   onPressed: policy.canSubmitReview(document, currentUser)
                       ? () => onSendToReview(context, ref, document)
                       : null,
@@ -457,7 +457,7 @@ class _EditBodyState extends ConsumerState<_EditBody> {
 
   Future<void> _saveChanges() async {
     if (!_hasValidContent) {
-      showAppError(context, 'Contenido no puede estar vacÃ­o.');
+      showAppError(context, 'Contenido no puede estar vací­o.');
       return;
     }
 
@@ -609,7 +609,7 @@ class _EditBodyState extends ConsumerState<_EditBody> {
           children: [
             Breadcrumbs(
               text:
-                  'DocumentaciÃ³n â€º $_selectedCategory â€º ${widget.document.title}',
+                  'Documentación â€º $_selectedCategory â€º ${widget.document.title}',
             ),
             const SizedBox(height: 12),
             DocumentInfoSection(
@@ -674,7 +674,7 @@ class _EditBodyState extends ConsumerState<_EditBody> {
                   selection: _effectiveSelection(),
                   prefix: '`',
                   suffix: '`',
-                  placeholder: 'cÃ³digo',
+                  placeholder: 'codigo',
                 ),
                 onNormal: () => MarkdownEditorUtils.applyNormalText(
                   controller: _controller,

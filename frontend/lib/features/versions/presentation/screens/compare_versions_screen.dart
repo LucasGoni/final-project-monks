@@ -49,12 +49,12 @@ class CompareVersionsScreen extends ConsumerWidget {
             selectedVersion: rightData,
           ),
           error: (_, _) => const ErrorStateView(
-            message: 'No pudimos cargar la versiÃ³n seleccionada.',
+            message: 'No pudimos cargar la versión seleccionada.',
           ),
           loading: () => const LoadingStateView(),
         ),
         error: (_, _) => const ErrorStateView(
-          message: 'No pudimos cargar la versiÃ³n actual.',
+          message: 'No pudimos cargar la versión actual.',
         ),
         loading: () => const LoadingStateView(),
       ),
@@ -100,7 +100,7 @@ class _CompareView extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             if (compact) ...[
-              _VersionHeader(title: 'VersiÃ³n actual', version: currentVersion),
+              _VersionHeader(title: 'Versión actual', version: currentVersion),
               const SizedBox(height: 12),
               Center(
                 child: Text(
@@ -110,7 +110,7 @@ class _CompareView extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               _VersionHeader(
-                title: 'VersiÃ³n seleccionada',
+                title: 'Versión seleccionada',
                 version: selectedVersion,
               ),
             ] else
@@ -118,7 +118,7 @@ class _CompareView extends StatelessWidget {
                 children: <Widget>[
                   Expanded(
                     child: _VersionHeader(
-                      title: 'VersiÃ³n actual',
+                      title: 'Versión actual',
                       version: currentVersion,
                     ),
                   ),
@@ -128,7 +128,7 @@ class _CompareView extends StatelessWidget {
                   ),
                   Expanded(
                     child: _VersionHeader(
-                      title: 'VersiÃ³n seleccionada',
+                      title: 'Versión seleccionada',
                       version: selectedVersion,
                     ),
                   ),
@@ -161,7 +161,7 @@ class _CompareView extends StatelessWidget {
             SizedBox(
               width: compact ? double.infinity : 220,
               child: AppPrimaryButton(
-                label: 'Restaurar versiÃ³n',
+                label: 'Restaurar versión',
                 onPressed: selectedVersion.isCurrent
                     ? null
                     : () => context.goNamed(

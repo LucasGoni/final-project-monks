@@ -41,7 +41,7 @@ class ReviewDetailScreen extends ConsumerWidget {
           canManageReview: currentUser.role.isAdminRole,
         ),
         error: (_, _) =>
-            const ErrorStateView(message: 'No pudimos cargar la revisiÃ³n.'),
+            const ErrorStateView(message: 'No pudimos cargar la revisión.'),
         loading: () => const LoadingStateView(),
       ),
     );
@@ -169,7 +169,7 @@ class _ReviewDetailView extends ConsumerWidget {
                   if (review.reviewedVersionId != null &&
                       review.reviewedVersionId!.isNotEmpty)
                     Text(
-                      'VersiÃ³n revisada: ${review.reviewedVersionId}',
+                      'Versión revisada: ${review.reviewedVersionId}',
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                   const SizedBox(height: 24),
@@ -177,9 +177,9 @@ class _ReviewDetailView extends ConsumerWidget {
                     data: (items) {
                       if (items.isEmpty) {
                         return const EmptyStateView(
-                          title: 'Sin comparaciÃ³n',
+                          title: 'Sin comparación',
                           message:
-                              'No hay versiones disponibles para esta revisiÃ³n.',
+                              'No hay versiones disponibles para esta revisión.',
                         );
                       }
 
@@ -187,7 +187,7 @@ class _ReviewDetailView extends ConsumerWidget {
                       if (reviewedVersion == null) {
                         return const ErrorStateView(
                           message:
-                              'No pudimos resolver la versiÃ³n enviada a revisiÃ³n.',
+                              'No pudimos resolver la versión enviada a revisión.',
                         );
                       }
 
@@ -198,7 +198,7 @@ class _ReviewDetailView extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'VersiÃ³n enviada a revisiÃ³n',
+                              'Versión enviada a revisión',
                               style: Theme.of(context).textTheme.titleLarge,
                             ),
                             const SizedBox(height: 12),
@@ -216,21 +216,21 @@ class _ReviewDetailView extends ConsumerWidget {
                       );
                       if (baseVersion == null) {
                         return const EmptyStateView(
-                          title: 'Sin comparaciÃ³n',
+                          title: 'Sin comparación',
                           message:
-                              'No hay una versiÃ³n base disponible para comparar esta revisiÃ³n.',
+                              'No hay una versión base disponible para comparar esta revisión.',
                         );
                       }
 
                       final oldTitle =
                           reviewedVersion.baseVersionId != null &&
                               reviewedVersion.baseVersionId!.isNotEmpty
-                          ? 'VersiÃ³n base'
-                          : 'VersiÃ³n anterior';
+                          ? 'Versión base'
+                          : 'Versión anterior';
 
                       return _GitDiffPreview(
                         oldTitle: oldTitle,
-                        newTitle: 'VersiÃ³n enviada a revisiÃ³n',
+                        newTitle: 'Versión enviada a revisión',
                         oldContent: baseVersion.markdownContent ?? '',
                         newContent: reviewedVersion.markdownContent ?? '',
                       );
@@ -317,7 +317,7 @@ class _ReviewDetailView extends ConsumerWidget {
         return AlertDialog(
           title: const Text('Aprobar documento'),
           content: const Text(
-            'Â¿ConfirmÃ¡s que querÃ©s aprobar este documento?',
+            '¿Confirmas que querés aprobar este documento?',
           ),
           actions: [
             TextButton(
@@ -360,7 +360,7 @@ class _ReviewDetailView extends ConsumerWidget {
         return AlertDialog(
           title: const Text('Rechazar documento'),
           content: const Text(
-            'Â¿ConfirmÃ¡s que querÃ©s rechazar este documento?',
+            '¿Confirmas que querés rechazar este documento?',
           ),
           actions: [
             TextButton(
@@ -404,7 +404,7 @@ class _ClosedReviewView extends ConsumerWidget {
   final DocumentDetail document;
 
   String get _statusLabel => switch (review.status) {
-    'Rechazada' => 'Rechazado Â· no publicado',
+    'Rechazada' => 'Rechazado · no publicado',
     'Aprobada' => 'Publicado',
     _ => document.status,
   };
@@ -422,7 +422,7 @@ class _ClosedReviewView extends ConsumerWidget {
     return versions.when(
       data: (items) => _buildContent(context, _resolveRejectedMarkdown(items)),
       error: (_, _) => const ErrorStateView(
-        message: 'No pudimos cargar el contenido de la revisiÃ³n.',
+        message: 'No pudimos cargar el contenido de la revisión.',
       ),
       loading: () => const LoadingStateView(),
     );

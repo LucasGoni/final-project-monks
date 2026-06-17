@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:monk_doc/core/constants/app_breakpoints.dart';
-import 'package:monk_doc/core/widgets/app_buttons.dart';
+import 'package:monk_doc/core/theme/app_colors.dart';
 import 'package:monk_doc/core/widgets/page_header.dart';
 
 class ExplorerHeader extends StatelessWidget {
@@ -30,123 +29,123 @@ class ExplorerHeader extends StatelessWidget {
     super.key,
   });
 
+  bool get _hasCreateActions =>
+      showCreateFolder || showCreateDocument || showUploadMarkdown;
+
   @override
   Widget build(BuildContext context) {
     return PageHeader(
       title: title,
-      action: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = constraints.maxWidth < AppBreakpoints.desktop;
-          final actionButtons = <Widget>[
-            if (showCreateFolder)
-              _ActionButtonSlot(
-                compact: compact,
-                child: AppSecondaryButton(
-                  label: '+ Carpeta',
-                  onPressed: onCreateFolder,
-                ),
-              ),
-            if (showCreateDocument)
-              _ActionButtonSlot(
-                compact: compact,
-                child: AppPrimaryButton(
-                  label: '+ Documento',
-                  onPressed: onCreateDocument,
-                ),
-              ),
-            if (showUploadMarkdown)
-              _ActionButtonSlot(
-                compact: compact,
-                child: AppSecondaryButton(
-                  label: 'Subir .md',
-                  onPressed: onUploadMarkdown,
-                ),
-              ),
-          ];
-
-          if (compact) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (canManageFolder)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        IconButton(
-                          tooltip: 'Renombrar carpeta',
-                          icon: const Icon(Icons.edit),
-                          onPressed: onRename,
-                        ),
-                        IconButton(
-                          tooltip: 'Eliminar carpeta vacia',
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: onDelete,
-                        ),
-                      ],
-                    ),
-                  ),
-                if (canManageFolder && actionButtons.isNotEmpty)
-                  const SizedBox(height: 12),
-                ...actionButtons,
-              ],
-            );
-          }
-
-          return Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (canManageFolder) ...[
-                IconButton(
-                  tooltip: 'Renombrar carpeta',
-                  icon: const Icon(Icons.edit),
-                  onPressed: onRename,
-                ),
-                IconButton(
-                  tooltip: 'Eliminar carpeta vacia',
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: onDelete,
-                ),
-                if (actionButtons.isNotEmpty) const SizedBox(width: 12),
-              ],
-              ..._withHorizontalSpacing(actionButtons),
-            ],
-          );
-        },
+      action: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        alignment: WrapAlignment.end,
+        children: [
+          if (canManageFolder)
+            IconButton(
+              tooltip: 'Renombrar carpeta',
+              icon: const Icon(Icons.edit),
+              onPressed: onRename,
+            ),
+          if (canManageFolder)
+            IconButton(
+              tooltip: 'Eliminar carpeta vacia',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: onDelete,
+            ),
+          if (_hasCreateActions) _ExplorerActionsMenu(this),
+        ],
       ),
     );
   }
 }
 
-class _ActionButtonSlot extends StatelessWidget {
-  const _ActionButtonSlot({required this.child, required this.compact});
+enum _ExplorerAction { createFolder, createDocument, uploadMarkdown }
 
-  final Widget child;
-  final bool compact;
+class _ExplorerActionsMenu extends StatelessWidget {
+  const _ExplorerActionsMenu(this.header);
+
+  final ExplorerHeader header;
 
   @override
   Widget build(BuildContext context) {
-    if (compact) {
-      return Padding(padding: const EdgeInsets.only(bottom: 12), child: child);
-    }
-
-    return SizedBox(width: 160, child: child);
+    return PopupMenuButton<_ExplorerAction>(
+      tooltip: 'Acciones',
+      onSelected: (value) {
+        switch (value) {
+          case _ExplorerAction.createFolder:
+            header.onCreateFolder?.call();
+          case _ExplorerAction.createDocument:
+            header.onCreateDocument?.call();
+          case _ExplorerAction.uploadMarkdown:
+            header.onUploadMarkdown?.call();
+        }
+      },
+      itemBuilder: (context) => [
+        if (header.showCreateFolder)
+          const PopupMenuItem<_ExplorerAction>(
+            value: _ExplorerAction.createFolder,
+            child: _ActionMenuItem(
+              icon: Icons.create_new_folder_outlined,
+              label: 'Crear carpeta',
+            ),
+          ),
+        if (header.showCreateDocument)
+          const PopupMenuItem<_ExplorerAction>(
+            value: _ExplorerAction.createDocument,
+            child: _ActionMenuItem(
+              icon: Icons.note_add_outlined,
+              label: 'Crear documento',
+            ),
+          ),
+        if (header.showUploadMarkdown)
+          const PopupMenuItem<_ExplorerAction>(
+            value: _ExplorerAction.uploadMarkdown,
+            child: _ActionMenuItem(
+              icon: Icons.upload_file_outlined,
+              label: 'Subir .md',
+            ),
+          ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: AppColors.primary,
+          border: Border.all(color: AppColors.primary),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.add, size: 18, color: AppColors.heading),
+            SizedBox(width: 8),
+            Text(
+              'Nuevo',
+              style: TextStyle(
+                color: AppColors.heading,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            SizedBox(width: 8),
+            Icon(Icons.arrow_drop_down, color: AppColors.heading),
+          ],
+        ),
+      ),
+    );
   }
 }
 
-List<Widget> _withHorizontalSpacing(List<Widget> children) {
-  if (children.isEmpty) {
-    return children;
-  }
+class _ActionMenuItem extends StatelessWidget {
+  const _ActionMenuItem({required this.icon, required this.label});
 
-  final spaced = <Widget>[];
-  for (var index = 0; index < children.length; index++) {
-    if (index > 0) {
-      spaced.add(const SizedBox(width: 12));
-    }
-    spaced.add(children[index]);
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [Icon(icon, size: 18), const SizedBox(width: 10), Text(label)],
+    );
   }
-  return spaced;
 }

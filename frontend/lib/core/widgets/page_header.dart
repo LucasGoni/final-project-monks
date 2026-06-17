@@ -40,7 +40,7 @@ class PageHeader extends StatelessWidget {
             children: <Widget>[
               headerContent,
               const SizedBox(height: 16),
-              SizedBox(width: double.infinity, child: action),
+              Align(alignment: Alignment.centerRight, child: action),
             ],
           );
         }
@@ -50,7 +50,9 @@ class PageHeader extends StatelessWidget {
           children: <Widget>[
             Expanded(child: headerContent),
             const SizedBox(width: 16),
-            Flexible(child: action!),
+            Flexible(
+              child: Align(alignment: Alignment.topRight, child: action!),
+            ),
           ],
         );
       },
