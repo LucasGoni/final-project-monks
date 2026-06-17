@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:monk_doc/core/constants/app_breakpoints.dart';
 import 'package:monk_doc/core/notifications/app_notifications.dart';
 import 'package:monk_doc/core/router/app_route_names.dart';
 import 'package:monk_doc/core/theme/app_colors.dart';
@@ -13,8 +14,8 @@ import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/document_detail.dart';
 import 'package:monk_doc/shared/models/document_version.dart';
 import 'package:monk_doc/shared/models/review_request.dart';
-import 'package:monk_doc/shared/providers/app_providers.dart';
 import 'package:monk_doc/shared/models/user_role.dart';
+import 'package:monk_doc/shared/providers/app_providers.dart';
 
 class ReviewDetailScreen extends ConsumerWidget {
   const ReviewDetailScreen({
@@ -40,7 +41,7 @@ class ReviewDetailScreen extends ConsumerWidget {
           canManageReview: currentUser.role.isAdminRole,
         ),
         error: (_, _) =>
-            const ErrorStateView(message: 'No pudimos cargar la revisión.'),
+            const ErrorStateView(message: 'No pudimos cargar la revisiÃ³n.'),
         loading: () => const LoadingStateView(),
       ),
     );
@@ -84,129 +85,165 @@ class _ReviewDetailView extends ConsumerWidget {
           firestoreDocumentVersionsProvider(review.documentId),
         );
 
-        return ListView(
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final compact = constraints.maxWidth < AppBreakpoints.desktop;
+
+            return ListView(
               children: [
-                Text(
-                  'Revisar documento',
-                  style: Theme.of(context).textTheme.headlineMedium,
-                ),
-                if (!_isPlaceholder && canManageReview)
-                  Row(
-                    children: [
-                      SizedBox(
-                        width: 140,
-                        child: AppPrimaryButton(
-                          label: 'Aprobar',
-                          onPressed: () => _confirmApproveDialog(context, ref),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      SizedBox(
-                        width: 140,
-                        child: AppPrimaryButton(
-                          label: 'Rechazar',
-                          onPressed: () => _confirmRejectDialog(context, ref),
-                        ),
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            if (!_isPlaceholder) ...[
-              Text(
-                review.documentName,
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 8),
-              if (review.reviewedVersionId != null &&
-                  review.reviewedVersionId!.isNotEmpty)
-                Text(
-                  'Versión revisada: ${review.reviewedVersionId}',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              const SizedBox(height: 24),
-              versions.when(
-                data: (items) {
-                  if (items.isEmpty) {
-                    return const EmptyStateView(
-                      title: 'Sin comparación',
-                      message:
-                          'No hay versiones disponibles para esta revisión.',
-                    );
-                  }
-
-                  final reviewedVersion = _resolveReviewedVersion(items);
-                  if (reviewedVersion == null) {
-                    return const ErrorStateView(
-                      message:
-                          'No pudimos resolver la versión enviada a revisión.',
-                    );
-                  }
-
-                  final hasPublishedVersion = (item.publishedVersionId ?? '')
-                      .trim()
-                      .isNotEmpty;
-                  if (!hasPublishedVersion) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Versión enviada a revisión',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 12),
-                        DocumentMarkdownCard(
-                          markdown: reviewedVersion.markdownContent ?? '',
-                          scrollable: true,
-                        ),
-                      ],
-                    );
-                  }
-
-                  final baseVersion = _resolveBaseVersion(
-                    items,
-                    reviewedVersion,
-                  );
-                  if (baseVersion == null) {
-                    return const EmptyStateView(
-                      title: 'Sin comparación',
-                      message:
-                          'No hay una versión base disponible para comparar esta revisión.',
-                    );
-                  }
-
-                  final oldTitle =
-                      reviewedVersion.baseVersionId != null &&
-                          reviewedVersion.baseVersionId!.isNotEmpty
-                      ? 'Versión base'
-                      : 'Versión anterior';
-
-                  return Row(
+                if (compact)
+                  Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: _GitDiffPreview(
-                          oldTitle: oldTitle,
-                          newTitle: 'Versión enviada a revisión',
-                          oldContent: baseVersion.markdownContent ?? '',
-                          newContent: reviewedVersion.markdownContent ?? '',
-                        ),
+                      Text(
+                        'Revisar documento',
+                        style: Theme.of(context).textTheme.headlineMedium,
                       ),
-                      const SizedBox(width: 16),
+                      if (!_isPlaceholder && canManageReview) ...[
+                        const SizedBox(height: 16),
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 12,
+                          children: [
+                            SizedBox(
+                              width: 160,
+                              child: AppPrimaryButton(
+                                label: 'Aprobar',
+                                onPressed: () =>
+                                    _confirmApproveDialog(context, ref),
+                              ),
+                            ),
+                            SizedBox(
+                              width: 160,
+                              child: AppPrimaryButton(
+                                label: 'Rechazar',
+                                onPressed: () =>
+                                    _confirmRejectDialog(context, ref),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
-                  );
-                },
-                loading: () => const LoadingStateView(),
-                error: (_, _) => const ErrorStateView(
-                  message: 'No pudimos cargar versiones.',
-                ),
-              ),
-            ],
-          ],
+                  )
+                else
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Revisar documento',
+                        style: Theme.of(context).textTheme.headlineMedium,
+                      ),
+                      if (!_isPlaceholder && canManageReview)
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 12,
+                          children: [
+                            SizedBox(
+                              width: 140,
+                              child: AppPrimaryButton(
+                                label: 'Aprobar',
+                                onPressed: () =>
+                                    _confirmApproveDialog(context, ref),
+                              ),
+                            ),
+                            SizedBox(
+                              width: 140,
+                              child: AppPrimaryButton(
+                                label: 'Rechazar',
+                                onPressed: () =>
+                                    _confirmRejectDialog(context, ref),
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                const SizedBox(height: 24),
+                if (!_isPlaceholder) ...[
+                  Text(
+                    review.documentName,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  const SizedBox(height: 8),
+                  if (review.reviewedVersionId != null &&
+                      review.reviewedVersionId!.isNotEmpty)
+                    Text(
+                      'VersiÃ³n revisada: ${review.reviewedVersionId}',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  const SizedBox(height: 24),
+                  versions.when(
+                    data: (items) {
+                      if (items.isEmpty) {
+                        return const EmptyStateView(
+                          title: 'Sin comparaciÃ³n',
+                          message:
+                              'No hay versiones disponibles para esta revisiÃ³n.',
+                        );
+                      }
+
+                      final reviewedVersion = _resolveReviewedVersion(items);
+                      if (reviewedVersion == null) {
+                        return const ErrorStateView(
+                          message:
+                              'No pudimos resolver la versiÃ³n enviada a revisiÃ³n.',
+                        );
+                      }
+
+                      final hasPublishedVersion =
+                          (item.publishedVersionId ?? '').trim().isNotEmpty;
+                      if (!hasPublishedVersion) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'VersiÃ³n enviada a revisiÃ³n',
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                            const SizedBox(height: 12),
+                            DocumentMarkdownCard(
+                              markdown: reviewedVersion.markdownContent ?? '',
+                              scrollable: true,
+                            ),
+                          ],
+                        );
+                      }
+
+                      final baseVersion = _resolveBaseVersion(
+                        items,
+                        reviewedVersion,
+                      );
+                      if (baseVersion == null) {
+                        return const EmptyStateView(
+                          title: 'Sin comparaciÃ³n',
+                          message:
+                              'No hay una versiÃ³n base disponible para comparar esta revisiÃ³n.',
+                        );
+                      }
+
+                      final oldTitle =
+                          reviewedVersion.baseVersionId != null &&
+                              reviewedVersion.baseVersionId!.isNotEmpty
+                          ? 'VersiÃ³n base'
+                          : 'VersiÃ³n anterior';
+
+                      return _GitDiffPreview(
+                        oldTitle: oldTitle,
+                        newTitle: 'VersiÃ³n enviada a revisiÃ³n',
+                        oldContent: baseVersion.markdownContent ?? '',
+                        newContent: reviewedVersion.markdownContent ?? '',
+                      );
+                    },
+                    loading: () => const LoadingStateView(),
+                    error: (_, _) => const ErrorStateView(
+                      message: 'No pudimos cargar versiones.',
+                    ),
+                  ),
+                ],
+              ],
+            );
+          },
         );
       },
       error: (_, _) =>
@@ -279,7 +316,9 @@ class _ReviewDetailView extends ConsumerWidget {
       builder: (dialogContext) {
         return AlertDialog(
           title: const Text('Aprobar documento'),
-          content: const Text('¿Confirmás que querés aprobar este documento?'),
+          content: const Text(
+            'Â¿ConfirmÃ¡s que querÃ©s aprobar este documento?',
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
@@ -320,7 +359,9 @@ class _ReviewDetailView extends ConsumerWidget {
       builder: (dialogContext) {
         return AlertDialog(
           title: const Text('Rechazar documento'),
-          content: const Text('¿Confirmás que querés rechazar este documento?'),
+          content: const Text(
+            'Â¿ConfirmÃ¡s que querÃ©s rechazar este documento?',
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
@@ -363,7 +404,7 @@ class _ClosedReviewView extends ConsumerWidget {
   final DocumentDetail document;
 
   String get _statusLabel => switch (review.status) {
-    'Rechazada' => 'Rechazado · no publicado',
+    'Rechazada' => 'Rechazado Â· no publicado',
     'Aprobada' => 'Publicado',
     _ => document.status,
   };
@@ -381,7 +422,7 @@ class _ClosedReviewView extends ConsumerWidget {
     return versions.when(
       data: (items) => _buildContent(context, _resolveRejectedMarkdown(items)),
       error: (_, _) => const ErrorStateView(
-        message: 'No pudimos cargar el contenido de la revisión.',
+        message: 'No pudimos cargar el contenido de la revisiÃ³n.',
       ),
       loading: () => const LoadingStateView(),
     );
@@ -438,47 +479,58 @@ class _GitDiffPreview extends StatelessWidget {
         ? oldLines.length
         : newLines.length;
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: _DiffPanel(
-            title: oldTitle,
-            lines: List.generate(maxLength, (index) {
-              final oldLine = index < oldLines.length ? oldLines[index] : '';
-              final newLine = index < newLines.length ? newLines[index] : '';
-              final changed = oldLine != newLine;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < AppBreakpoints.desktop;
+        final oldPanel = _DiffPanel(
+          title: oldTitle,
+          lines: List.generate(maxLength, (index) {
+            final oldLine = index < oldLines.length ? oldLines[index] : '';
+            final newLine = index < newLines.length ? newLines[index] : '';
+            final changed = oldLine != newLine;
 
-              return _DiffLine(
-                prefix: changed ? '-' : ' ',
-                text: oldLine,
-                backgroundColor: changed
-                    ? AppColors.danger.withValues(alpha: 0.12)
-                    : null,
-              );
-            }),
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: _DiffPanel(
-            title: newTitle,
-            lines: List.generate(maxLength, (index) {
-              final oldLine = index < oldLines.length ? oldLines[index] : '';
-              final newLine = index < newLines.length ? newLines[index] : '';
-              final changed = oldLine != newLine;
+            return _DiffLine(
+              prefix: changed ? '-' : ' ',
+              text: oldLine,
+              backgroundColor: changed
+                  ? AppColors.danger.withValues(alpha: 0.12)
+                  : null,
+            );
+          }),
+        );
+        final newPanel = _DiffPanel(
+          title: newTitle,
+          lines: List.generate(maxLength, (index) {
+            final oldLine = index < oldLines.length ? oldLines[index] : '';
+            final newLine = index < newLines.length ? newLines[index] : '';
+            final changed = oldLine != newLine;
 
-              return _DiffLine(
-                prefix: changed ? '+' : ' ',
-                text: newLine,
-                backgroundColor: changed
-                    ? AppColors.success.withValues(alpha: 0.12)
-                    : null,
-              );
-            }),
-          ),
-        ),
-      ],
+            return _DiffLine(
+              prefix: changed ? '+' : ' ',
+              text: newLine,
+              backgroundColor: changed
+                  ? AppColors.success.withValues(alpha: 0.12)
+                  : null,
+            );
+          }),
+        );
+
+        if (compact) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [oldPanel, const SizedBox(height: 16), newPanel],
+          );
+        }
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: oldPanel),
+            const SizedBox(width: 16),
+            Expanded(child: newPanel),
+          ],
+        );
+      },
     );
   }
 }

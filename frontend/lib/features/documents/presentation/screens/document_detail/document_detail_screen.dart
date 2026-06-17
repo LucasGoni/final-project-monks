@@ -3,25 +3,26 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:monk_doc/core/constants/app_breakpoints.dart';
 import 'package:monk_doc/core/notifications/app_notifications.dart';
 import 'package:monk_doc/core/router/app_route_names.dart';
 import 'package:monk_doc/core/widgets/app_buttons.dart';
 import 'package:monk_doc/core/widgets/async_state_widgets.dart';
 import 'package:monk_doc/core/widgets/breadcrumbs.dart';
 import 'package:monk_doc/core/widgets/page_container.dart';
+import 'package:monk_doc/features/documents/data/application/documents_controller.dart';
+import 'package:monk_doc/features/documents/presentation/screens/document_detail/document_detail_utils.dart';
+import 'package:monk_doc/features/documents/presentation/screens/document_detail/markdown_editor_utils.dart';
+import 'package:monk_doc/features/documents/presentation/screens/document_detail/widgets/category_selector.dart';
+import 'package:monk_doc/features/documents/presentation/screens/document_detail/widgets/document_info_section.dart';
+import 'package:monk_doc/features/documents/presentation/screens/document_detail/widgets/editor_content.dart';
+import 'package:monk_doc/features/documents/presentation/screens/document_detail/widgets/editor_toolbar.dart';
 import 'package:monk_doc/features/documents/presentation/widgets/document_markdown_card.dart';
 import 'package:monk_doc/features/documents/presentation/widgets/document_metadata_card.dart';
 import 'package:monk_doc/shared/enums/ui_state_variant.dart';
 import 'package:monk_doc/shared/models/document_detail.dart';
-import 'package:monk_doc/shared/providers/document_access_policy_provider.dart';
-import 'package:monk_doc/features/documents/data/application/documents_controller.dart';
 import 'package:monk_doc/shared/providers/app_providers.dart';
-import 'package:monk_doc/features/documents/presentation/screens/document_detail/document_detail_utils.dart';
-import 'package:monk_doc/features/documents/presentation/screens/document_detail/widgets/editor_toolbar.dart';
-import 'package:monk_doc/features/documents/presentation/screens/document_detail/widgets/document_info_section.dart';
-import 'package:monk_doc/features/documents/presentation/screens/document_detail/widgets/category_selector.dart';
-import 'package:monk_doc/features/documents/presentation/screens/document_detail/widgets/editor_content.dart';
-import 'package:monk_doc/features/documents/presentation/screens/document_detail/markdown_editor_utils.dart';
+import 'package:monk_doc/shared/providers/document_access_policy_provider.dart';
 
 enum _DocMode { view, edit }
 
@@ -147,8 +148,8 @@ class _ViewBody extends ConsumerWidget {
             document.publishedMarkdownContent.trim();
 
     final unpublishedChangesMessage = document.status == 'Rechazado'
-        ? 'Este documento tiene cambios rechazados. Revisá el feedback y corregilo antes de volver a enviarlo a revisión.'
-        : 'Este documento tiene cambios sin publicar. Enviá el documento a revisión para que puedan aprobarlos.';
+        ? 'Este documento tiene cambios rechazados. RevisÃ¡ el feedback y corregilo antes de volver a enviarlo a revisiÃ³n.'
+        : 'Este documento tiene cambios sin publicar. EnviÃ¡ el documento a revisiÃ³n para que puedan aprobarlos.';
 
     final isLegacySharedView =
         openedFrom == DocumentOpenContext.defaultContext &&
@@ -170,14 +171,12 @@ class _ViewBody extends ConsumerWidget {
       children: [
         Breadcrumbs(text: '${document.category} / ${document.title}'),
         const SizedBox(height: 16),
-
         Text(
           document.title,
           style: Theme.of(
             context,
           ).textTheme.displaySmall?.copyWith(fontSize: 28),
         ),
-
         if (isLockedByOther)
           Padding(
             padding: const EdgeInsets.only(top: 12),
@@ -187,7 +186,7 @@ class _ViewBody extends ConsumerWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Documento en edición por '
+                    'Documento en ediciÃ³n por '
                     '${document.lockedByFullName ?? 'otro usuario'}',
                     style: const TextStyle(
                       color: Colors.orange,
@@ -208,8 +207,8 @@ class _ViewBody extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     currentUser.id == document.lockedByUserId
-                        ? 'Estás editando este documento.'
-                        : 'Documento en edición.',
+                        ? 'EstÃ¡s editando este documento.'
+                        : 'Documento en ediciÃ³n.',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: Colors.blueGrey,
                       fontWeight: FontWeight.w500,
@@ -220,9 +219,7 @@ class _ViewBody extends ConsumerWidget {
             ),
           ),
         const SizedBox(height: 20),
-
         DocumentMetadataCard(document: document, statusLabel: statusLabel),
-
         if (hasUnpublishedChanges) ...[
           const SizedBox(height: 16),
           Container(
@@ -250,98 +247,128 @@ class _ViewBody extends ConsumerWidget {
             ),
           ),
         ],
-
         const SizedBox(height: 20),
-
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: 150,
-              child: AppPrimaryButton(
-                label: 'Editar',
-                onPressed: canEditNow ? onEditPressed : null,
-              ),
-            ),
-
-            const SizedBox(width: 12),
-
-            SizedBox(
-              width: 180,
-              child: AppSecondaryButton(
-                label: 'Historial',
-                onPressed: () => context.goNamed(
-                  AppRouteNames.versionsHistory,
-                  pathParameters: {'documentId': document.id},
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final compact = constraints.maxWidth < AppBreakpoints.tablet;
+            final actions = <Widget>[
+              _DocumentActionSlot(
+                compact: compact,
+                width: 150,
+                child: AppPrimaryButton(
+                  label: 'Editar',
+                  onPressed: canEditNow ? onEditPressed : null,
                 ),
               ),
-            ),
-
-            const SizedBox(width: 12),
-
-            SizedBox(
-              width: 200,
-              child: AppSecondaryButton(
-                label: 'Enviar a revisión',
-                onPressed: policy.canSubmitReview(document, currentUser)
-                    ? () => onSendToReview(context, ref, document)
-                    : null,
-              ),
-            ),
-
-            if (canUnlock) ...[
-              const SizedBox(width: 12),
-              SizedBox(
+              _DocumentActionSlot(
+                compact: compact,
                 width: 180,
                 child: AppSecondaryButton(
-                  label: 'Desbloquear',
-                  onPressed: () => onUnlockPressed(context, ref, document),
-                ),
-              ),
-            ],
-
-            const Spacer(),
-
-            SizedBox(
-              width: 200,
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: canEditNow
-                      ? () => confirmDelete(context, ref, document)
-                      : null,
-                  splashColor: Colors.red.withValues(alpha: 0.1),
-                  child: Container(
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 18,
-                    ),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: Colors.red),
-                      borderRadius: BorderRadius.zero,
-                    ),
-                    child: const Text(
-                      'Eliminar',
-                      style: TextStyle(
-                        color: Colors.red,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
+                  label: 'Historial',
+                  onPressed: () => context.goNamed(
+                    AppRouteNames.versionsHistory,
+                    pathParameters: {'documentId': document.id},
                   ),
                 ),
               ),
-            ),
-          ],
-        ),
+              _DocumentActionSlot(
+                compact: compact,
+                width: 200,
+                child: AppSecondaryButton(
+                  label: 'Enviar a revisiÃ³n',
+                  onPressed: policy.canSubmitReview(document, currentUser)
+                      ? () => onSendToReview(context, ref, document)
+                      : null,
+                ),
+              ),
+              if (canUnlock)
+                _DocumentActionSlot(
+                  compact: compact,
+                  width: 180,
+                  child: AppSecondaryButton(
+                    label: 'Desbloquear',
+                    onPressed: () => onUnlockPressed(context, ref, document),
+                  ),
+                ),
+              _DocumentActionSlot(
+                compact: compact,
+                width: 200,
+                child: _DeleteDocumentButton(
+                  enabled: canEditNow,
+                  onTap: () => confirmDelete(context, ref, document),
+                ),
+              ),
+            ];
 
+            if (compact) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: actions,
+              );
+            }
+
+            return Wrap(spacing: 12, runSpacing: 12, children: actions);
+          },
+        ),
         const SizedBox(height: 28),
         const Text('Contenido'),
         const SizedBox(height: 8),
         const Divider(thickness: 2),
-
         DocumentMarkdownCard(markdown: contentToShow),
       ],
+    );
+  }
+}
+
+class _DocumentActionSlot extends StatelessWidget {
+  const _DocumentActionSlot({
+    required this.child,
+    required this.compact,
+    required this.width,
+  });
+
+  final Widget child;
+  final bool compact;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: compact ? double.infinity : width,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: compact ? 12 : 0),
+        child: child,
+      ),
+    );
+  }
+}
+
+class _DeleteDocumentButton extends StatelessWidget {
+  const _DeleteDocumentButton({required this.enabled, required this.onTap});
+
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        splashColor: Colors.red.withValues(alpha: 0.1),
+        child: Container(
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+          decoration: BoxDecoration(
+            border: Border.all(color: Colors.red),
+            borderRadius: BorderRadius.zero,
+          ),
+          child: const Text(
+            'Eliminar',
+            style: TextStyle(color: Colors.red, fontWeight: FontWeight.w500),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -430,7 +457,7 @@ class _EditBodyState extends ConsumerState<_EditBody> {
 
   Future<void> _saveChanges() async {
     if (!_hasValidContent) {
-      showAppError(context, 'Contenido no puede estar vacío.');
+      showAppError(context, 'Contenido no puede estar vacÃ­o.');
       return;
     }
 
@@ -582,10 +609,9 @@ class _EditBodyState extends ConsumerState<_EditBody> {
           children: [
             Breadcrumbs(
               text:
-                  'Documentación › $_selectedCategory › ${widget.document.title}',
+                  'DocumentaciÃ³n â€º $_selectedCategory â€º ${widget.document.title}',
             ),
             const SizedBox(height: 12),
-
             DocumentInfoSection(
               document: widget.document.copyWith(
                 category: _selectedCategory,
@@ -597,7 +623,6 @@ class _EditBodyState extends ConsumerState<_EditBody> {
                   _showDocumentInfo = !_showDocumentInfo;
                 });
               },
-
               categorySelector: CategorySelector(
                 selectedParentId: _selectedParentId,
                 selectedCategory: _selectedCategory,
@@ -611,11 +636,9 @@ class _EditBodyState extends ConsumerState<_EditBody> {
                 },
               ),
             ),
-
             const SizedBox(height: 18),
             _buildEditorHeader(context),
             const SizedBox(height: 16),
-
             Align(
               alignment: Alignment.centerLeft,
               child: EditorToolbar(
@@ -651,7 +674,7 @@ class _EditBodyState extends ConsumerState<_EditBody> {
                   selection: _effectiveSelection(),
                   prefix: '`',
                   suffix: '`',
-                  placeholder: 'código',
+                  placeholder: 'cÃ³digo',
                 ),
                 onNormal: () => MarkdownEditorUtils.applyNormalText(
                   controller: _controller,
@@ -660,9 +683,7 @@ class _EditBodyState extends ConsumerState<_EditBody> {
                 ),
               ),
             ),
-
             const SizedBox(height: 12),
-
             Expanded(
               child: EditorContent(
                 controller: _controller,
