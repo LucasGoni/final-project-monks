@@ -58,36 +58,43 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
       firestoreDocumentDetailStreamProvider(widget.documentId),
     );
 
-    return PageContainer(
-      child: docAsync.when(
-        loading: () => const LoadingStateView(),
-        error: (_, _) =>
-            const ErrorStateView(message: 'No pudimos cargar el documento.'),
-        data: (doc) {
-          _latestDoc = doc;
+    return PopScope(
+      canPop: _mode == _DocMode.view,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop || _mode != _DocMode.edit) return;
+        await _cancelEdit();
+      },
+      child: PageContainer(
+        child: docAsync.when(
+          loading: () => const LoadingStateView(),
+          error: (_, _) =>
+              const ErrorStateView(message: 'No pudimos cargar el documento.'),
+          data: (doc) {
+            _latestDoc = doc;
 
-          if (widget.startInEdit && !_startInEditTriggered) {
-            _startInEditTriggered = true;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) _enterEditMode(doc);
-            });
-          }
+            if (widget.startInEdit && !_startInEditTriggered) {
+              _startInEditTriggered = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) _enterEditMode(doc);
+              });
+            }
 
-          if (_mode == _DocMode.edit) {
-            return _EditBody(
-              key: ValueKey(doc.id + doc.versionLabel),
+            if (_mode == _DocMode.edit) {
+              return _EditBody(
+                key: ValueKey(doc.id + doc.versionLabel),
+                document: doc,
+                onSaved: _exitEditToPreview,
+                onCancel: _cancelEdit,
+              );
+            }
+
+            return _ViewBody(
               document: doc,
-              onSaved: () => setState(() => _mode = _DocMode.view),
-              onCancel: _cancelEdit,
+              openedFrom: widget.openedFrom,
+              onEditPressed: () => _enterEditMode(doc),
             );
-          }
-
-          return _ViewBody(
-            document: doc,
-            openedFrom: widget.openedFrom,
-            onEditPressed: () => _enterEditMode(doc),
-          );
-        },
+          },
+        ),
       ),
     );
   }
@@ -118,6 +125,26 @@ class _DocumentDetailScreenState extends ConsumerState<DocumentDetailScreen> {
       }
     }
     if (!mounted) return;
+    _exitEditToPreview();
+  }
+
+  void _exitEditToPreview() {
+    final uri = GoRouterState.of(context).uri;
+    final source = uri.queryParameters['source'];
+    final queryParameters = <String, String>{};
+    if (source != null && source.isNotEmpty) {
+      queryParameters['source'] = source;
+    }
+
+    if (uri.queryParameters['edit'] == 'true') {
+      context.replaceNamed(
+        AppRouteNames.documentDetail,
+        pathParameters: {'documentId': widget.documentId},
+        queryParameters: queryParameters,
+      );
+      return;
+    }
+
     setState(() => _mode = _DocMode.view);
   }
 }
@@ -148,8 +175,8 @@ class _ViewBody extends ConsumerWidget {
             document.publishedMarkdownContent.trim();
 
     final unpublishedChangesMessage = document.status == 'Rechazado'
-        ? 'Este documento tiene cambios rechazados. RevisÁ¡ el feedback y corregilo antes de volver a enviarlo a revisión.'
-        : 'Este documento tiene cambios sin publicar. EnviÁ¡ el documento a revisión para que puedan aprobarlos.';
+        ? 'Este documento tiene cambios rechazados. Revisá el feedback y corregilo antes de volver a enviarlo a revisión.'
+        : 'Este documento tiene cambios sin publicar. Enviá el documento a revisión para que puedan aprobarlos.';
 
     final isLegacySharedView =
         openedFrom == DocumentOpenContext.defaultContext &&
@@ -207,7 +234,7 @@ class _ViewBody extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     currentUser.id == document.lockedByUserId
-                        ? 'EstA¡s editando este documento.'
+                        ? 'Estás editando este documento.'
                         : 'Documento en edición.',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: Colors.blueGrey,
@@ -457,7 +484,7 @@ class _EditBodyState extends ConsumerState<_EditBody> {
 
   Future<void> _saveChanges() async {
     if (!_hasValidContent) {
-      showAppError(context, 'Contenido no puede estar vací­o.');
+      showAppError(context, 'Contenido no puede estar vacío.');
       return;
     }
 
@@ -609,7 +636,7 @@ class _EditBodyState extends ConsumerState<_EditBody> {
           children: [
             Breadcrumbs(
               text:
-                  'Documentación â€º $_selectedCategory â€º ${widget.document.title}',
+                  'Documentación › $_selectedCategory › ${widget.document.title}',
             ),
             const SizedBox(height: 12),
             DocumentInfoSection(
