@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:monk_doc/core/constants/app_breakpoints.dart';
 
 /// Aporta padding a las pantallas internas.
 class PageContainer extends StatelessWidget {
@@ -8,9 +9,19 @@ class PageContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final horizontalPadding = width < AppBreakpoints.tablet ? 16.0 : 24.0;
+    final verticalPadding = width < AppBreakpoints.tablet ? 16.0 : 24.0;
+
     return SizedBox(
       width: double.infinity,
-      child: Padding(padding: const EdgeInsets.all(24), child: child),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: horizontalPadding,
+          vertical: verticalPadding,
+        ),
+        child: child,
+      ),
     );
   }
 }

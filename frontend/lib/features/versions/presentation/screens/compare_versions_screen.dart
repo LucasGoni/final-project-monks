@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:monk_doc/core/constants/app_breakpoints.dart';
 import 'package:monk_doc/core/router/app_route_names.dart';
 import 'package:monk_doc/core/theme/app_colors.dart';
 import 'package:monk_doc/core/widgets/app_buttons.dart';
@@ -27,14 +28,16 @@ class CompareVersionsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final left = ref.watch(
-      firestoreDocumentVersionProvider(
-        (documentId: documentId, versionId: leftVersion),
-      ),
+      firestoreDocumentVersionProvider((
+        documentId: documentId,
+        versionId: leftVersion,
+      )),
     );
     final right = ref.watch(
-      firestoreDocumentVersionProvider(
-        (documentId: documentId, versionId: rightVersion),
-      ),
+      firestoreDocumentVersionProvider((
+        documentId: documentId,
+        versionId: rightVersion,
+      )),
     );
 
     return PageContainer(
@@ -85,64 +88,83 @@ class _CompareView extends StatelessWidget {
       comparison.rightWords,
     );
 
-    return ListView(
-      children: <Widget>[
-        Text(
-          'Comparar versiones',
-          style: Theme.of(context).textTheme.headlineMedium,
-        ),
-        const SizedBox(height: 24),
-        Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < AppBreakpoints.desktop;
+
+        return ListView(
           children: <Widget>[
-            Expanded(
-              child: _VersionHeader(
-                title: 'Versión actual',
-                version: currentVersion,
+            Text(
+              'Comparar versiones',
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+            const SizedBox(height: 24),
+            if (compact) ...[
+              _VersionHeader(title: 'Versión actual', version: currentVersion),
+              const SizedBox(height: 12),
+              Center(
+                child: Text(
+                  'VS',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ),
-            ),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20),
-              child: Text('VS'),
-            ),
-            Expanded(
-              child: _VersionHeader(
+              const SizedBox(height: 12),
+              _VersionHeader(
                 title: 'Versión seleccionada',
                 version: selectedVersion,
               ),
+            ] else
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: _VersionHeader(
+                      title: 'Versión actual',
+                      version: currentVersion,
+                    ),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20),
+                    child: Text('VS'),
+                  ),
+                  Expanded(
+                    child: _VersionHeader(
+                      title: 'Versión seleccionada',
+                      version: selectedVersion,
+                    ),
+                  ),
+                ],
+              ),
+            const SizedBox(height: 18),
+            if (compact) ...[
+              _ComparisonPanel(lines: leftLines),
+              const SizedBox(height: 16),
+              _ComparisonPanel(lines: rightLines),
+            ] else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Expanded(child: _ComparisonPanel(lines: leftLines)),
+                  const SizedBox(width: 28),
+                  Expanded(child: _ComparisonPanel(lines: rightLines)),
+                ],
+              ),
+            const SizedBox(height: 20),
+            Wrap(
+              spacing: 24,
+              runSpacing: 8,
+              children: const <Widget>[
+                _LegendDot(color: AppColors.success, label: 'Coincide'),
+                _LegendDot(color: AppColors.danger, label: 'Cambios'),
+              ],
             ),
-          ],
-        ),
-        const SizedBox(height: 18),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(
-              child: _ComparisonPanel(lines: leftLines),
-            ),
-            const SizedBox(width: 28),
-            Expanded(
-              child: _ComparisonPanel(lines: rightLines),
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        const Row(
-          children: <Widget>[
-            _LegendDot(color: AppColors.success, label: 'Coincide'),
-            SizedBox(width: 24),
-            _LegendDot(color: AppColors.danger, label: 'Cambios'),
-          ],
-        ),
-        const SizedBox(height: 24),
-        Align(
-          alignment: Alignment.centerRight,
-          child: SizedBox(
-            width: 220,
-            child: AppPrimaryButton(
-              label: 'Restaurar versión',
-              onPressed: selectedVersion.isCurrent
-                  ? null
-                  : () => context.goNamed(
+            const SizedBox(height: 24),
+            SizedBox(
+              width: compact ? double.infinity : 220,
+              child: AppPrimaryButton(
+                label: 'Restaurar versión',
+                onPressed: selectedVersion.isCurrent
+                    ? null
+                    : () => context.goNamed(
                         AppRouteNames.versionsRestore,
                         pathParameters: <String, String>{
                           'documentId': documentId,
@@ -151,19 +173,17 @@ class _CompareView extends StatelessWidget {
                           'version': selectedVersion.id,
                         },
                       ),
+              ),
             ),
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
 }
 
 class _VersionHeader extends StatelessWidget {
-  const _VersionHeader({
-    required this.title,
-    required this.version,
-  });
+  const _VersionHeader({required this.title, required this.version});
 
   final String title;
   final DocumentVersion version;
@@ -186,7 +206,7 @@ class _VersionHeader extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            '${version.author} · ${version.createdAtLabel}',
+            '${version.author} Â· ${version.createdAtLabel}',
             style: Theme.of(context).textTheme.bodyLarge,
           ),
         ],
@@ -240,6 +260,7 @@ class _LegendDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Container(
           width: 14,
@@ -257,10 +278,7 @@ class _LegendDot extends StatelessWidget {
 }
 
 class _ComparisonWord {
-  const _ComparisonWord({
-    required this.matches,
-    required this.text,
-  });
+  const _ComparisonWord({required this.matches, required this.text});
 
   final bool matches;
   final String text;
@@ -277,10 +295,7 @@ class _WordComparisonResult {
 }
 
 class _StyledLine {
-  const _StyledLine({
-    required this.rawLine,
-    required this.words,
-  });
+  const _StyledLine({required this.rawLine, required this.words});
 
   final String rawLine;
   final List<_ComparisonWord> words;
@@ -342,10 +357,7 @@ _WordComparisonResult _buildWordComparison(
     j++;
   }
 
-  return _WordComparisonResult(
-    leftWords: leftResult,
-    rightWords: rightResult,
-  );
+  return _WordComparisonResult(leftWords: leftResult, rightWords: rightResult);
 }
 
 List<String> _tokenizeWords(String text) {
@@ -385,29 +397,16 @@ List<_StyledLine> _buildStyledLines(
       }
 
       currentWords.add(
-        _ComparisonWord(
-          matches: words[wordIndex].matches,
-          text: lineWord,
-        ),
+        _ComparisonWord(matches: words[wordIndex].matches, text: lineWord),
       );
       wordIndex++;
     }
 
-    styledLines.add(
-      _StyledLine(
-        rawLine: rawLine,
-        words: currentWords,
-      ),
-    );
+    styledLines.add(_StyledLine(rawLine: rawLine, words: currentWords));
   }
 
   if (styledLines.isEmpty && words.isNotEmpty) {
-    styledLines.add(
-      _StyledLine(
-        rawLine: '',
-        words: words,
-      ),
-    );
+    styledLines.add(_StyledLine(rawLine: '', words: words));
   }
 
   return styledLines;
