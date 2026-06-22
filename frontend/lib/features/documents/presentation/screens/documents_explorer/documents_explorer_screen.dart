@@ -218,7 +218,7 @@ class _DocumentsExplorerScreenState
   Widget _buildListing(AsyncValue<List<DocumentNode>> listing) {
     return listing.when(
       data: (items) {
-        final currentUid = ref.read(firebaseAuthProvider).currentUser?.uid;
+        final currentUid = ref.watch(firebaseAuthStateProvider).valueOrNull?.uid;
 
         final filteredItems = _filterItems(items, currentUid);
 

@@ -99,7 +99,11 @@ final firestoreFoldersProvider =
 final firestoreDocumentsByParentProvider =
     StreamProvider.family<List<DocumentNode>, String>((ref, parentId) {
   final firestore = ref.read(firebaseFirestoreProvider);
-  final currentUid = ref.read(firebaseAuthProvider).currentUser?.uid;
+  final currentUid = ref.watch(firebaseAuthStateProvider).valueOrNull?.uid;
+
+  if (currentUid == null) {
+    return const Stream<List<DocumentNode>>.empty();
+  }
 
   return firestore
       .collection('documents')
@@ -188,7 +192,11 @@ final firestoreDocumentListingProvider = StreamProvider<List<DocumentNode>>((
   ref,
 ) {
   final firestore = ref.read(firebaseFirestoreProvider);
-  final currentUid = ref.read(firebaseAuthProvider).currentUser?.uid;
+  final currentUid = ref.watch(firebaseAuthStateProvider).valueOrNull?.uid;
+
+  if (currentUid == null) {
+    return const Stream<List<DocumentNode>>.empty();
+  }
 
   return firestore
       .collection('documents')
